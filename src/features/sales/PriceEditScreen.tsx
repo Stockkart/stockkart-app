@@ -3,8 +3,14 @@
  * "Cost price"); a shop on the full pricing style (PTR / PTS, as distributors and pharmacies
  * say) keeps those terms in brackets. Only the boxes this user may change show
  * (`editablePriceFields`); Save sends only what changed (`PUT /inventory/{id}`), and the answer's
- * selling price (what a bill now charges) is shown. GST, the sale discount and rate tiers stay on
- * the computer (a wrong tap there changes every bill's tax).
+ * selling price (what a bill now charges) is shown.
+ *
+ * Parity (the rest of the web's Edit price page): "GST and discount" holds the batch's GST rate as
+ * chips (the usual rates; SGST and CGST are its two halves) and the discount given on every sale;
+ * they save with the prices in the same request. "Rates" lists the batch's named prices and which
+ * one a bill uses (`RatesCard`), each change saved at once. Every part shows only when the user's
+ * product-edit access allows that field (`mayEditField`); stock without GST shows no GST chips.
+ * Rate rules themselves are set up on the computer.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useRef, useState } from 'react';
@@ -15,6 +21,8 @@ import { useShopData } from '../../app/shopData';
 import {
   AppText,
   Card,
+  ChoiceChips,
+  Collapsible,
   FormField,
   ListCard,
   ListRow,
@@ -32,13 +40,19 @@ import { useTheme } from '../../theme';
 import { webLink } from '../featureMap';
 import {
   editablePriceFields,
+  gstChoices,
+  mayEditField,
   priceChanges,
   priceFormOf,
   sellPrice,
+  taxChanges,
+  taxFormOf,
   type PriceField,
   type PriceForm,
   type PriceProblem,
+  type TaxForm,
 } from './pricingView';
+import { RatesCard } from './RatesCard';
 
 const LABEL: Record<PriceField, StringId> = {
   priceToRetail: 'pricing.selling',
@@ -71,7 +85,8 @@ export function PriceEditScreen() {
   const { tokens } = useTheme();
   const [item, setItem] = useState(start);
   const [form, setForm] = useState<PriceForm>(() => priceFormOf(start));
-  const errors = useFormErrors<PriceField>();
+  const [tax, setTax] = useState<TaxForm>(() => taxFormOf(start));
+  const errors = useFormErrors<PriceField | 'discount'>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -79,9 +94,22 @@ export function PriceEditScreen() {
   const access = shopData.state.status === 'ready' ? shopData.state.data.access : null;
   const fields = editablePriceFields(access, item);
   const style = shopData.state.status === 'ready' ? shopData.state.data.pricing : null;
+  // Parity: GST, sale discount and rates, each gated like the server gates that field.
+  const priced = Boolean(item.pricingId);
+  const mayGst =
+    priced &&
+    item.billingMode !== 'BASIC' &&
+    mayEditField(access, 'sgst') &&
+    mayEditField(access, 'cgst');
+  const mayDiscount = priced && mayEditField(access, 'saleAdditionalDiscount');
+  const mayRates = priced && mayEditField(access, 'rates');
+  const mayDefault = priced && mayEditField(access, 'defaultRate');
 
   async function save() {
-    const { update, problems: found } = priceChanges(item, form, fields);
+    const prices = priceChanges(item, form, fields);
+    const taxes = taxChanges(item, tax, { gst: mayGst, discount: mayDiscount });
+    const update = { ...prices.update, ...taxes.update };
+    const found = prices.problems;
     setSaved(null);
     setFailure(null);
     const shown = errors.show({
@@ -90,6 +118,7 @@ export function PriceEditScreen() {
         ? t(PROBLEM[found.maximumRetailPrice])
         : undefined,
       costPrice: found.costPrice ? t(PROBLEM[found.costPrice]) : undefined,
+      discount: taxes.problems.discount ? t('pricing.discountProblem') : undefined,
     });
     if (!shown) return;
     if (Object.keys(update).length === 0) {
@@ -101,9 +130,13 @@ export function PriceEditScreen() {
     setSaving(true);
     try {
       const answer = await client.updatePrices(item.id, update);
+      const { clearFields, ...changed } = update;
       const next = {
         ...item,
-        ...update,
+        ...changed,
+        ...(clearFields?.includes('saleAdditionalDiscount')
+          ? { saleAdditionalDiscount: null }
+          : {}),
         ...(answer?.sellingPrice !== undefined ? { sellingPrice: answer.sellingPrice } : {}),
         ...(answer?.priceToRetail != null ? { priceToRetail: answer.priceToRetail } : {}),
         ...(answer?.maximumRetailPrice != null
@@ -112,6 +145,7 @@ export function PriceEditScreen() {
       };
       setItem(next);
       setForm(priceFormOf(next));
+      setTax(taxFormOf(next));
       setSaved(t('pricing.saved', { price: rupees(sellPrice(next)) }));
     } catch (error) {
       setFailure(error);
@@ -131,7 +165,7 @@ export function PriceEditScreen() {
       scrollRef={errors.scrollRef}
       testID="price-edit"
       footer={
-        fields.length > 0 ? (
+        fields.length > 0 || mayGst || mayDiscount ? (
           <PrimaryButton
             label={t('pricing.save')}
             onPress={() => void save()}
@@ -166,7 +200,7 @@ export function PriceEditScreen() {
             {t('pricing.billCharges', { price: rupees(sellPrice(item)) })}
           </AppText>
         </Card>
-        {fields.length === 0 ? (
+        {fields.length === 0 && !mayGst && !mayDiscount && !mayRates && !mayDefault ? (
           <Notice tone="info" title={t('pricing.viewOnly')} testID="price-edit-view-only" />
         ) : (
           fields.map((field) => (
@@ -184,11 +218,73 @@ export function PriceEditScreen() {
             />
           ))
         )}
+        {mayGst || mayDiscount ? (
+          <Collapsible
+            title={t('pricing.gstTitle')}
+            summary={dotJoin(
+              item.billingMode === 'BASIC'
+                ? t('pricing.noGst')
+                : tax.gst != null
+                ? t('pricing.gstSummary', { rate: count(tax.gst) })
+                : null,
+              tax.discount ? t('pricing.discountSummary', { percent: tax.discount }) : null,
+            )}
+            open={errors.errors.discount ? true : undefined}
+            testID="price-edit-tax"
+          >
+            <View style={{ gap: tokens.space.md }}>
+              {mayGst ? (
+                <View style={{ gap: tokens.space.sm }}>
+                  <AppText variant="secondary" color="textSecondary">
+                    {t('pricing.gst')}
+                  </AppText>
+                  <ChoiceChips
+                    choices={gstChoices(item).map((rate) => ({
+                      value: String(rate),
+                      label: t('pricing.gstPercent', { rate: count(rate) }),
+                    }))}
+                    value={tax.gst != null ? String(tax.gst) : null}
+                    onChange={(value: string) => setTax((f) => ({ ...f, gst: Number(value) }))}
+                    label={t('pricing.gst')}
+                    layout="scroll"
+                    testID="price-edit-gst"
+                  />
+                </View>
+              ) : null}
+              {mayDiscount ? (
+                <FormField
+                  label={t('pricing.saleDiscount')}
+                  value={tax.discount}
+                  onChangeText={errors.changing('discount', (v: string) =>
+                    setTax((f) => ({ ...f, discount: v.replace(/[^0-9.]/g, '') })),
+                  )}
+                  numeric="decimal"
+                  suffix={t('sellLine.percent')}
+                  helper={t('pricing.saleDiscountHelper')}
+                  {...errors.field('discount')}
+                  testID="price-edit-discount"
+                />
+              ) : null}
+            </View>
+          </Collapsible>
+        ) : null}
+        {item.pricingId && (mayRates || mayDefault) ? (
+          <RatesCard
+            pricingId={item.pricingId}
+            mayEditRates={mayRates}
+            mayEditDefault={mayDefault}
+            trade={style === 'full'}
+            onChanged={(pricing) => {
+              setItem((current) => ({ ...current, sellingPrice: pricing.sellingPrice }));
+              setSaved(t('pricing.saved', { price: rupees(pricing.sellingPrice) }));
+            }}
+          />
+        ) : null}
         <ListCard>
           <ListRow
             icon="computer"
-            label={t('pricing.moreOnComputer')}
-            line={t('pricing.moreOnComputerLine')}
+            label={t('pricing.rulesOnComputer')}
+            line={t('pricing.rulesOnComputerLine')}
             onPress={() => openUrl(webLink(webUrl, { path: '/dashboard/pricing' }))}
             last
             testID="price-edit-computer"

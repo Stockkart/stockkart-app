@@ -148,6 +148,14 @@ export type RootParams = {
   CafeCount: undefined;
   CafeTables: undefined;
   // --- end wave 7 ---
+  // --- parity: sales ---
+  /** This user's other open bills, to take one up on Sell. */
+  HeldBills: undefined;
+  /** "Turn into a GST bill" when items of the estimate need a decision first. */
+  EstimateBill: { id: string };
+  /** Correct a purchase bill's charges, discount or round off. */
+  VendorBillAmend: { bill: VendorBill };
+  // --- end parity: sales ---
 };
 
 /** wave 7: the table session an Order screen is for (from the table board). */

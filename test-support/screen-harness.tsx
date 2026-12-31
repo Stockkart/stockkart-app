@@ -295,6 +295,15 @@ export function fakeClient(overrides: Partial<Record<keyof ShopClient, unknown>>
     updateHoliday: never,
     deleteHoliday: never,
     ...CAFE_FAKES,
+    // --- parity: sales ---
+    openBills: async () => [],
+    setBillCharges: never,
+    cashChange: async () => null,
+    pricing: never,
+    updatePricing: never,
+    previewVendorBillAmend: never,
+    amendVendorBill: never,
+    // --- end parity: sales ---
     ...overrides,
   };
   const client = {} as Record<string, unknown>;

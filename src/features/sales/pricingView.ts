@@ -8,7 +8,7 @@
  * Save sends only the fields that changed (`PUT /inventory/{id}`), so the server never sees a
  * field this user may not edit.
  */
-import type { InventoryItem, PriceUpdate, ShopAccess } from '../../api/contracts';
+import type { InventoryItem, PriceUpdate, PricingRate, ShopAccess } from '../../api/contracts';
 
 export type PriceField = 'priceToRetail' | 'maximumRetailPrice' | 'costPrice';
 
@@ -84,4 +84,127 @@ export function priceChanges(
 /** The price a row shows as "Sell": what a bill charges (default rate), else the PTR. */
 export function sellPrice(item: Pick<InventoryItem, 'sellingPrice' | 'priceToRetail'>) {
   return item.sellingPrice ?? item.priceToRetail;
+}
+
+// --- parity: GST, sale discount, rates and the default rate (the web's Edit price page) ---
+
+/** Whether the server would let this user send one product field (`grantedPriceFields`' rule). */
+export function mayEditField(access: ShopAccess | null | undefined, field: string): boolean {
+  if (!access) return false;
+  if (access.owner) return true;
+  const ps = access.productSearch;
+  if (!ps?.canEdit) return false;
+  if (ps.editMode === 'FULL_EDIT') return true;
+  return (ps.editableFields ?? []).includes(field);
+}
+
+/** The GST rates offered as chips (the total, split evenly into SGST and CGST). */
+export const GST_RATES: readonly number[] = [0, 5, 12, 18, 28];
+
+type TaxFacts = Pick<InventoryItem, 'sgst' | 'cgst' | 'saleAdditionalDiscount'>;
+
+/** A batch's total GST rate (SGST + CGST), or null when it has none set. */
+export function gstTotalOf(item: Pick<InventoryItem, 'sgst' | 'cgst'>): number | null {
+  const sgst = Number(item.sgst);
+  const cgst = Number(item.cgst);
+  if (item.sgst == null || item.cgst == null || !Number.isFinite(sgst) || !Number.isFinite(cgst)) {
+    return null;
+  }
+  return Math.round((sgst + cgst) * 100) / 100;
+}
+
+/** The chips for a batch: the usual rates, plus its own rate when that is not one of them. */
+export function gstChoices(item: Pick<InventoryItem, 'sgst' | 'cgst'>): number[] {
+  const own = gstTotalOf(item);
+  return own != null && !GST_RATES.includes(own)
+    ? [...GST_RATES, own].sort((a, b) => a - b)
+    : [...GST_RATES];
+}
+
+export interface TaxForm {
+  /** The chosen total GST rate, or null to leave it as it is. */
+  gst: number | null;
+  /** Sale discount in percent as typed; empty means none. */
+  discount: string;
+}
+
+export function taxFormOf(item: TaxFacts): TaxForm {
+  return {
+    gst: gstTotalOf(item),
+    discount: item.saleAdditionalDiscount ? String(item.saleAdditionalDiscount) : '',
+  };
+}
+
+/**
+ * What to send for GST and the sale discount: only what changed and only what this user may edit.
+ * A new GST rate is sent as two equal halves (`sgst`, `cgst`, as text, like the web); an emptied
+ * discount is cleared through `clearFields`.
+ */
+export function taxChanges(
+  item: TaxFacts,
+  form: TaxForm,
+  may: { gst: boolean; discount: boolean },
+): { update: PriceUpdate; problems: { discount?: true } } {
+  const update: PriceUpdate = {};
+  const problems: { discount?: true } = {};
+  if (may.gst && form.gst != null && form.gst !== gstTotalOf(item)) {
+    const half = String(Math.round((form.gst / 2) * 100) / 100);
+    update.sgst = half;
+    update.cgst = half;
+  }
+  if (may.discount) {
+    const before = Number(item.saleAdditionalDiscount) || 0;
+    const raw = form.discount.replace(/[%\s]/g, '');
+    if (raw === '') {
+      if (before > 0) update.clearFields = ['saleAdditionalDiscount'];
+    } else if (!/^\d+(\.\d{1,2})?$/.test(raw) || Number(raw) > 100) {
+      problems.discount = true;
+    } else if (Math.abs(Number(raw) - before) > 0.0001) {
+      update.saleAdditionalDiscount = Number(raw);
+    }
+  }
+  return { update, problems };
+}
+
+/** The built-in choices of "a bill uses"; any other name is one of the batch's rates. */
+export const BUILT_IN_RATES = ['priceToRetail', 'maximumRetailPrice', 'costPrice'] as const;
+
+/** A rate made by a rate rule (set up on the computer); its price is not typed here. */
+export function isRuleRate(rate: Pick<PricingRate, 'base'>): boolean {
+  return Boolean(rate.base);
+}
+
+export type RateProblem = 'name' | 'nameTaken' | 'price';
+
+/**
+ * The rate list after adding or changing a hand-typed rate (`index` null adds one). The server
+ * takes the whole list each time. A name must be new and not one of the built-in prices.
+ */
+export function withRate(
+  rates: readonly PricingRate[],
+  index: number | null,
+  name: string,
+  priceText: string,
+): { rates: PricingRate[] | null; problems: Partial<Record<RateProblem, true>> } {
+  const problems: Partial<Record<RateProblem, true>> = {};
+  const clean = name.trim();
+  const reserved = ['mrp', 'ptr', 'cost', ...BUILT_IN_RATES.map((n) => n.toLowerCase())];
+  if (clean === '' || reserved.includes(clean.toLowerCase())) problems.name = true;
+  else if (rates.some((r, i) => i !== index && r.name.trim().toLowerCase() === clean.toLowerCase()))
+    problems.nameTaken = true;
+  const raw = priceText.replace(/[,\s₹]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) problems.price = true;
+  if (Object.keys(problems).length > 0) return { rates: null, problems };
+  const rate: PricingRate = { name: clean, price: Number(raw) };
+  const next = rates.map((r) => (isRuleRate(r) ? r : { name: r.name, price: r.price }));
+  if (index == null) next.push(rate);
+  else next[index] = rate;
+  return { rates: next, problems };
+}
+
+/** The rate list without one hand-typed rate. */
+export function withoutRate(rates: readonly PricingRate[], index: number): PricingRate[] {
+  return rates
+    .filter((_, i) => i !== index)
+    .map((r) => (isRuleRate(r) ? r : { name: r.name, price: r.price }));
 }

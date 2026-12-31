@@ -9,7 +9,7 @@
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CartLine, InventoryItem } from '../../api/contracts';
@@ -19,6 +19,7 @@ import {
   Card,
   ConfirmSheet,
   EmptyState,
+  Icon,
   ListCard,
   ListRow,
   Notice,
@@ -34,13 +35,17 @@ import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
 import { dotJoin } from '../../lib/text';
+import { useFocusReload } from '../../lib/useFocusReload';
 import type { RootNavigation, TabParams } from '../../navigation/routes';
 import { typeScale, useTheme } from '../../theme';
 import { actionRefused, itemAdded } from '../../theme/haptics';
 // wave 7: cafe
 import { CafeOrdersTab } from '../cafe/CafeOrdersTab';
 import { stockLine } from '../products/productView';
-import { lineItemId } from './billController';
+import { lineItemId, type LineEdit } from './billController';
+import { ChargesSheet } from './ChargesSheet';
+import { LineSheet } from './LineSheet';
+import { chargesLine, heldBills, lineTerms } from './sellView';
 import { looksLikeBarcode, pickDirectAddMatch, SEARCH_DEBOUNCE_MS } from './directAdd';
 
 export type Results =
@@ -68,6 +73,27 @@ function SellCounter() {
   const [failure, setFailure] = useState<unknown>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const searchRun = useRef(0);
+  // Parity (selling): a line's price sheet, the charges sheet, and how many bills are held.
+  const [editing, setEditing] = useState<CartLine | null>(null);
+  const [charging, setCharging] = useState(false);
+  const [heldCount, setHeldCount] = useState(0);
+  const billId = state.bill?.purchaseId ?? null;
+  const [heldRun, setHeldRun] = useState(0);
+  // Back on this screen (from Held bills, an estimate, a payment): count again.
+  useFocusReload(() => setHeldRun((n) => n + 1));
+  useEffect(() => {
+    if (state.restoring) return;
+    let live = true;
+    client.openBills().then(
+      (open) => {
+        if (live) setHeldCount(heldBills(open, billId).length);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, billId, heldRun, state.restoring]);
 
   // A scan with several matches comes back here with its barcode in the search box.
   const routeQuery = route.params?.query;
@@ -222,7 +248,21 @@ function SellCounter() {
             />
           </ListCard>
           {lines.length === 0 ? (
-            <EmptyState sentence={t('sell.empty')} testID="sell-empty" />
+            <>
+              <EmptyState sentence={t('sell.empty')} testID="sell-empty" />
+              {heldCount > 0 ? (
+                <ListCard>
+                  <ListRow
+                    icon="sell"
+                    label={t('sell.held')}
+                    line={tn('sell.heldCount', heldCount)}
+                    onPress={() => navigation.navigate('HeldBills')}
+                    last
+                    testID="sell-held"
+                  />
+                </ListCard>
+              ) : null}
+            </>
           ) : (
             <>
               <Card flush testID="sell-lines">
@@ -233,6 +273,7 @@ function SellCounter() {
                     last={i === lines.length - 1}
                     onMinus={() => void act(() => bill.change(line, -1))}
                     onPlus={() => void act(() => bill.change(line, 1))}
+                    onEdit={() => setEditing(line)}
                     index={i}
                   />
                 ))}
@@ -243,7 +284,43 @@ function SellCounter() {
                 {current?.discountTotal ? (
                   <TotalRow label={t('sell.discount')} value={rupees(current.discountTotal)} />
                 ) : null}
+                {current?.deliveryCharge ? (
+                  <TotalRow
+                    label={t('sell.deliveryCharge')}
+                    value={rupees(current.deliveryCharge)}
+                  />
+                ) : null}
+                {current?.otherCharges ? (
+                  <TotalRow label={t('sell.otherCharges')} value={rupees(current.otherCharges)} />
+                ) : null}
               </Card>
+              <ListCard testID="sell-options">
+                <ListRow
+                  icon="plus"
+                  label={t('sellCharges.row')}
+                  line={chargesLine(current)}
+                  onPress={() => setCharging(true)}
+                  testID="sell-charges"
+                />
+                <ListRow
+                  icon="clock"
+                  label={t('sell.hold')}
+                  line={t('sell.holdLine')}
+                  onPress={() => void act(() => bill.hold())}
+                  last={heldCount === 0}
+                  testID="sell-hold"
+                />
+                {heldCount > 0 ? (
+                  <ListRow
+                    icon="sell"
+                    label={t('sell.held')}
+                    line={tn('sell.heldCount', heldCount)}
+                    onPress={() => navigation.navigate('HeldBills')}
+                    last
+                    testID="sell-held"
+                  />
+                ) : null}
+              </ListCard>
               <TextButton
                 label={t('sell.discard')}
                 onPress={() => setConfirmDiscard(true)}
@@ -292,6 +369,29 @@ function SellCounter() {
         }}
         onCancel={() => setConfirmDiscard(false)}
         testID="sell-discard-sheet"
+      />
+      <LineSheet
+        line={editing}
+        onClose={() => setEditing(null)}
+        onSave={async (line: CartLine, edit: LineEdit) => {
+          setEditing(null);
+          await act(() => bill.editLine(line, edit));
+        }}
+        onRemove={(line) => {
+          setEditing(null);
+          void act(() => bill.remove(line));
+        }}
+        testID="sell-line-sheet"
+      />
+      <ChargesSheet
+        visible={charging}
+        bill={current}
+        onClose={() => setCharging(false)}
+        onSave={async (charges) => {
+          setCharging(false);
+          await act(() => bill.setCharges(charges));
+        }}
+        testID="sell-charges-sheet"
       />
     </View>
   );
@@ -370,15 +470,20 @@ export function BillLine({
   last,
   onMinus,
   onPlus,
+  onEdit,
   index,
 }: {
   line: CartLine;
   last: boolean;
   onMinus: () => void;
   onPlus: () => void;
+  /** Opens the line's price and discount sheet; without it the line only shows its price. */
+  onEdit?: () => void;
   index: number;
 }) {
   const { tokens } = useTheme();
+  // A cafe dish is priced on the menu: only a stock line's price is changed on the bill.
+  const editable = Boolean(onEdit) && line.sellMode !== 'menu';
   return (
     <View
       style={{
@@ -408,9 +513,31 @@ export function BillLine({
           gap: tokens.space.sm,
         }}
       >
-        <AppText variant="secondary" color="textSecondary" style={{ flex: 1 }}>
-          {t('sell.each', { price: rupees(line.priceToRetail) })}
-        </AppText>
+        {editable ? (
+          <Pressable
+            onPress={onEdit}
+            accessibilityRole="button"
+            accessibilityLabel={t('sellLine.edit', { name: line.name })}
+            hitSlop={8}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: tokens.space.xs,
+              minHeight: 44,
+            }}
+            testID={`sell-line-${index}-edit`}
+          >
+            <AppText variant="secondary" color="brand" style={{ flexShrink: 1 }}>
+              {lineTerms(line)}
+            </AppText>
+            <Icon name="edit" size={16} color="brand" />
+          </Pressable>
+        ) : (
+          <AppText variant="secondary" color="textSecondary" style={{ flex: 1 }}>
+            {lineTerms(line)}
+          </AppText>
+        )}
         <QuantityStepper
           quantity={line.quantity}
           onMinus={onMinus}

@@ -8,7 +8,7 @@ import type {
   VendorBill,
 } from '../../api/contracts';
 import { countBillOf, correctionBillFields, lotAsItem } from './countBill';
-import { estimateActions, estimateStore, sellTabBusy } from './estimateView';
+import { estimateActions, estimateStore } from './estimateView';
 import {
   editablePriceFields,
   grantedPriceFields,
@@ -287,23 +287,27 @@ describe('supplier return: the web unit math', () => {
 });
 
 describe('sell estimates', () => {
-  it('each state offers what the server allows', () => {
-    expect(
-      estimateActions({ estimateState: 'OPEN', billingMode: 'REGULAR', itemCount: 2 }),
-    ).toEqual({ primary: 'lock', more: ['edit', 'convert', 'discard'] });
-    expect(estimateActions({ estimateState: 'OPEN', billingMode: null, itemCount: 0 })).toEqual({
+  it('each state offers what the server allows, with the GST bill as the main action', () => {
+    expect(estimateActions({ estimateState: 'OPEN', itemCount: 2 })).toEqual({
+      primary: 'convert',
+      more: ['lock', 'edit', 'discard'],
+    });
+    expect(estimateActions({ estimateState: 'OPEN', itemCount: 0 })).toEqual({
       primary: 'edit',
       more: ['discard'],
     });
-    expect(
-      estimateActions({ estimateState: 'LOCKED', billingMode: 'BASIC', itemCount: 2 }),
-    ).toEqual({ primary: 'share', more: ['discard'] });
-    expect(
-      estimateActions({ estimateState: 'CONVERTED', billingMode: 'REGULAR', itemCount: 2 }),
-    ).toEqual({ primary: 'share', more: [] });
-    expect(
-      estimateActions({ estimateState: 'DISCARDED', billingMode: 'REGULAR', itemCount: 2 }),
-    ).toEqual({ primary: null, more: [] });
+    expect(estimateActions({ estimateState: 'LOCKED', itemCount: 2 })).toEqual({
+      primary: 'convert',
+      more: ['share', 'discard'],
+    });
+    expect(estimateActions({ estimateState: 'CONVERTED', itemCount: 2 })).toEqual({
+      primary: 'share',
+      more: [],
+    });
+    expect(estimateActions({ estimateState: 'DISCARDED', itemCount: 2 })).toEqual({
+      primary: null,
+      more: [],
+    });
   });
 
   it('the editor store always opens the estimate and writes nothing', async () => {
@@ -311,9 +315,6 @@ describe('sell estimates', () => {
     await expect(store.openBill('s1')).resolves.toBe('e1');
     await store.saveOpenBill('s1', null);
     await expect(store.openBill('s1')).resolves.toBe('e1');
-    expect(sellTabBusy(null)).toBe(false);
-    expect(sellTabBusy({ items: [] })).toBe(false);
-    expect(sellTabBusy({ items: [{} as never] })).toBe(true);
   });
 });
 

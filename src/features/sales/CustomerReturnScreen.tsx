@@ -33,13 +33,17 @@ import { dotJoin } from '../../lib/text';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
+import { RefundSplit } from './RefundSplit';
 import {
+  aboutCustomerReturn,
   canRefundOnCredit,
   customerReturnRequest,
   returnableLines,
+  refundTender,
   returnMethods,
   stepQuantity,
   totalChosen,
+  type RefundSplitChoice,
 } from './returnsView';
 
 export const METHOD_LABEL: Record<ReturnMethod, StringId> = {
@@ -70,6 +74,8 @@ export function CustomerReturnScreen() {
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [nothing, setNothing] = useState(false);
+  const [split, setSplit] = useState<RefundSplitChoice>({ second: null, firstText: '' });
+  const [splitError, setSplitError] = useState<string | undefined>(undefined);
   const inFlight = useRef(false);
 
   const lines = state.data ? returnableLines(sale, state.data) : [];
@@ -78,12 +84,26 @@ export function CustomerReturnScreen() {
     label: t(METHOD_LABEL[m]),
   }));
   const chosen = totalChosen(quantities);
+  const about = aboutCustomerReturn(lines, quantities);
+  const allowed = returnMethods(canRefundOnCredit(sale));
 
   async function send() {
     if (state.status === 'loading') return;
-    const request = customerReturnRequest(sale, lines, quantities, method, reason);
+    const tender = refundTender(method, split, about);
+    const request = customerReturnRequest(
+      sale,
+      lines,
+      quantities,
+      method,
+      reason,
+      tender ?? undefined,
+    );
     if (!request) {
       setNothing(true);
+      return;
+    }
+    if (!tender) {
+      setSplitError(t('returns.splitProblem', { total: rupees(about) }));
       return;
     }
     if (inFlight.current) return;
@@ -217,10 +237,25 @@ export function CustomerReturnScreen() {
         <ChoiceChips
           choices={methods}
           value={method}
-          onChange={setMethod}
+          onChange={(next: ReturnMethod) => {
+            setMethod(next);
+            if (split.second === next) setSplit({ second: null, firstText: '' });
+          }}
           label={t('returns.payBack')}
           layout="fill"
           testID="customer-return-method"
+        />
+        <RefundSplit
+          methods={allowed}
+          first={method}
+          about={about}
+          value={split}
+          onChange={(next) => {
+            setSplit(next);
+            setSplitError(undefined);
+          }}
+          error={splitError}
+          testID="customer-return-split"
         />
         <FormField
           label={t('returns.reason')}
@@ -229,9 +264,6 @@ export function CustomerReturnScreen() {
           maxLength={200}
           testID="customer-return-reason"
         />
-        <AppText variant="secondary" color="textSecondary">
-          {t('returns.amountAfter')}
-        </AppText>
       </View>
     </Screen>
   );

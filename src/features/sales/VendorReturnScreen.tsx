@@ -24,17 +24,21 @@ import {
 } from '../../components';
 import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
-import { count } from '../../lib/money';
+import { count, rupees } from '../../lib/money';
 import { dotJoin } from '../../lib/text';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { METHOD_LABEL } from './CustomerReturnScreen';
+import { RefundSplit } from './RefundSplit';
 import {
+  aboutVendorReturn,
+  refundTender,
   returnMethods,
   stepQuantity,
   totalChosen,
   vendorReturnRequest,
   vendorReturnRows,
+  type RefundSplitChoice,
 } from './returnsView';
 
 export function VendorReturnScreen() {
@@ -48,6 +52,8 @@ export function VendorReturnScreen() {
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [nothing, setNothing] = useState(false);
+  const [split, setSplit] = useState<RefundSplitChoice>({ second: null, firstText: '' });
+  const [splitError, setSplitError] = useState<string | undefined>(undefined);
   const inFlight = useRef(false);
   const rows = vendorReturnRows(bill, lots);
   const methods: Choice<ReturnMethod>[] = returnMethods(true).map((m) => ({
@@ -55,11 +61,24 @@ export function VendorReturnScreen() {
     label: t(METHOD_LABEL[m]),
   }));
   const chosen = totalChosen(quantities);
+  const about = aboutVendorReturn(rows, quantities);
 
   async function send() {
-    const request = vendorReturnRequest(bill, rows, quantities, method, reason);
+    const tender = refundTender(method, split, about);
+    const request = vendorReturnRequest(
+      bill,
+      rows,
+      quantities,
+      method,
+      reason,
+      tender ?? undefined,
+    );
     if (!request) {
       setNothing(true);
+      return;
+    }
+    if (!tender) {
+      setSplitError(t('returns.splitProblem', { total: rupees(about) }));
       return;
     }
     if (inFlight.current) return;
@@ -185,10 +204,25 @@ export function VendorReturnScreen() {
         <ChoiceChips
           choices={methods}
           value={method}
-          onChange={setMethod}
+          onChange={(next: ReturnMethod) => {
+            setMethod(next);
+            if (split.second === next) setSplit({ second: null, firstText: '' });
+          }}
           label={t('returns.vendorPaysBack')}
           layout="fill"
           testID="vendor-return-method"
+        />
+        <RefundSplit
+          methods={returnMethods(true)}
+          first={method}
+          about={about}
+          value={split}
+          onChange={(next) => {
+            setSplit(next);
+            setSplitError(undefined);
+          }}
+          error={splitError}
+          testID="vendor-return-split"
         />
         <FormField
           label={t('returns.reason')}
@@ -197,9 +231,6 @@ export function VendorReturnScreen() {
           maxLength={200}
           testID="vendor-return-reason"
         />
-        <AppText variant="secondary" color="textSecondary">
-          {t('returns.amountAfter')}
-        </AppText>
       </View>
     </Screen>
   );

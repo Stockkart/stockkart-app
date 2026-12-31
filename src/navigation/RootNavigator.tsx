@@ -106,6 +106,13 @@ import { CafeOrderScreen } from '../features/cafe/CafeOrderScreen';
 import { CafeSoldOutScreen } from '../features/cafe/CafeSoldOutScreen';
 import { CafeTablesScreen } from '../features/cafe/CafeTablesScreen';
 import { CafeThrowAwayScreen } from '../features/cafe/CafeThrowAwayScreen';
+// --- parity: sales ---
+import {
+  EstimateBillScreen,
+  HeldBillsScreen,
+  VendorBillAmendScreen,
+} from '../features/sales/parityScreens';
+// --- end parity: sales ---
 import { t, type StringId } from '../i18n';
 import { fontFamily, useTheme } from '../theme';
 import type { RootParams, TabParams } from './routes';
@@ -303,6 +310,11 @@ export function RootNavigator() {
               <Stack.Screen name="CafeCount" component={CafeCountScreen} />
               <Stack.Screen name="CafeThrowAway" component={CafeThrowAwayScreen} />
               {/* --- end wave 7 --- */}
+              {/* --- parity: sales --- */}
+              <Stack.Screen name="HeldBills" component={HeldBillsScreen} />
+              <Stack.Screen name="EstimateBill" component={EstimateBillScreen} />
+              <Stack.Screen name="VendorBillAmend" component={VendorBillAmendScreen} />
+              {/* --- end parity: sales --- */}
             </Stack.Navigator>
           </StockDraftProvider>
         </BillProvider>

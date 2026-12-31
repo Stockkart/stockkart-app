@@ -88,6 +88,9 @@ import type {
   VendorReturnResult,
 } from './contracts';
 import { createTeamPlanCalls, type TeamPlanCalls } from './teamPlanCalls';
+// --- parity: sales ---
+import { createSalesCalls, type SalesCalls } from './salesCalls';
+// --- end parity: sales ---
 import { type HttpMethod, isNotAuthenticated, isServerRefusal, type Transport } from './transport';
 import type {
   Advance,
@@ -177,7 +180,7 @@ export function isPlanExpiredRefusal(error: unknown): boolean {
 export const SEARCH_PAGE_SIZE = 20;
 
 /** wave 7: the cafe calls live in `cafeClient.ts`. */
-export interface ShopClient extends TeamPlanCalls, CafeClient {
+export interface ShopClient extends TeamPlanCalls, CafeClient, SalesCalls {
   login(request: LoginRequest): Promise<LoginResponse>;
   logout(request: LogoutRequest): Promise<void>;
   myShops(): Promise<ShopMembership[]>;
@@ -1019,5 +1022,8 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
       }),
     }),
     // --- end wave 7 ---
+    // --- parity: sales (`salesCalls.ts`) ---
+    ...createSalesCalls({ call: (method, path, body) => call(method, path, body) }),
+    // --- end parity: sales ---
   };
 }

@@ -7,12 +7,16 @@
  * It runs the Sell tab's bill controller on this estimate (`POST /cart/upsert` with its id, one
  * change at a time in order); the estimate is read with `GET /estimates/{id}`, which any member of
  * the shop may open, and the Sell tab's own open bill is not touched.
+ *
+ * Parity: the search box has the camera (one barcode with one exact match goes straight in, like
+ * a typed one; several matches show in the list), a line's price, discount and free items open in
+ * the same sheet Sell uses, and delivery or other charges can be put on the estimate.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import type { InventoryItem } from '../../api/contracts';
+import type { CartLine, InventoryItem } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
 import {
   BottomSheet,
@@ -23,6 +27,7 @@ import {
   ListRow,
   Notice,
   PrimaryButton,
+  ScanCodeSheet,
   Screen,
   SearchField,
   SkeletonList,
@@ -37,8 +42,11 @@ import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { actionRefused, itemAdded } from '../../theme/haptics';
 import { createBillController, lineItemId } from '../sell/billController';
+import { ChargesSheet } from '../sell/ChargesSheet';
 import { normalisePhone } from '../sell/CustomerScreen';
 import { looksLikeBarcode, pickDirectAddMatch, SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
+import { LineSheet } from '../sell/LineSheet';
+import { chargesLine } from '../sell/sellView';
 import { BillLine, itemCount, resultLine, TotalRow, type Results } from '../sell/SellScreen';
 import { estimateStore } from './estimateView';
 
@@ -56,6 +64,7 @@ export function EstimateEditScreen() {
           changeBill: (request) => client.changeBill(request),
           setBillStatus: (request) => client.setBillStatus(request),
           discardBill: (purchaseId) => client.discardSellEstimate(purchaseId),
+          setBillCharges: (request) => client.setBillCharges(request),
           // The estimate exists before this screen opens: never make a sales bill from here.
           createBill: () => Promise.reject(new Error('estimate not loaded')),
         },
@@ -70,6 +79,9 @@ export function EstimateEditScreen() {
   const [results, setResults] = useState<Results>({ status: 'idle' });
   const [failure, setFailure] = useState<unknown>(null);
   const [customerOpen, setCustomerOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [editing, setEditing] = useState<CartLine | null>(null);
+  const [charging, setCharging] = useState(false);
   const searchRun = useRef(0);
 
   useEffect(() => {
@@ -131,6 +143,21 @@ export function EstimateEditScreen() {
     });
   }
 
+  // A scanned barcode: one exact match goes straight in; anything else shows in the list.
+  function scanned(code: string) {
+    setScanOpen(false);
+    void act(async () => {
+      const answer = await client.search(code, 'scan-sell');
+      const match = pickDirectAddMatch(code, answer.data ?? [], answer.page?.totalItems);
+      if (match) {
+        await controller.add(match);
+        void itemAdded();
+      } else {
+        setQuery(code);
+      }
+    });
+  }
+
   const estimate = state.bill;
   const lines = estimate?.items ?? [];
   const searching = query.trim() !== '';
@@ -171,6 +198,12 @@ export function EstimateEditScreen() {
               placeholder={t('sell.searchPlaceholder')}
               label={t('sell.searchLabel')}
               clearLabel={t('common.clear')}
+              action={{
+                icon: 'scan',
+                label: t('sell.scan'),
+                onPress: () => setScanOpen(true),
+                testID: 'estimate-edit-scan',
+              }}
               testID="estimate-edit-search"
             />
           </View>
@@ -220,6 +253,7 @@ export function EstimateEditScreen() {
                       last={i === lines.length - 1}
                       onMinus={() => void act(() => controller.change(line, -1))}
                       onPlus={() => void act(() => controller.change(line, 1))}
+                      onEdit={() => setEditing(line)}
                       index={i}
                     />
                   ))}
@@ -227,7 +261,29 @@ export function EstimateEditScreen() {
                 <Card testID="estimate-edit-totals">
                   <TotalRow label={t('sell.subTotal')} value={rupees(estimate?.subTotal)} />
                   <TotalRow label={t('sell.gst')} value={rupees(estimate?.taxTotal)} />
+                  {estimate?.deliveryCharge ? (
+                    <TotalRow
+                      label={t('sell.deliveryCharge')}
+                      value={rupees(estimate.deliveryCharge)}
+                    />
+                  ) : null}
+                  {estimate?.otherCharges ? (
+                    <TotalRow
+                      label={t('sell.otherCharges')}
+                      value={rupees(estimate.otherCharges)}
+                    />
+                  ) : null}
                 </Card>
+                <ListCard>
+                  <ListRow
+                    icon="plus"
+                    label={t('sellCharges.row')}
+                    line={chargesLine(estimate)}
+                    onPress={() => setCharging(true)}
+                    last
+                    testID="estimate-edit-charges"
+                  />
+                </ListCard>
               </>
             )}
           </ScrollView>
@@ -242,6 +298,36 @@ export function EstimateEditScreen() {
           setCustomerOpen(false);
           void act(() => controller.setCustomer({ name, ...(phone ? { phone } : {}) }));
         }}
+      />
+      <ScanCodeSheet
+        visible={scanOpen}
+        title={t('sell.scan')}
+        onCode={scanned}
+        onCancel={() => setScanOpen(false)}
+        testID="estimate-edit-scan-sheet"
+      />
+      <LineSheet
+        line={editing}
+        onClose={() => setEditing(null)}
+        onSave={async (line, edit) => {
+          setEditing(null);
+          await act(() => controller.editLine(line, edit));
+        }}
+        onRemove={(line) => {
+          setEditing(null);
+          void act(() => controller.remove(line));
+        }}
+        testID="estimate-edit-line-sheet"
+      />
+      <ChargesSheet
+        visible={charging}
+        bill={estimate}
+        onClose={() => setCharging(false)}
+        onSave={async (charges) => {
+          setCharging(false);
+          await act(() => controller.setCharges(charges));
+        }}
+        testID="estimate-edit-charges-sheet"
       />
     </Screen>
   );

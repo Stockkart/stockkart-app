@@ -410,30 +410,35 @@ describe('sell estimates', () => {
     expect(client.createSellEstimate).toHaveBeenCalledWith({ businessType: 'grocery' });
   });
 
-  it('an open estimate locks after a confirm', async () => {
+  it('sharing an open estimate locks it after a confirm', async () => {
     route.params = { id: 'e1' };
     const client = fakeClient({
       sellEstimate: async () => ESTIMATE,
       lockSellEstimate: async () => ({ ...ESTIMATE, estimateState: 'LOCKED' }),
     });
     const { services } = renderScreen(<EstimateDetailScreen />, { client });
-    expect((await screen.findByTestId('estimate-primary')).textContent).toContain('Lock and share');
-    // The number heads the card, the state is a badge, and Change items is on the screen.
+    // The main button is the GST bill; sharing is a row, and says it locks.
+    expect((await screen.findByTestId('estimate-primary')).textContent).toContain(
+      'Turn into a GST bill',
+    );
     expect(screen.getByTestId('estimate-number').textContent).toBe(ESTIMATE.estimateNo);
     expect(screen.getByTestId('estimate-state').textContent).toBe('Open');
+    expect(screen.getByTestId('estimate-what').textContent).toContain('price quote');
     fireEvent.click(screen.getByTestId('estimate-edit'));
     expect(navigation.navigate).toHaveBeenCalledWith('EstimateEdit', { id: 'e1' });
-    fireEvent.click(screen.getByTestId('estimate-primary'));
+    expect(screen.getByTestId('estimate-lock').textContent).toContain('Locks it first');
+    fireEvent.click(screen.getByTestId('estimate-lock'));
     fireEvent.click(await screen.findByTestId('estimate-confirm-confirm'));
     await waitFor(() => expect(client.lockSellEstimate).toHaveBeenCalledWith('e1'));
     // Locked so it can be shared: the PDF follows.
     await waitFor(() => expect(services.invoices.share).toHaveBeenCalled());
   });
 
-  it('turning into a bill opens it on Sell', async () => {
+  it('with nothing in the way, one tap makes the GST bill and opens Payment', async () => {
     route.params = { id: 'e1' };
     const client = fakeClient({
-      sellEstimate: async () => ({ ...ESTIMATE, estimateState: 'LOCKED' }),
+      sellEstimate: async () => ESTIMATE,
+      lotsByIds: async () => [{ ...LOT, sellRestriction: 'ANY', billingMode: 'REGULAR' }],
       convertSellEstimate: async () => ({
         estimateId: 'e1',
         estimateNo: 'EST-0019',
@@ -442,10 +447,27 @@ describe('sell estimates', () => {
       bill: async () => ({ ...ESTIMATE, purchaseId: 's9', documentType: 'SALE' }),
     });
     const { storage } = renderScreen(<EstimateDetailScreen />, { client });
-    fireEvent.click(await screen.findByTestId('estimate-convert'));
-    fireEvent.click(await screen.findByTestId('estimate-confirm-confirm'));
-    await waitFor(() => expect(navigation.popTo).toHaveBeenCalledWith('Main', { screen: 'Sell' }));
+    fireEvent.click(await screen.findByTestId('estimate-primary'));
+    // No lock step and no question: the server converts an open estimate as it is.
+    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith('Pay'));
+    expect(client.lockSellEstimate).not.toHaveBeenCalled();
+    expect(client.convertSellEstimate).toHaveBeenCalledWith('e1');
+    expect(navigation.popTo).toHaveBeenCalledWith('Main', { screen: 'Sell' });
     expect(await storage.getItemAsync('sk.bill.s1')).toBe('s9');
+  });
+
+  it('estimate-only stock opens the checklist instead of a refusal', async () => {
+    route.params = { id: 'e1' };
+    const client = fakeClient({
+      sellEstimate: async () => ({ ...ESTIMATE, billingMode: 'BASIC' }),
+      lotsByIds: async () => [{ ...LOT, sellRestriction: 'ESTIMATE_ONLY', billingMode: 'BASIC' }],
+    });
+    renderScreen(<EstimateDetailScreen />, { client });
+    fireEvent.click(await screen.findByTestId('estimate-primary'));
+    await waitFor(() =>
+      expect(navigation.navigate).toHaveBeenCalledWith('EstimateBill', { id: 'e1' }),
+    );
+    expect(client.convertSellEstimate).not.toHaveBeenCalled();
   });
 
   it('the editor adds an item to the estimate, not to the Sell bill', async () => {

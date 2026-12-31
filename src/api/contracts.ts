@@ -225,7 +225,8 @@ export interface CreateBillRequest {
  */
 export type CartItemChange =
   | { id: string; quantity: number }
-  | { sellableRef: string; quantity: number; lineRef?: string };
+  | { sellableRef: string; quantity: number; lineRef?: string }
+  | CartLineEdit;
 
 /** (`AddToCartRequest`) */
 export interface AddToCartRequest {
@@ -244,7 +245,7 @@ export type PaymentMethod = 'CASH' | 'ONLINE' | 'CREDIT';
 export interface UpdateBillStatusRequest {
   purchaseId: string;
   status: 'CREATED' | 'PENDING' | 'COMPLETED';
-  paymentMethod: PaymentMethod;
+  paymentMethod: TenderMethod;
   cashAmount?: number;
   onlineAmount?: number;
   creditAmount?: number;
@@ -1282,7 +1283,7 @@ export type ReturnMethod = 'CASH' | 'ONLINE' | 'CREDIT';
 /** (`RefundRequest`) `quantity` is whole selling units; `inventoryId` is the bare batch id. */
 export interface CustomerReturnRequest {
   purchaseId: string;
-  paymentMethod: ReturnMethod;
+  paymentMethod: TenderMethod;
   reason?: string;
   items: Array<{ inventoryId?: string; sellableRef?: string; lineRef?: string; quantity: number }>;
 }
@@ -1330,7 +1331,7 @@ export interface CustomerReturnPage {
 /** (`VendorPurchaseReturnRequest`) Quantities are in base units. */
 export interface VendorReturnRequest {
   vendorPurchaseInvoiceId: string;
-  paymentMethod: ReturnMethod;
+  paymentMethod: TenderMethod;
   reason?: string;
   items: Array<{ inventoryId: string; baseQuantityReturned: number }>;
 }
@@ -2499,3 +2500,222 @@ export interface SaveHolidayRequest {
   name: string;
 }
 // --- end wave 5 ---
+
+// --- parity: sales ---
+// Selling, sell estimates, returns and pricing brought level with the web. Field names copied
+// from inventory-api `main` (DTOs named on each block); only what the phone reads or sends.
+
+/** `platform/contracts` `PaymentMethod`, the three two-way ones (`core/product/src/ui/paymentMethod.ts`). */
+export type SplitPaymentMethod = 'CASH_ONLINE' | 'ONLINE_CREDIT' | 'CREDIT_CASH';
+/** Every method `PUT /cart/status`, `POST /refund` and `POST /vendor-purchase-returns` take. */
+export type TenderMethod = PaymentMethod | SplitPaymentMethod;
+
+/** (`PaymentSplit`) What each way of paying carries; the three add up to the amount due. */
+export interface PaymentAmounts {
+  cashAmount: number;
+  onlineAmount: number;
+  creditAmount: number;
+}
+
+/** (`UpdatePurchaseStatusRequest`, adds to the request above) */
+export interface UpdateBillStatusRequest {
+  /** Older servers: what was paid now on a bill with credit. */
+  creditPaidAmount?: number;
+  /** Cash the customer handed over, when more than the cash due; the server works out the change. */
+  cashReceived?: number;
+}
+
+/** (`RefundRequest` / `VendorPurchaseReturnRequest`, add to the requests above) */
+export interface CustomerReturnRequest {
+  cashAmount?: number;
+  onlineAmount?: number;
+  creditAmount?: number;
+}
+export interface VendorReturnRequest {
+  cashAmount?: number;
+  onlineAmount?: number;
+  creditAmount?: number;
+}
+
+/** (`SchemeType`) "2 free on 10" or "10% extra free". */
+export type SchemeType = 'FIXED_UNITS' | 'PERCENTAGE';
+
+/**
+ * (`AddToCartRequest.CartItem` without a quantity) Changes one stock line's price, discount, free
+ * items or rate. The web's Scan & Sell sends the batch id, the line's unit and the price each time.
+ */
+export interface CartLineEdit {
+  id: string;
+  unit?: string;
+  quantity?: number;
+  priceToRetail?: number;
+  /** 0 to 100. */
+  saleAdditionalDiscount?: number;
+  schemeType?: SchemeType;
+  schemePayFor?: number;
+  schemeFree?: number;
+  schemePercentage?: number;
+  /** A batch rate by name: the server puts its price, discount and free items on the line. */
+  rateName?: string;
+}
+
+/** (`PurchaseItem`, adds to `CartLine` above) */
+export interface CartLine {
+  hsn?: string | null;
+  billingMode?: 'REGULAR' | 'BASIC' | null;
+  unitFactor?: number | null;
+  /** The line's own extra discount, percent. */
+  saleAdditionalDiscount?: number | null;
+  schemeType?: SchemeType | null;
+  schemePayFor?: number | null;
+  schemeFree?: number | null;
+  schemePercentage?: number | null;
+  appliedRateName?: string | null;
+}
+
+/** (`AddToCartResponse` / `CheckoutResponse`, adds to `CartResponse` above) */
+export interface CartResponse {
+  saleAdditionalDiscountTotal?: number | null;
+  deliveryCharge?: number | null;
+  otherCharges?: number | null;
+  chargesTax?: number | null;
+  customerGstin?: string | null;
+  customerAddress?: string | null;
+  /** A bill made from an estimate names it. */
+  sourceEstimateId?: string | null;
+  cashAmount?: number | null;
+  onlineAmount?: number | null;
+  creditAmount?: number | null;
+  cashReceived?: number | null;
+  changeReturned?: number | null;
+}
+
+/** (`AddToCartRequest`, adds to the request above) */
+export interface AddToCartRequest {
+  customerGstin?: string;
+  customerAddress?: string;
+}
+
+/** (`UpdateCartChargesRequest`) A field left out keeps what the bill has; 0 removes the charge. */
+export interface BillChargesRequest {
+  purchaseId: string;
+  deliveryCharge?: number;
+  otherCharges?: number;
+}
+
+/** (`QuotationSummary` of `GET /cart/quotations`) An open bill of this user. */
+export interface OpenBillSummary {
+  purchaseId: string;
+  status: BillStatus;
+  customerName: string | null;
+  customerPhone: string | null;
+  tokenNo?: string | null;
+  itemCount: number;
+  grandTotal: number | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  tableBill?: boolean | null;
+}
+
+/** (`InventoryDetailResponse`, adds to `LotDetail` above) */
+export interface LotDetail {
+  /** `ESTIMATE_ONLY`: stock taken in without a vendor's GST bill; it can never go on a GST bill. */
+  sellRestriction?: 'ANY' | 'ESTIMATE_ONLY' | string | null;
+  productId?: string | null;
+  hsn?: string | null;
+  sgst?: string | null;
+  cgst?: string | null;
+  saleAdditionalDiscount?: number | null;
+  defaultRate?: string | null;
+  rates?: PricingRate[] | null;
+}
+
+/** (`InventorySummaryDto`, adds to `InventoryItem` above) */
+export interface InventoryItem {
+  billingMode?: 'REGULAR' | 'BASIC' | null;
+  sellRestriction?: 'ANY' | 'ESTIMATE_ONLY' | string | null;
+  productId?: string | null;
+  saleAdditionalDiscount?: number | null;
+}
+
+/** (`RateDto`) A named price of a batch. `base` is set on a rate made by a rate rule. */
+export interface PricingRate {
+  name: string;
+  price: number;
+  base?: string | null;
+  discountPercent?: number | null;
+  manual?: boolean | null;
+  /** The rule's terms in words ("PTR 100.00 − 8% · 10+1"); null on a hand-typed rate. */
+  termsText?: string | null;
+}
+
+/** (`PricingResponse`) */
+export interface Pricing {
+  id: string;
+  maximumRetailPrice: number | null;
+  costPrice?: number | null;
+  priceToRetail: number | null;
+  rates: PricingRate[] | null;
+  /** `priceToRetail`, `maximumRetailPrice`, `costPrice` or a rate's name. */
+  defaultRate: string | null;
+  /** What a bill charges. */
+  sellingPrice: number | null;
+  saleAdditionalDiscount?: number | null;
+  sgst?: string | null;
+  cgst?: string | null;
+  warnings?: Array<{ name: string; reason: string }> | null;
+  defaultRateOptions?: string[] | null;
+}
+
+/** (`UpdateDefaultPriceRequest`) The full rate list and / or the default rate. */
+export interface PricingPatch {
+  rates?: PricingRate[];
+  defaultRate?: string;
+}
+
+/** (`UpdateInventoryRequest`, adds to `PriceUpdate` above) GST and the sale discount of a batch. */
+export interface PriceUpdate {
+  sgst?: string;
+  cgst?: string;
+  saleAdditionalDiscount?: number;
+  /** `['saleAdditionalDiscount']` empties the sale discount. */
+  clearFields?: string[];
+}
+
+/** (`VendorPurchaseInvoiceDetailDto`, adds to `VendorBill` above) */
+export interface VendorBill {
+  chargesTax?: number | null;
+  amendedAt?: string | null;
+  amendmentReason?: string | null;
+}
+
+/** (`AmendVendorPurchaseInvoiceRequest`) Header corrections; a field left out stays as it is. */
+export interface AmendVendorBillRequest {
+  shippingCharge?: number;
+  otherCharges?: number;
+  overallDiscount?: number;
+  roundOff?: number;
+  /** Required by the server. */
+  reason: string;
+}
+
+/** (`InvoiceHeaderFiguresDto`) */
+export interface VendorBillFigures {
+  lineSubTotal: number | null;
+  taxTotal: number | null;
+  shippingCharge: number | null;
+  otherCharges: number | null;
+  chargesTax?: number | null;
+  overallDiscount: number | null;
+  roundOff: number | null;
+  invoiceTotal: number | null;
+}
+
+/** (`AmendInvoicePreviewResponse`) What a correction would change, worked out without saving. */
+export interface AmendVendorBillPreview {
+  saved: VendorBillFigures;
+  corrected: VendorBillFigures;
+  changedFields: string[];
+  journalReposted?: boolean;
+}
+// --- end parity: sales ---

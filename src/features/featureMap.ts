@@ -620,7 +620,7 @@ export const PHONE_ENTRIES: readonly PhoneEntry[] = [
     group: 'sales',
     target: screen('SellEstimates'),
     paths: ['/dashboard/estimates'],
-    keywords: ['quotation', 'quote', 'proforma', 'estimate'],
+    keywords: ['quotation', 'quote', 'proforma', 'estimate', 'gst bill', 'convert', 'invoice'],
   },
   {
     id: 'pricing',
@@ -629,7 +629,7 @@ export const PHONE_ENTRIES: readonly PhoneEntry[] = [
     group: 'sales',
     target: screen('Pricing'),
     paths: ['/dashboard/pricing'],
-    keywords: ['price', 'mrp', 'rate', 'margin', 'selling price', 'discount'],
+    keywords: ['price', 'mrp', 'rate', 'margin', 'selling price', 'discount', 'gst', 'wholesale'],
   },
   // People
   {

@@ -20,7 +20,7 @@ import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
 import { PagedList } from './PagedList';
-import { editablePriceFields, grantedPriceFields, sellPrice } from './pricingView';
+import { editablePriceFields, grantedPriceFields, mayEditField, sellPrice } from './pricingView';
 import { useDebounced } from './useDebounced';
 import { usePaged } from './usePaged';
 
@@ -32,7 +32,11 @@ export function PricingScreen() {
   const [text, setText] = useState('');
   const query = useDebounced(text, SEARCH_DEBOUNCE_MS);
   const access = shopData.state.status === 'ready' ? shopData.state.data.access : null;
-  const mayEdit = grantedPriceFields(access).length > 0;
+  // Anything on the price screen this user may change: a price, GST, the sale discount or a rate.
+  const mayOther = ['sgst', 'saleAdditionalDiscount', 'rates', 'defaultRate'].some((field) =>
+    mayEditField(access, field),
+  );
+  const mayEdit = grantedPriceFields(access).length > 0 || mayOther;
   const paged = usePaged(
     async (n) => {
       const page = await client.search(query, 'product-search', n);
@@ -91,7 +95,9 @@ export function PricingScreen() {
                     : undefined
                 }
                 onPress={
-                  fields.length > 0 ? () => navigation.navigate('PriceEdit', { item }) : undefined
+                  fields.length > 0 || (item.pricingId && mayOther)
+                    ? () => navigation.navigate('PriceEdit', { item })
+                    : undefined
                 }
                 last={last}
                 testID={`pricing-${item.id}`}

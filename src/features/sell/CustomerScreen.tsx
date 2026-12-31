@@ -5,7 +5,9 @@
  * a saved customer, so a new one is saved before the bill can go on credit.
  *
  * The new-customer form is its own step with "Use this customer" pinned; what was typed in the
- * search box starts it (digits as the phone, anything else as the name).
+ * search box starts it (digits as the phone, anything else as the name). "For a business" holds
+ * the customer's GSTIN and address, which the web's Scan & Sell also sends with the bill (they
+ * print on the GST bill; the server checks the GSTIN and its words are shown).
  */
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
@@ -14,6 +16,7 @@ import { View } from 'react-native';
 import type { Customer } from '../../api/contracts';
 import { useBill, useServices } from '../../app/services';
 import {
+  Collapsible,
   EmptyState,
   FormField,
   ListCard,
@@ -33,6 +36,8 @@ import { useTheme } from '../../theme';
 import { billCustomerOf } from './billController';
 import { SEARCH_DEBOUNCE_MS } from './directAdd';
 
+const GSTIN_LENGTH = 15;
+
 /** A 10-digit Indian mobile, optionally written with +91 (kept here for older imports). */
 export { normalisePhone } from '../../lib/phone';
 
@@ -49,8 +54,10 @@ export function CustomerScreen() {
   >({ status: 'loading' });
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [gstin, setGstin] = useState('');
+  const [address, setAddress] = useState('');
   const [adding, setAdding] = useState(false);
-  const form = useFormErrors<'name' | 'phone'>();
+  const form = useFormErrors<'name' | 'phone' | 'gstin'>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const run = useRef(0);
@@ -88,18 +95,27 @@ export function CustomerScreen() {
   function saveNew() {
     const trimmed = name.trim();
     const ten = normalisePhone(phone);
+    const taxId = gstin.replace(/\s/g, '').toUpperCase();
     const ok = form.show({
       name: trimmed ? undefined : t('customer.nameMissing'),
       phone: ten ? undefined : t('customer.phoneInvalid'),
+      gstin: taxId === '' || taxId.length === GSTIN_LENGTH ? undefined : t('customer.gstinInvalid'),
     });
     if (!ok || !ten) return;
-    void save({ name: trimmed, phone: ten });
+    void save({
+      name: trimmed,
+      phone: ten,
+      ...(taxId ? { gstin: taxId } : {}),
+      ...(address.trim() ? { address: address.trim() } : {}),
+    });
   }
 
   function startNew() {
     const start = newCustomerStart(query);
     setName(start.name);
     setPhone(start.phone);
+    setGstin('');
+    setAddress('');
     form.clearAll();
     setFailure(null);
     setAdding(true);
@@ -152,6 +168,33 @@ export function CustomerScreen() {
             {...form.field('phone')}
             testID="customer-phone"
           />
+          <Collapsible
+            title={t('customer.business')}
+            summary={gstin || address ? undefined : t('customer.businessNone')}
+            open={form.errors.gstin ? true : undefined}
+            testID="customer-business"
+          >
+            <View style={{ gap: tokens.space.md }}>
+              <FormField
+                label={t('customer.gstin')}
+                value={gstin}
+                onChangeText={form.changing('gstin', (v: string) => setGstin(v.toUpperCase()))}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={GSTIN_LENGTH}
+                helper={t('customer.gstinHelper')}
+                {...form.field('gstin')}
+                testID="customer-gstin"
+              />
+              <FormField
+                label={t('customer.address')}
+                value={address}
+                onChangeText={setAddress}
+                autoCapitalize="words"
+                testID="customer-address"
+              />
+            </View>
+          </Collapsible>
         </View>
       </Screen>
     );

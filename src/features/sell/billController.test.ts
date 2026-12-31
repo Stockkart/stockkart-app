@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type {
   AddToCartRequest,
+  BillChargesRequest,
   CartLine,
   CartResponse,
   InventoryItem,
@@ -10,7 +11,17 @@ import type {
 } from '../../api/contracts';
 import { ServerRefusal } from '../../api/transport';
 import { createSessionStore, memoryStorage } from '../../state/sessionStore';
-import { createBillController, lineItemId, paymentSplit, type BillDeps } from './billController';
+import {
+  BillClosedError,
+  createBillController,
+  lineEditChange,
+  lineFree,
+  lineItemId,
+  paymentSplit,
+  splitAmounts,
+  splitMethod,
+  type BillDeps,
+} from './billController';
 
 /** The value, or a failed test when it is missing. */
 function only<T>(value: T | null | undefined): T {
@@ -56,7 +67,17 @@ function fakeServer(options: { delay?: () => number } = {}) {
       const items = bill.items.map((l) => ({ ...l }));
       for (const item of request.items) {
         // Retail lines only here (wave 7 dish lines are tested in cafeBill.test.ts).
-        const change = { quantity: item.quantity, id: 'id' in item ? item.id : item.sellableRef };
+        const change = {
+          quantity: item.quantity ?? 0,
+          id: 'id' in item ? item.id : item.sellableRef,
+        };
+        // Parity: a line edit carries no quantity; the fake server puts the new price on the line.
+        const target = items.find((l) => l.inventoryId === change.id);
+        if (target && 'priceToRetail' in item && item.priceToRetail != null) {
+          target.priceToRetail = item.priceToRetail;
+          target.saleAdditionalDiscount = item.saleAdditionalDiscount ?? null;
+          target.totalAmount = target.quantity * item.priceToRetail;
+        }
         const line = items.find((l) => l.inventoryId === change.id);
         if (line) {
           line.quantity += change.quantity;
@@ -98,6 +119,12 @@ function fakeServer(options: { delay?: () => number } = {}) {
     }),
     discardBill: vi.fn(async (id: string) => {
       bills.delete(id);
+    }),
+    setBillCharges: vi.fn(async (request: BillChargesRequest): Promise<CartResponse> => {
+      const bill = only(bills.get(request.purchaseId));
+      const updated = { ...bill, deliveryCharge: request.deliveryCharge ?? bill.deliveryCharge };
+      bills.set(bill.purchaseId, updated);
+      return updated;
     }),
   } satisfies BillDeps['client'];
   return { client, bills, changes, statuses };
@@ -268,5 +295,151 @@ describe('paymentSplit and lineItemId', () => {
   it('reads the batch id from inventoryId, else from sellableRef', () => {
     expect(lineItemId({ inventoryId: 'a', sellableRef: 'inventory:b' } as CartLine)).toBe('a');
     expect(lineItemId({ sellableRef: 'inventory:b' } as CartLine)).toBe('b');
+  });
+});
+
+describe('parity: line edits, charges, split payment, held bills', () => {
+  it('a line edit sends the batch, its unit and price with only the part that changed', () => {
+    const line = {
+      inventoryId: 'a',
+      name: 'Salt',
+      quantity: 6,
+      saleUnit: 'UNT',
+      priceToRetail: 28,
+      maximumRetailPrice: 30,
+      totalAmount: 168,
+    } as CartLine;
+    expect(lineEditChange(line, { price: 25 })).toEqual({
+      id: 'a',
+      unit: 'UNT',
+      priceToRetail: 25,
+    });
+    expect(lineEditChange(line, { discountPercent: 10 })).toEqual({
+      id: 'a',
+      unit: 'UNT',
+      priceToRetail: 28,
+      saleAdditionalDiscount: 10,
+    });
+    expect(lineEditChange(line, { free: { payFor: 5, free: 1 } })).toEqual({
+      id: 'a',
+      unit: 'UNT',
+      priceToRetail: 28,
+      schemeType: 'FIXED_UNITS',
+      schemePayFor: 5,
+      schemeFree: 1,
+    });
+    // The server refuses a pay-for of 0: free items come off as "0% extra".
+    expect(lineEditChange(line, { free: null })).toEqual({
+      id: 'a',
+      unit: 'UNT',
+      priceToRetail: 28,
+      schemeType: 'PERCENTAGE',
+      schemePercentage: 0,
+    });
+    // A rate goes alone: the server puts its price and terms on the line.
+    expect(lineEditChange(line, { rateName: 'Wholesale', price: 1 })).toEqual({
+      id: 'a',
+      unit: 'UNT',
+      rateName: 'Wholesale',
+    });
+    expect(
+      lineFree({ ...line, schemeType: 'FIXED_UNITS', schemePayFor: 5, schemeFree: 1 }),
+    ).toEqual({ payFor: 5, free: 1 });
+    expect(lineFree({ ...line, schemeType: 'PERCENTAGE', schemePercentage: 0 })).toBeNull();
+  });
+
+  it('editLine and setCharges go through the queue and keep the server answer', async () => {
+    const { bill, server } = setup();
+    await bill.add(MAGGI);
+    const line = only(bill.state().bill?.items[0]);
+    await bill.editLine(line, { price: 12 });
+    expect(server.changes.at(-1)?.items).toEqual([{ id: MAGGI.id, priceToRetail: 12 }]);
+    expect(bill.state().bill?.items[0]?.priceToRetail).toBe(12);
+    await bill.setCharges({ delivery: 40 });
+    expect(server.client.setBillCharges).toHaveBeenCalledWith({
+      purchaseId: 'p1',
+      deliveryCharge: 40,
+    });
+    expect(bill.state().bill?.deliveryCharge).toBe(40);
+  });
+
+  it('splits an amount over two ways and names the server method', () => {
+    expect(splitMethod('CASH', 'ONLINE')).toBe('CASH_ONLINE');
+    expect(splitMethod('ONLINE', 'CASH')).toBe('CASH_ONLINE');
+    expect(splitMethod('CREDIT', 'ONLINE')).toBe('ONLINE_CREDIT');
+    expect(splitMethod('CASH', 'CREDIT')).toBe('CREDIT_CASH');
+    expect(splitMethod('CASH', 'CASH')).toBeNull();
+    expect(splitAmounts('CASH', 'ONLINE', 840, 500)).toEqual({
+      cashAmount: 500,
+      onlineAmount: 340,
+      creditAmount: 0,
+    });
+    expect(splitAmounts('ONLINE', 'CREDIT', 100.1, 33.33)).toEqual({
+      cashAmount: 0,
+      onlineAmount: 33.33,
+      creditAmount: 66.77,
+    });
+    // Both ways must carry something.
+    expect(splitAmounts('CASH', 'ONLINE', 840, 0)).toBeNull();
+    expect(splitAmounts('CASH', 'ONLINE', 840, 840)).toBeNull();
+    expect(splitAmounts('CASH', 'ONLINE', 840, 900)).toBeNull();
+  });
+
+  it('the two parts of a split always add up to the total', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 2, max: 5_000_000 }),
+        fc.integer({ min: 1, max: 4_999_999 }),
+        (totalPaise, partPaise) => {
+          fc.pre(partPaise < totalPaise);
+          const split = only(splitAmounts('CASH', 'CREDIT', totalPaise / 100, partPaise / 100));
+          const sum = Math.round(
+            (split.cashAmount + split.onlineAmount + split.creditAmount) * 100,
+          );
+          expect(sum).toBe(totalPaise);
+          expect(split.onlineAmount).toBe(0);
+        },
+      ),
+    );
+  });
+
+  it('a split payment sends the method, both amounts and the cash handed over', async () => {
+    const { bill, server } = setup();
+    await bill.add(SALT);
+    await bill.add(SALT);
+    const paid = await bill.pay('CREDIT_CASH', {
+      amounts: { cashAmount: 20, onlineAmount: 0, creditAmount: 34 },
+      cashReceived: 50,
+    });
+    expect(server.statuses.at(-1)).toEqual({
+      purchaseId: 'p1',
+      status: 'COMPLETED',
+      paymentMethod: 'CREDIT_CASH',
+      cashAmount: 20,
+      onlineAmount: 0,
+      creditAmount: 34,
+      creditPaidAmount: 20,
+      cashReceived: 50,
+    });
+    expect(paid.creditAmount).toBe(34);
+  });
+
+  it('hold sets the bill aside and open takes another one up', async () => {
+    const { bill, server, store } = setup();
+    await bill.add(MAGGI);
+    await bill.hold();
+    expect(bill.state().bill).toBeNull();
+    await expect(store.openBill('s1')).resolves.toBeNull();
+    // Nothing was cancelled: the bill is still open on the server.
+    expect(server.client.discardBill).not.toHaveBeenCalled();
+    await bill.add(SALT);
+    expect(bill.state().bill?.purchaseId).toBe('p2');
+    await bill.open('p1');
+    expect(bill.state().bill?.items.map((l) => l.inventoryId)).toEqual([MAGGI.id]);
+    await expect(store.openBill('s1')).resolves.toBe('p1');
+    // A bill paid elsewhere cannot be taken up.
+    server.bills.set('p2', { ...only(server.bills.get('p2')), status: 'COMPLETED' });
+    await expect(bill.open('p2')).rejects.toBeInstanceOf(BillClosedError);
+    expect(bill.state().bill?.purchaseId).toBe('p1');
   });
 });

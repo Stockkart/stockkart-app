@@ -134,3 +134,87 @@ describe('SellScreen', () => {
     expect(await screen.findByTestId('orders')).toBeTruthy();
   });
 });
+
+describe('SellScreen parity: line price, charges, held bills', () => {
+  it('a line opens its price sheet; Save sends only the changed price', async () => {
+    const client = fakeClient({
+      bill: async () => withMaggi(2),
+      lotsByIds: async () => [],
+      changeBill: async () => withMaggi(2),
+    });
+    renderScreen(<SellScreen />, { client, openBill: 'p1' });
+    fireEvent.click(await screen.findByTestId('sell-line-0-edit'));
+    expect(screen.getByTestId('sell-line-sheet-name').textContent).toBe(MAGGI.name);
+    fireEvent.change(screen.getByTestId('sell-line-sheet-price-input'), {
+      target: { value: '12.50' },
+    });
+    fireEvent.change(screen.getByTestId('sell-line-sheet-discount-input'), {
+      target: { value: '5' },
+    });
+    fireEvent.click(screen.getByTestId('sell-line-sheet-save'));
+    await waitFor(() =>
+      expect(client.changeBill).toHaveBeenCalledWith({
+        businessType: 'grocery',
+        purchaseId: 'p1',
+        items: [{ id: MAGGI.id, priceToRetail: 12.5, saleAdditionalDiscount: 5 }],
+      }),
+    );
+  });
+
+  it('free items need both numbers; the message shows and nothing is sent', async () => {
+    const client = fakeClient({ bill: async () => withMaggi(2), lotsByIds: async () => [] });
+    renderScreen(<SellScreen />, { client, openBill: 'p1' });
+    fireEvent.click(await screen.findByTestId('sell-line-0-edit'));
+    fireEvent.change(screen.getByTestId('sell-line-sheet-pay-for-input'), {
+      target: { value: '10' },
+    });
+    fireEvent.click(screen.getByTestId('sell-line-sheet-save'));
+    expect(screen.getByTestId('sell-line-sheet-pay-for-error').textContent).toContain('both');
+    expect(client.changeBill).not.toHaveBeenCalled();
+  });
+
+  it('delivery charge is saved through the charges sheet and shown in the totals', async () => {
+    const client = fakeClient({
+      bill: async () => withMaggi(2),
+      setBillCharges: async () => ({ ...withMaggi(2), deliveryCharge: 40, grandTotal: 68 }),
+    });
+    renderScreen(<SellScreen />, { client, openBill: 'p1' });
+    fireEvent.click(await screen.findByTestId('sell-charges'));
+    fireEvent.change(screen.getByTestId('sell-charges-sheet-delivery-input'), {
+      target: { value: '40' },
+    });
+    fireEvent.click(screen.getByTestId('sell-charges-sheet-save'));
+    await waitFor(() =>
+      expect(client.setBillCharges).toHaveBeenCalledWith({ purchaseId: 'p1', deliveryCharge: 40 }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('sell-totals').textContent).toContain('Delivery charge'),
+    );
+  });
+
+  it('holds the bill, and shows the held bills row', async () => {
+    const client = fakeClient({
+      bill: async () => withMaggi(2),
+      openBills: async () => [
+        {
+          purchaseId: 'p0',
+          status: 'CREATED',
+          customerName: 'Arjun Patel',
+          customerPhone: null,
+          itemCount: 2,
+          grandTotal: 168,
+          createdAt: null,
+          updatedAt: null,
+        },
+      ],
+    });
+    const { storage } = renderScreen(<SellScreen />, { client, openBill: 'p1' });
+    fireEvent.click(await screen.findByTestId('sell-held'));
+    expect(navigation.navigate).toHaveBeenCalledWith('HeldBills');
+    fireEvent.click(screen.getByTestId('sell-hold'));
+    expect(await screen.findByTestId('sell-empty')).toBeTruthy();
+    // The bill is not discarded: it only leaves the Sell tab.
+    expect(client.discardBill).not.toHaveBeenCalled();
+    expect(await storage.getItemAsync('sk.bill.s1')).toBeNull();
+  });
+});

@@ -12,36 +12,31 @@ export type EstimateAction = 'edit' | 'lock' | 'share' | 'convert' | 'discard';
 export interface EstimateActions {
   /** The one main button, or null when the estimate is done with. */
   primary: EstimateAction | null;
-  /** The rarer actions, in the More sheet. */
+  /** The other actions, as rows under the totals. `lock` is "Share estimate" on an open one. */
   more: EstimateAction[];
 }
 
-type EstimateFacts = Pick<CartResponse, 'estimateState' | 'billingMode'> & { itemCount: number };
+type EstimateFacts = Pick<CartResponse, 'estimateState'> & { itemCount: number };
 
 /**
- * - OPEN: lock it to share it (needs an item); change items, turn into a bill, throw away.
- * - LOCKED: share it; turn into a bill, throw away.
+ * - OPEN: turn into a GST bill (needs an item; an empty one goes to adding items); share (which
+ *   locks it first), change items, throw away.
+ * - LOCKED: turn into a GST bill; share, throw away.
  * - CONVERTED: share it.
- * - Estimate-only (BASIC) stock never turns into a bill: lock and share instead.
+ *
+ * Estimate-only (BASIC) stock is not left out here: "Turn into a GST bill" runs a check and offers
+ * billed stock of the same product instead (`estimateBill.ts`).
  */
 export function estimateActions(e: EstimateFacts): EstimateActions {
   const hasItems = e.itemCount > 0;
-  const canConvert = hasItems && e.billingMode !== 'BASIC';
   switch (e.estimateState) {
     case 'OPEN':
       return {
-        primary: hasItems ? 'lock' : 'edit',
-        more: [
-          ...(hasItems ? (['edit'] as const) : []),
-          ...(canConvert ? (['convert'] as const) : []),
-          'discard',
-        ],
+        primary: hasItems ? 'convert' : 'edit',
+        more: hasItems ? ['lock', 'edit', 'discard'] : ['discard'],
       };
     case 'LOCKED':
-      return {
-        primary: 'share',
-        more: [...(canConvert ? (['convert'] as const) : []), 'discard'],
-      };
+      return { primary: 'convert', more: ['share', 'discard'] };
     case 'CONVERTED':
       return { primary: 'share', more: [] };
     default:
@@ -78,9 +73,4 @@ export function estimateStore(estimateId: string): Pick<SessionStore, 'openBill'
     openBill: async () => estimateId,
     saveOpenBill: async () => undefined,
   };
-}
-
-/** Converting is refused while the Sell tab has items on its own open bill. */
-export function sellTabBusy(bill: Pick<CartResponse, 'items'> | null | undefined): boolean {
-  return (bill?.items ?? []).length > 0;
 }

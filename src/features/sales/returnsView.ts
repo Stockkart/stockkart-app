@@ -16,6 +16,7 @@ import type {
   CustomerReturn,
   CustomerReturnRequest,
   LotDetail,
+  PaymentAmounts,
   ReturnMethod,
   SaleLine,
   SaleSummary,
@@ -24,6 +25,7 @@ import type {
   VendorReturnRequest,
 } from '../../api/contracts';
 import { lineItemId } from '../sell/billController';
+import { payPlan } from '../sell/payView';
 
 // --- customer return ---
 
@@ -98,6 +100,7 @@ export function customerReturnRequest(
   quantities: Readonly<Record<string, number>>,
   method: ReturnMethod,
   reason: string,
+  tender?: RefundTender,
 ): CustomerReturnRequest | null {
   const items = lines.flatMap((r) => {
     const quantity = Math.min(r.max, Math.floor(quantities[r.key] ?? 0));
@@ -116,7 +119,8 @@ export function customerReturnRequest(
   if (items.length === 0) return null;
   return {
     purchaseId: sale.purchaseId,
-    paymentMethod: method,
+    paymentMethod: tender?.paymentMethod ?? method,
+    ...(tender?.amounts ?? {}),
     ...(reason.trim() ? { reason: reason.trim() } : {}),
     items,
   };
@@ -223,6 +227,7 @@ export function vendorReturnRequest(
   quantities: Readonly<Record<string, number>>,
   method: ReturnMethod,
   reason: string,
+  tender?: RefundTender,
 ): VendorReturnRequest | null {
   const items = rows.flatMap((r) => {
     const qty = Math.min(r.max, Math.floor(quantities[r.key] ?? 0));
@@ -232,7 +237,8 @@ export function vendorReturnRequest(
   if (items.length === 0) return null;
   return {
     vendorPurchaseInvoiceId: bill.id,
-    paymentMethod: method,
+    paymentMethod: tender?.paymentMethod ?? method,
+    ...(tender?.amounts ?? {}),
     ...(reason.trim() ? { reason: reason.trim() } : {}),
     items,
   };
@@ -241,4 +247,79 @@ export function vendorReturnRequest(
 /** The distinct batch ids a vendor bill names, for `POST /inventory/by-ids`. */
 export function billLotIds(bill: Pick<VendorBill, 'lines'>): string[] {
   return [...new Set((bill.lines ?? []).flatMap((l) => (l.inventoryId ? [l.inventoryId] : [])))];
+}
+
+// --- parity: a refund over two ways ---
+
+/**
+ * A refund paid back two ways (the web's mixed refund). The server has no preview for a return,
+ * so the split is typed against an "about" figure and the server keeps the same shares on its
+ * exact amount (`ReturnPaymentBreakdown.scaleToTotal`): the credit note shows the final parts.
+ */
+export interface RefundSplitChoice {
+  /** Null: the whole refund on the one method. */
+  second: ReturnMethod | null;
+  /** What was typed for the first method. */
+  firstText: string;
+}
+
+export interface RefundTender {
+  paymentMethod: CustomerReturnRequest['paymentMethod'];
+  amounts?: PaymentAmounts;
+}
+
+/** What to send for the method and split; null when the split amount is not usable. */
+export function refundTender(
+  first: ReturnMethod,
+  split: RefundSplitChoice,
+  about: number,
+): RefundTender | null {
+  if (!split.second) return { paymentMethod: first };
+  const plan = payPlan({
+    first,
+    second: split.second,
+    total: about,
+    firstText: split.firstText,
+    receivedText: '',
+  });
+  if (plan.problems.splitAmount) return null;
+  return { paymentMethod: plan.method, amounts: plan.amounts };
+}
+
+const money = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * About what a customer return comes to: each line's own share of what the server billed for it
+ * (the line's total divided by its quantity). No tax is worked out here.
+ */
+export function aboutCustomerReturn(
+  lines: readonly ReturnableLine[],
+  quantities: Readonly<Record<string, number>>,
+): number {
+  return money(
+    lines.reduce((sum, r) => {
+      const quantity = Math.min(r.max, Math.floor(quantities[r.key] ?? 0));
+      if (quantity <= 0 || r.sold <= 0) return sum;
+      return sum + ((Number(r.line.totalAmount) || 0) / r.sold) * quantity;
+    }, 0),
+  );
+}
+
+/**
+ * About what a supplier return comes to: cost of the units going back plus the batch's GST, the
+ * way the web's return page estimates it. The supplier's credit note is the server's figure.
+ */
+export function aboutVendorReturn(
+  rows: readonly VendorReturnRow[],
+  quantities: Readonly<Record<string, number>>,
+): number {
+  return money(
+    rows.reduce((sum, r) => {
+      const quantity = Math.min(r.max, Math.floor(quantities[r.key] ?? 0));
+      if (quantity <= 0) return sum;
+      const cost = Number(r.lot?.costPrice ?? r.line.costPrice) || 0;
+      const gst = (Number(r.lot?.sgst) || 0) + (Number(r.lot?.cgst) || 0);
+      return sum + cost * quantity * (1 + gst / 100);
+    }, 0),
+  );
 }

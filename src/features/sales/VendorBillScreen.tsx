@@ -7,6 +7,10 @@
  *
  * The batches come from `client.lotsByIds`, tagged with the batch id each was asked by (the
  * by-ids answer has no batch id of its own and skips ids it cannot find).
+ *
+ * Parity: the totals show the bill's charges, discount and round off; "Correct this bill" opens
+ * the header correction (the web's Amend); "Pay this vendor" opens the vendor, where a payment is
+ * recorded (the server keeps what is owed per vendor, not per bill, as the web does).
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { View } from 'react-native';
@@ -27,6 +31,7 @@ import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { count, rupees } from '../../lib/money';
 import { dotJoin } from '../../lib/text';
+import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
@@ -49,6 +54,8 @@ export function VendorBillScreen() {
     const lots = await client.lotsByIds(billLotIds(bill));
     return { bill, lots };
   }, [client, id]);
+  // Back from a correction: the bill is read again.
+  useFocusReload(reload);
 
   const bill = state.data?.bill ?? null;
   const lots = state.data?.lots ?? [];
@@ -140,8 +147,55 @@ export function VendorBillScreen() {
             <Card testID="vendor-bill-totals">
               <TotalRow label={t('sell.subTotal')} value={rupees(bill.lineSubTotal)} />
               <TotalRow label={t('sell.gst')} value={rupees(bill.taxTotal)} />
+              {(Number(bill.shippingCharge) || 0) + (Number(bill.otherCharges) || 0) > 0 ? (
+                <TotalRow
+                  label={t('vendorBill.charges')}
+                  value={rupees(
+                    (Number(bill.shippingCharge) || 0) + (Number(bill.otherCharges) || 0),
+                  )}
+                />
+              ) : null}
+              {bill.overallDiscount ? (
+                <TotalRow label={t('vendorBill.discount')} value={rupees(bill.overallDiscount)} />
+              ) : null}
+              {bill.roundOff ? (
+                <TotalRow label={t('vendorBill.roundOff')} value={rupees(bill.roundOff)} />
+              ) : null}
               <TotalRow label={t('sell.total')} value={rupees(bill.invoiceTotal)} strong />
+              {bill.amendedAt && bill.amendmentReason ? (
+                <AppText variant="secondary" color="textSecondary" testID="vendor-bill-amended">
+                  {t('amend.lastChange', {
+                    date: shortDate(bill.amendedAt),
+                    reason: bill.amendmentReason,
+                  })}
+                </AppText>
+              ) : null}
             </Card>
+            <ListCard testID="vendor-bill-actions">
+              <ListRow
+                icon="edit"
+                label={t('amend.row')}
+                line={t('amend.rowLine')}
+                onPress={() => navigation.navigate('VendorBillAmend', { bill })}
+                last={!bill.vendorId}
+                testID="vendor-bill-amend"
+              />
+              {bill.vendorId ? (
+                <ListRow
+                  icon="payment"
+                  label={t('vendorBill.payVendor')}
+                  line={t('vendorBill.payVendorLine')}
+                  onPress={() =>
+                    navigation.navigate('VendorDetail', {
+                      vendorId: bill.vendorId ?? '',
+                      ...(bill.vendorName ? { name: bill.vendorName } : {}),
+                    })
+                  }
+                  last
+                  testID="vendor-bill-pay"
+                />
+              ) : null}
+            </ListCard>
             {showCount && countable ? (
               <ListCard>
                 <ListRow

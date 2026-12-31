@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useEffect } from 'react';
 import { BackHandler, View } from 'react-native';
 
+import type { CartResponse } from '../../api/contracts';
 import { useBill, useServices } from '../../app/services';
 import {
   AppText,
@@ -22,11 +23,28 @@ import { rupees } from '../../lib/money';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { useSharePdf } from '../sales/useSharePdf';
+import { partText } from './PayScreen';
 
 const DONE_ICON = 56;
 
-/** How the bill was paid, in words. */
-export function paidWith(method: string | null | undefined): string {
+/** How the bill was paid, in words; a payment over two ways names both parts. */
+export function paidWith(
+  method: string | null | undefined,
+  amounts?: Pick<CartResponse, 'cashAmount' | 'onlineAmount' | 'creditAmount'> | null,
+): string {
+  const parts = (
+    [
+      ['CASH', amounts?.cashAmount],
+      ['ONLINE', amounts?.onlineAmount],
+      ['CREDIT', amounts?.creditAmount],
+    ] as const
+  ).filter(([, amount]) => Number(amount) > 0);
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    return t('done.paidSplit', {
+      first: partText(parts[0][0], Number(parts[0][1])),
+      second: partText(parts[1][0], Number(parts[1][1])),
+    });
+  }
   switch (method) {
     case 'ONLINE':
       return t('done.paidUpi');
@@ -104,8 +122,13 @@ export function DoneScreen() {
               {rupees(paid?.grandTotal)}
             </AppText>
             <AppText color="textSecondary" align="center" testID="done-method">
-              {paidWith(paid?.paymentMethod)}
+              {paidWith(paid?.paymentMethod, paid)}
             </AppText>
+            {paid?.changeReturned ? (
+              <AppText color="textSecondary" align="center" testID="done-change">
+                {t('done.changeGiven', { amount: rupees(paid.changeReturned) })}
+              </AppText>
+            ) : null}
             {paid?.invoiceNo ? (
               <AppText color="textSecondary" align="center" testID="done-invoice">
                 {t('done.invoice', { number: paid.invoiceNo })}
