@@ -86,6 +86,10 @@ describe('Today', () => {
       saveAttendance: async () => [{ ...row, status: 'HALF_DAY' }],
     });
     renderScreen(<StaffTodayScreen />, { client });
+    // The marks are words, not bare letters.
+    expect((await screen.findByTestId('today-row-e1-mark-PRESENT')).textContent).toBe('Present');
+    expect(screen.getByTestId('today-row-e1-mark-ABSENT').textContent).toBe('Absent');
+    expect(screen.getByTestId('today-row-e1-mark-HALF_DAY').textContent).toBe('Half day');
     fireEvent.click(await screen.findByTestId('today-row-e1-mark-HALF_DAY'));
     await waitFor(() =>
       expect(client.saveAttendance).toHaveBeenCalledWith([
@@ -115,6 +119,10 @@ describe('Today', () => {
     });
     renderScreen(<StaffTodayScreen />, { client });
     fireEvent.click(await screen.findByTestId('today-row-e1-mark-PRESENT'));
+    expect(client.saveAttendance).not.toHaveBeenCalled();
+    // Use is never dead: without a reason it says so.
+    fireEvent.click(await screen.findByTestId('today-reason-done'));
+    expect(screen.getByTestId('today-reason-problem').textContent).toBe('Choose a reason');
     expect(client.saveAttendance).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByTestId('today-reason-chips-NO_NETWORK'));
     fireEvent.click(screen.getByTestId('today-reason-done'));
@@ -267,7 +275,7 @@ describe('Requests', () => {
 });
 
 describe('Record leave', () => {
-  it('shows the server preview, keeps Save off when refused, then records', async () => {
+  it('shows the server preview, does not save a refused leave, then records', async () => {
     route.params = { employeeId: 'e1', date: '2027-01-02' };
     let blocked = true;
     const client = owner({
@@ -302,12 +310,15 @@ describe('Record leave', () => {
     expect((await screen.findByTestId('record-leave-preview')).textContent).toContain(
       'These dates are all week-offs or holidays',
     );
-    expect(screen.getByTestId('record-leave-save').getAttribute('aria-disabled')).toBe('true');
+    // The button is never dead: pressing it with a refused leave sends nothing.
+    expect(screen.getByTestId('record-leave-save').getAttribute('aria-disabled')).not.toBe('true');
+    fireEvent.click(screen.getByTestId('record-leave-save'));
+    expect(client.recordLeave).not.toHaveBeenCalled();
     blocked = false;
     fireEvent.click(screen.getByTestId('record-leave-part-HALF'));
     await waitFor(() =>
       expect(screen.getByTestId('record-leave-preview').textContent).toContain(
-        '1 day · 4 left in 2027',
+        '1 day\u00a0· 4 left in 2027',
       ),
     );
     fireEvent.click(screen.getByTestId('record-leave-save'));
@@ -322,6 +333,23 @@ describe('Record leave', () => {
       }),
     );
     expect(navigation.goBack).toHaveBeenCalled();
+  });
+
+  it('with nobody picked the button says what is missing, and the message goes on a pick', async () => {
+    route.params = undefined;
+    const client = owner({
+      employees: async () => ({ items: [STORED], page: PAGE }),
+      leaveTypes: async () => [],
+      recordLeave: async () => LEAVE,
+    });
+    renderScreen(<StaffRecordLeaveScreen />, { client });
+    fireEvent.click(await screen.findByTestId('record-leave-save'));
+    expect(screen.getByTestId('record-leave-person-error').textContent).toBe('Pick the person');
+    expect(screen.getByTestId('record-leave-type-error').textContent).toBe('Pick the leave type');
+    expect(client.recordLeave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('record-leave-person-button'));
+    fireEvent.click(await screen.findByTestId('record-leave-person-sheet-option-e1'));
+    expect(screen.queryByTestId('record-leave-person-error')).toBeNull();
   });
 });
 
@@ -429,9 +457,9 @@ describe('Salaries', () => {
       startPayrollRun: async () => ({ ...RUN, id: 'r2', period: '2026-12', status: 'DRAFT' }),
     });
     renderScreen(<StaffSalariesScreen />, { client });
-    expect((await screen.findByTestId('salaries-run-2026-11')).textContent).toContain(
-      'Finalised · Net ₹\u00a014,000.00 · 1 people',
-    );
+    const run = await screen.findByTestId('salaries-run-2026-11');
+    expect(run.textContent).toContain('Finalised\u00a0· 1 people');
+    expect(screen.getByTestId('salaries-run-2026-11-amount').textContent).toBe('₹\u00a014,000.00');
     fireEvent.click(screen.getByTestId('salaries-start'));
     fireEvent.click(await screen.findByTestId('salaries-month-sheet-option-2026-12'));
     await waitFor(() => expect(client.startPayrollRun).toHaveBeenCalledWith('2026-12'));
@@ -525,11 +553,35 @@ describe('Advances', () => {
         ],
       }),
     });
-    expect((await screen.findByTestId('advance-ad1-owed')).textContent).toContain(
-      'Still owed ₹\u00a02,000.00',
+    expect((await screen.findByTestId('advance-ad1-amount-line')).textContent).toContain(
+      'Owed ₹\u00a02,000.00',
     );
     fireEvent.click(screen.getByTestId('advances-give'));
     expect(navigation.navigate).toHaveBeenCalledWith('StaffGiveAdvance');
+  });
+
+  it('Give with nothing typed says what is missing under each field; a fix clears it', async () => {
+    const client = owner({
+      employees: async () => ({ items: [STORED], page: PAGE }),
+      giveAdvance: async () => ({}),
+    });
+    renderScreen(<StaffGiveAdvanceScreen />, { client });
+    const save = await screen.findByTestId('give-advance-save');
+    expect(save.getAttribute('aria-disabled')).not.toBe('true');
+    fireEvent.click(save);
+    expect(screen.getByTestId('give-advance-person-error').textContent).toBe('Pick the person');
+    expect(screen.getByTestId('give-advance-amount-error').textContent).toBe('Write the amount');
+    expect(screen.getByTestId('give-advance-cut-error').textContent).toBe(
+      'Write how much to cut each month',
+    );
+    expect(client.giveAdvance).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('give-advance-amount-input'), { target: { value: '500' } });
+    expect(screen.queryByTestId('give-advance-amount-error')).toBeNull();
+    fireEvent.change(screen.getByTestId('give-advance-cut-input'), { target: { value: '900' } });
+    fireEvent.click(save);
+    expect(screen.getByTestId('give-advance-cut-error').textContent).toBe(
+      'The monthly cut cannot be more than the advance',
+    );
   });
 
   it('gives an advance with one request, however often Give is tapped', async () => {
@@ -593,6 +645,26 @@ describe('Notices', () => {
     const card = await screen.findByTestId('notice-n1');
     expect(card.textContent).toContain('Important: Shop closed');
     expect(card.textContent).toContain('3 of 5 read');
+  });
+
+  it('Send with nothing written says what is missing; nobody on the app means no button', async () => {
+    const client = owner({
+      noticeRecipients: async () => [
+        { employeeId: 'e1', code: 'EMP-004', name: 'Ravi', designation: null, read: false },
+      ],
+      sendNotice: async () => ({}),
+    });
+    const first = renderScreen(<StaffNewNoticeScreen />, { client });
+    fireEvent.click(await screen.findByTestId('new-notice-send'));
+    expect(screen.getByTestId('new-notice-title-error').textContent).toBe('Write a title');
+    expect(screen.getByTestId('new-notice-body-error').textContent).toBe('Write the notice');
+    expect(client.sendNotice).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('new-notice-title-input'), { target: { value: 'Hi' } });
+    expect(screen.queryByTestId('new-notice-title-error')).toBeNull();
+    first.unmount();
+    renderScreen(<StaffNewNoticeScreen />, { client: owner({ noticeRecipients: async () => [] }) });
+    expect(await screen.findByTestId('new-notice-nobody')).toBeTruthy();
+    expect(screen.queryByTestId('new-notice-send')).toBeNull();
   });
 
   it('sends a notice to chosen people once', async () => {
@@ -674,7 +746,7 @@ describe('HR settings', () => {
     expect((await screen.findByTestId('holiday-sheet-error')).textContent).toContain(
       'This date is already a holiday',
     );
-    fireEvent.click(screen.getByTestId('holiday-sheet-cancel'));
+    fireEvent.click(screen.getByTestId('holiday-sheet-close'));
     fireEvent.click(await screen.findByTestId('hr-settings-type-lt1'));
     fireEvent.click(await screen.findByTestId('type-sheet-active-OFF'));
     fireEvent.click(screen.getByTestId('type-sheet-save'));

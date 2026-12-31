@@ -15,23 +15,27 @@ import { useServices, useShop } from '../../app/services';
 import {
   AppText,
   BottomSheet,
-  Card,
+  Chip,
   ChoiceChips,
   EmptyState,
   FormField,
   Icon,
+  ListCard,
+  ListRow,
   MIN_TOUCH,
   Notice,
   PickerField,
   PrimaryButton,
   SearchField,
   SkeletonList,
+  useFormErrors,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
+import { dotJoin, nb } from '../../lib/text';
 import { useTheme } from '../../theme';
 import { shortDate } from '../products/productView';
 import { ActionFailed, ComputerRows, LoadFailed, StaffScreen } from './staffKit';
@@ -72,28 +76,35 @@ export function StaffNoticesScreen() {
           ) : notices.length === 0 ? (
             <EmptyState sentence={t('staffNotices.none')} testID="notices-none" />
           ) : (
-            notices.map((n) => (
-              <Card key={n.id} testID={`notice-${n.id}`}>
-                <AppText variant="heading">
-                  {n.important ? t('staffNotices.importantTitle', { title: n.title }) : n.title}
-                </AppText>
-                <AppText color="textSecondary">
-                  {n.body.length > 90 ? `${n.body.slice(0, 90)}…` : n.body}
-                </AppText>
-                <AppText variant="secondary" color="textSecondary">
-                  {[
-                    n.audience === 'EVERYONE'
-                      ? t('staffNotices.everyone', { count: n.recipientCount })
-                      : t('staffNotices.chosen', { count: n.recipientCount }),
-                    t('staffNotices.read', { read: n.readCount, of: n.recipientCount }),
-                    shortDate(n.createdAt),
-                    n.status === 'WITHDRAWN' ? t('staffNotices.withdrawn') : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </AppText>
-              </Card>
-            ))
+            <ListCard testID="notices-list">
+              {notices.map((n, i) => (
+                <ListRow
+                  key={n.id}
+                  icon="notice"
+                  label={
+                    n.important ? t('staffNotices.importantTitle', { title: n.title }) : n.title
+                  }
+                  line={[
+                    n.body.length > 90 ? `${n.body.slice(0, 90)}…` : n.body,
+                    dotJoin(
+                      nb(shortDate(n.createdAt)),
+                      n.audience === 'EVERYONE'
+                        ? t('staffNotices.everyone', { count: n.recipientCount })
+                        : t('staffNotices.chosen', { count: n.recipientCount }),
+                      t('staffNotices.read', { read: n.readCount, of: n.recipientCount }),
+                    ),
+                  ].join('\n')}
+                  trailing={
+                    n.status === 'WITHDRAWN' ? (
+                      <Chip label={t('staffNotices.withdrawn')} tone="neutral" />
+                    ) : undefined
+                  }
+                  trailingBelow
+                  last={i === notices.length - 1}
+                  testID={`notice-${n.id}`}
+                />
+              ))}
+            </ListCard>
           )}
           <ComputerRows
             rows={[{ label: 'staffNotices.computerRest', path: '/dashboard/hr/notices' }]}
@@ -128,13 +139,17 @@ export function StaffNewNoticeScreen() {
       ? people.filter((p) => `${p.name ?? ''} ${p.code ?? ''}`.toLowerCase().includes(q))
       : people;
   }, [people, query]);
-  const ready =
-    title.trim().length > 0 &&
-    body.trim().length > 0 &&
-    (audience === 'EVERYONE' || chosen.length > 0);
+  const form = useFormErrors<'title' | 'body' | 'people'>();
 
   async function send() {
-    if (sending || !ready) return;
+    if (sending || unsure) return;
+    const ok = form.show({
+      title: title.trim() ? undefined : t('staffNotices.titleNeeded'),
+      body: body.trim() ? undefined : t('staffNotices.bodyNeeded'),
+      people:
+        audience === 'EVERYONE' || chosen.length > 0 ? undefined : t('staffNotices.peopleNeeded'),
+    });
+    if (!ok) return;
     setSending(true);
     setFailure(null);
     setUnsure(false);
@@ -169,15 +184,18 @@ export function StaffNewNoticeScreen() {
       title={t('staffNotices.new')}
       area="notices"
       testID="new-notice"
-      footer={() => (
-        <PrimaryButton
-          label={t('staffNotices.send')}
-          onPress={() => void send()}
-          loading={sending}
-          disabled={!ready || sending || unsure}
-          testID="new-notice-send"
-        />
-      )}
+      scrollRef={form.scrollRef}
+      footer={() =>
+        state.data && people.length === 0 ? null : (
+          <PrimaryButton
+            label={t('staffNotices.send')}
+            onPress={() => void send()}
+            loading={sending}
+            disabled={sending || unsure}
+            testID="new-notice-send"
+          />
+        )
+      }
     >
       {() =>
         state.status === 'failed' ? (
@@ -201,18 +219,20 @@ export function StaffNewNoticeScreen() {
             <FormField
               label={t('staffNotices.titleField')}
               value={title}
-              onChangeText={setTitle}
+              onChangeText={form.changing('title', setTitle)}
               maxLength={TITLE_MAX}
               helper={t('staff.charsLeft', { left: TITLE_MAX - title.length })}
+              {...form.field('title')}
               testID="new-notice-title"
             />
             <FormField
               label={t('staffNotices.body')}
               value={body}
-              onChangeText={setBody}
+              onChangeText={form.changing('body', setBody)}
               maxLength={BODY_MAX}
               multiline
               helper={t('staff.charsLeft', { left: BODY_MAX - body.length })}
+              {...form.field('body')}
               testID="new-notice-body"
             />
             <ChoiceChips
@@ -220,18 +240,22 @@ export function StaffNewNoticeScreen() {
               value={important}
               onChange={setImportant}
               label={t('staffNotices.important')}
+              layout="fill"
               testID="new-notice-important"
             />
-            <AppText variant="secondary" color="textSecondary">
-              {t('staffNotices.who')}
-            </AppText>
-            <ChoiceChips
-              choices={audiences}
-              value={audience}
-              onChange={setAudience}
-              label={t('staffNotices.who')}
-              testID="new-notice-audience"
-            />
+            <View style={{ gap: tokens.space.xs, marginVertical: tokens.space.md }}>
+              <AppText variant="secondary" color="textSecondary">
+                {t('staffNotices.who')}
+              </AppText>
+              <ChoiceChips
+                choices={audiences}
+                value={audience}
+                onChange={form.changing('people', setAudience)}
+                label={t('staffNotices.who')}
+                layout="fill"
+                testID="new-notice-audience"
+              />
+            </View>
             {audience === 'CHOSEN' ? (
               <PickerField
                 label={t('staffNotices.people')}
@@ -239,7 +263,11 @@ export function StaffNewNoticeScreen() {
                   chosen.length > 0 ? t('staffNotices.chosenCount', { count: chosen.length }) : ''
                 }
                 placeholder={t('staffNotices.choosePeople')}
-                onPress={() => setChoosing(true)}
+                onPress={() => {
+                  form.clear('people');
+                  setChoosing(true);
+                }}
+                {...form.field('people')}
                 testID="new-notice-people"
               />
             ) : (

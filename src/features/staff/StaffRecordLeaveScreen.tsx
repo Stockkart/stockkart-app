@@ -14,15 +14,18 @@ import { View } from 'react-native';
 import type { LeavePreview } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
 import {
+  AppText,
   ChoiceChips,
   DateSheet,
   dayLabel,
+  FieldRow,
   FormField,
   Notice,
   OptionSheet,
   PickerField,
   PrimaryButton,
   SkeletonList,
+  useFormErrors,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
@@ -30,6 +33,7 @@ import { count } from '../../lib/money';
 import { todayIst } from '../../lib/today';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
+import { dotJoin } from '../../lib/text';
 import { useTheme } from '../../theme';
 import { ActionFailed, LoadFailed, StaffScreen } from './staffKit';
 
@@ -51,7 +55,7 @@ export function previewText(preview: LeavePreview): {
   return {
     text: preview.exceedsBalance
       ? t('staffLeave.overBalance', { days, left })
-      : `${days} · ${left}`,
+      : dotJoin(days, left),
     tone: preview.exceedsBalance ? 'warning' : 'info',
   };
 }
@@ -105,6 +109,35 @@ export function StaffRecordLeaveScreen() {
     };
   }, [client, employeeId, typeId, from, to, halfDay]);
 
+  const form = useFormErrors<'person' | 'type'>();
+  const [wanted, setWanted] = useState(false);
+
+  /** The main button: says what is missing, waits for the server's day count, then saves. */
+  function press() {
+    if (saving) return;
+    const ok = form.show({
+      person: employeeId ? undefined : t('staffLeave.personNeeded'),
+      type: typeId ? undefined : t('staffLeave.typeNeeded'),
+    });
+    if (!ok || previewError) return;
+    if (!preview) {
+      setWanted(true);
+      return;
+    }
+    if (!preview.blocked) void save();
+  }
+
+  useEffect(() => {
+    if (!wanted || !preview) return;
+    setWanted(false);
+    if (!preview.blocked) void save();
+    // `save` reads the same fields the preview was made for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, preview]);
+  useEffect(() => {
+    if (previewError) setWanted(false);
+  }, [previewError]);
+
   async function save() {
     if (saving || !employeeId || !typeId) return;
     setSaving(true);
@@ -134,20 +167,20 @@ export function StaffRecordLeaveScreen() {
     { value: 'HALF', label: t('staffLeave.halfDay') },
   ];
   const shown = preview ? previewText(preview) : null;
-  const ready = Boolean(employeeId && typeId && preview && !preview.blocked);
 
   return (
     <StaffScreen
       title={t('staffLeave.title')}
       area={null}
       testID="record-leave"
+      scrollRef={form.scrollRef}
       footer={(gate) =>
         gate.can('MARK_ATTENDANCE') ? (
           <PrimaryButton
             label={t('staffLeave.save')}
-            onPress={() => void save()}
-            loading={saving}
-            disabled={!ready || saving}
+            onPress={press}
+            loading={saving || wanted}
+            disabled={saving}
             testID="record-leave-save"
           />
         ) : null
@@ -164,46 +197,58 @@ export function StaffRecordLeaveScreen() {
           <View style={{ gap: tokens.space.sm }}>
             <PickerField
               label={t('staffLeave.person')}
-              value={person ? `${person.name} · ${person.code}` : ''}
+              value={person ? dotJoin(person.name, person.code) : ''}
               placeholder={t('staffLeave.pickPerson')}
               onPress={() => setPicking('person')}
+              {...form.field('person')}
               testID="record-leave-person"
             />
-            <ChoiceChips
-              choices={typeChoices}
-              value={typeId}
-              onChange={setTypeId}
-              label={t('staffLeave.type')}
-              testID="record-leave-type"
-            />
-            <View style={{ flexDirection: 'row', gap: tokens.space.sm }}>
-              <View style={{ flex: 1 }}>
-                <PickerField
-                  label={t('staffLeave.from')}
-                  value={dayLabel(from)}
-                  placeholder={t('staffLeave.from')}
-                  icon="calendar"
-                  onPress={() => setPicking('from')}
-                  testID="record-leave-from"
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <PickerField
-                  label={t('staffLeave.to')}
-                  value={dayLabel(to)}
-                  placeholder={t('staffLeave.to')}
-                  icon="calendar"
-                  onPress={() => setPicking('to')}
-                  testID="record-leave-to"
-                />
-              </View>
+            <View ref={form.anchor('type')} style={{ gap: tokens.space.xs }}>
+              <AppText variant="secondary" color="textSecondary">
+                {t('staffLeave.type')}
+              </AppText>
+              <ChoiceChips
+                choices={typeChoices}
+                value={typeId}
+                onChange={form.changing('type', setTypeId)}
+                label={t('staffLeave.type')}
+                layout="scroll"
+                testID="record-leave-type"
+              />
+              {form.errors.type ? (
+                <AppText
+                  variant="secondary"
+                  color="danger"
+                  accessibilityLiveRegion="polite"
+                  testID="record-leave-type-error"
+                >
+                  {form.errors.type}
+                </AppText>
+              ) : null}
             </View>
+            <FieldRow>
+              <PickerField
+                label={t('staffLeave.from')}
+                value={dayLabel(from)}
+                placeholder={t('staffLeave.from')}
+                onPress={() => setPicking('from')}
+                testID="record-leave-from"
+              />
+              <PickerField
+                label={t('staffLeave.to')}
+                value={dayLabel(to)}
+                placeholder={t('staffLeave.to')}
+                onPress={() => setPicking('to')}
+                testID="record-leave-to"
+              />
+            </FieldRow>
             {from === to ? (
               <ChoiceChips
                 choices={parts}
                 value={part}
                 onChange={setPart}
                 label={t('staffLeave.halfDay')}
+                layout="fill"
                 testID="record-leave-part"
               />
             ) : null}
@@ -227,10 +272,11 @@ export function StaffRecordLeaveScreen() {
               options={people.map((p) => ({
                 value: p.id,
                 label: p.name,
-                line: [p.code, p.designation].filter(Boolean).join(' · '),
+                line: dotJoin(p.code, p.designation),
               }))}
               value={employeeId}
               onPick={(id) => {
+                form.clear('person');
                 setEmployeeId(id);
                 setPicking(null);
               }}

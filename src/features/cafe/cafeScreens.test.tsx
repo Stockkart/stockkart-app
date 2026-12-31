@@ -192,7 +192,10 @@ describe('Orders tab', () => {
     });
     renderScreen(<CafeOrdersTab />, { client, state: CAFE });
     fireEvent.click(await screen.findByTestId('dish-coffee'));
-    expect(screen.getByTestId('choice-add').getAttribute('aria-disabled')).toBe('true');
+    // Add is never dead: pressed too early it says what to choose, and adds nothing.
+    fireEvent.click(screen.getByTestId('choice-add'));
+    expect(screen.getByTestId('choice-problem')).toBeTruthy();
+    expect(client.changeBill).not.toHaveBeenCalled();
     expect(screen.getByTestId('choice-addons-honey').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByTestId('choice-milk-oat'));
     fireEvent.click(screen.getByTestId('choice-addons-shot'));
@@ -232,15 +235,18 @@ describe('Order screen', () => {
     const main = await screen.findByTestId('order-main');
     await waitFor(() => expect(main.textContent).toBe('Send to kitchen (2)'));
     expect(screen.getByTestId('order-top-bar-title').textContent).toBe('Counter · Token 12');
-    expect(screen.getByTestId('order-line-0-kitchen').textContent).toBe(
-      'Not sent to the kitchen yet',
-    );
+    expect(screen.getByTestId('order-line-0-kitchen').textContent).toBe('Not sent yet');
+    // One pinned bar: the total and the main button. Add items sits under the lines.
+    expect(screen.getByTestId('order-summary-amount')).toBeTruthy();
+    expect(screen.getByTestId('order-add')).toBeTruthy();
     fireEvent.click(main);
     await waitFor(() => expect(client.punchKot).toHaveBeenCalledTimes(1));
     const [purchaseId, key, orderType] = client.punchKot.mock.calls[0];
     expect([purchaseId, orderType]).toEqual(['p1', 'DINE_IN']);
     expect(key).toMatch(/^[0-9a-f]{32}$/);
-    expect((await screen.findByTestId('order-sent')).textContent).toContain('KOT 14 · Bar');
+    expect((await screen.findByTestId('order-sent')).textContent).toContain(
+      'Kitchen ticket 14 (Bar)',
+    );
     await waitFor(() => expect(main.textContent).toBe('Pay ₹\u00a060.00'));
     fireEvent.click(screen.getByTestId('order-sent-action'));
     await waitFor(() =>
@@ -382,10 +388,15 @@ describe('More → cafe screens', () => {
     renderScreen(<CafeThrowAwayScreen />, { client, state: CAFE });
     fireEvent.change(screen.getByTestId('waste-search'), { target: { value: 'mil' } });
     fireEvent.click(await screen.findByTestId('waste-pick-milk'));
-    expect(screen.getByTestId('waste-item').textContent).toContain('Counted in ml');
+    expect(screen.getByTestId('waste-item').textContent).toContain('Counted in millilitres');
     fireEvent.change(screen.getByTestId('waste-amount-input'), { target: { value: '500' } });
-    expect(screen.getByTestId('waste-save').getAttribute('aria-disabled')).toBe('true');
+    // The button is never dead: a press says what is missing, and the pick clears it.
+    expect(screen.getByTestId('waste-save').getAttribute('aria-disabled')).not.toBe('true');
+    fireEvent.click(screen.getByTestId('waste-save'));
+    expect(screen.getByTestId('waste-reason-error').textContent).toBe('Choose why');
+    expect(client.throwAway).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('waste-reason-SPILLED'));
+    expect(screen.queryByTestId('waste-reason-error')).toBeNull();
     fireEvent.click(screen.getByTestId('waste-save'));
     await waitFor(() => expect(client.throwAway).toHaveBeenCalledTimes(1));
     expect(client.throwAway.mock.calls[0][0]).toMatchObject({
@@ -418,6 +429,10 @@ describe('More → cafe screens', () => {
       }),
     });
     renderScreen(<CafeCountScreen />, { client, state: CAFE });
+    // Nothing typed: the button says what is needed instead of sitting pale.
+    fireEvent.click(await screen.findByTestId('count-save'));
+    expect(screen.getByTestId('count-problem').textContent).toContain('at least one');
+    expect(client.saveStockCount).not.toHaveBeenCalled();
     fireEvent.change(await screen.findByTestId('count-line-milk-input'), {
       target: { value: '3900' },
     });
@@ -451,16 +466,20 @@ describe('More → cafe screens', () => {
       createCafeTable: async () => ({ id: 't2', name: 'T 5', active: true }),
     });
     renderScreen(<CafeTablesScreen />, { client, state: CAFE });
-    fireEvent.click(await screen.findByTestId('cafe-table-t1-switch'));
-    await waitFor(() =>
-      expect(client.updateCafeTable).toHaveBeenCalledWith('t1', { active: false }),
-    );
-    fireEvent.click(screen.getByTestId('cafe-tables-add'));
+    fireEvent.click(await screen.findByTestId('cafe-tables-add'));
+    // Save is never dead: an empty name says so, and typing clears the message.
+    fireEvent.click(screen.getByTestId('table-name-save'));
+    expect(screen.getByTestId('table-name-input-error').textContent).toBe('Write the table name');
+    expect(client.createCafeTable).not.toHaveBeenCalled();
     fireEvent.change(screen.getByTestId('table-name-input-input'), {
       target: { value: '  T   5 ' },
     });
     fireEvent.click(screen.getByTestId('table-name-save'));
     await waitFor(() => expect(client.createCafeTable).toHaveBeenCalledWith({ name: 'T 5' }));
+    fireEvent.click(await screen.findByTestId('cafe-table-t1-switch'));
+    await waitFor(() =>
+      expect(client.updateCafeTable).toHaveBeenCalledWith('t1', { active: false }),
+    );
   });
 
   it('Tables needs Dine In in an enforced plan; without it nothing is listed', async () => {

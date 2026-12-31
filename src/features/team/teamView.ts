@@ -16,6 +16,7 @@ import type {
   ShopAccess,
   ShopMember,
 } from '../../api/contracts';
+import { dotJoin } from '../../lib/text';
 import { t, type StringId } from '../../i18n';
 import { instantLabel, isPast } from '../../lib/instant';
 import { roleLabel } from '../more/roles';
@@ -69,14 +70,12 @@ export function peopleView(members: readonly ShopMember[]): PeopleView {
       workers.push({
         userId: m.userId,
         name,
-        line: [
+        line: dotJoin(
           email,
           m.linkedEmployeeCode
             ? t('team.employeeCode', { code: m.linkedEmployeeCode })
             : t('team.notLinked'),
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        ),
         role: t('team.worker'),
         owner: false,
         active: m.active,
@@ -158,9 +157,7 @@ export function inviteRows(invites: readonly Invitation[], now: number = Date.no
       return {
         id: invite.invitationId,
         who: name || invite.inviteeEmail,
-        line: [name ? invite.inviteeEmail : '', roleLabel(invite.role), when]
-          .filter(Boolean)
-          .join(' · '),
+        line: dotJoin(name ? invite.inviteeEmail : '', roleLabel(invite.role), when),
         status,
         statusLabel: t(INVITE_STATUS_LABEL[status]),
       };

@@ -118,5 +118,6 @@ export const {
 
 // wave 7: cafe
 export const { Armchair, ChefHat, CircleDot, Ellipsis, Trash2, Utensils } = icons;
+export const { SlidersHorizontal } = icons;
 
 export type LucideIcon = ReturnType<typeof fakeIcon>;

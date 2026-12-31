@@ -52,6 +52,7 @@ export function PlanFeaturesScreen() {
               label={row.label}
               line={row.included ? undefined : t('plan.locked')}
               trailing={row.comingSoon ? <Chip label={t('plan.comingSoon')} /> : undefined}
+              trailingBelow
               last={i === rows.length - 1}
               testID={`plan-feature-${row.feature}`}
             />

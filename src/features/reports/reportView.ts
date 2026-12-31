@@ -24,6 +24,10 @@ export interface ReportItem {
   detail?: string;
   /** The row's main number, at the right. */
   value?: string;
+  /** A small line under the number ("Cash", "Balance ₹ 42.00"). */
+  valueLine?: string;
+  /** Everything else about the row, shown in a sheet when the row is tapped. */
+  more?: Figure[];
   /** Not a transaction (a brought-forward balance): drawn quietly and not tappable. */
   muted?: boolean;
   /** A warning word for the row (Low stock). */

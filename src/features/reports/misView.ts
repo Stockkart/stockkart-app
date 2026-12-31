@@ -23,6 +23,7 @@ import type {
 } from '../../api/contracts';
 import { t, type StringId } from '../../i18n';
 import { count, rupees } from '../../lib/money';
+import { dotJoin, nb } from '../../lib/text';
 import { shortDate } from '../products/productView';
 import type { Figure, ReportItem } from './reportView';
 
@@ -76,13 +77,23 @@ export function moneyFigures(summary: MisMoneySummary, side: MoneySide): Figure[
   ];
 }
 
-/** Cash · Online · Credit of one row, as the server split it. */
-export function splitText(cash: number, online: number, credit: number): string {
+/** How one row was settled, in a word: "Cash", "On credit", or "Cash + Online" for a mix. */
+export function paidHow(cash: number, online: number, credit: number): string {
   return [
-    t('mis.cashOf', { amount: rupees(cash) }),
-    t('mis.onlineOf', { amount: rupees(online) }),
-    t('mis.creditOf', { amount: rupees(credit) }),
-  ].join(' · ');
+    cash > 0 ? t('mis.cash') : null,
+    online > 0 ? t('mis.online') : null,
+    credit > 0 ? t('mis.credit') : null,
+  ]
+    .filter(Boolean)
+    .join(' + ');
+}
+
+function splitFigures(cash: number, online: number, credit: number): Figure[] {
+  return [
+    fig('cash', 'mis.cash', rupees(cash)),
+    fig('online', 'mis.online', rupees(online)),
+    fig('credit', 'mis.credit', rupees(credit)),
+  ];
 }
 
 export function moneyItem(row: MisMoneyRow, index: number): ReportItem {
@@ -97,22 +108,20 @@ export function moneyItem(row: MisMoneyRow, index: number): ReportItem {
       muted: true,
     };
   }
+  const type = row.txnTypeLabel || row.txnType;
+  const how = paidHow(row.cashAmount, row.onlineAmount, row.creditAmount);
   return {
     key,
     title: party,
-    line: [
-      row.txnTypeLabel || row.txnType,
-      row.refNo,
-      row.againstRefNo ? t('mis.against', { ref: row.againstRefNo }) : null,
-      shortDate(row.txnDate),
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    detail: [
-      splitText(row.cashAmount, row.onlineAmount, row.creditAmount),
-      t('mis.balanceAfter', { party, amount: rupees(row.balanceAfter) }),
-    ].join('\n'),
+    line: dotJoin(type, row.refNo, nb(shortDate(row.txnDate))),
     value: rupees(row.totalAmount),
+    ...(how ? { valueLine: how } : {}),
+    more: [
+      fig('amount', 'mis.rowAmount', rupees(row.totalAmount)),
+      ...splitFigures(row.cashAmount, row.onlineAmount, row.creditAmount),
+      ...(row.againstRefNo ? [fig('against', 'mis.rowAgainst', row.againstRefNo)] : []),
+      fig('balance', 'mis.rowBalance', rupees(row.balanceAfter), t('mis.rowBalanceLine')),
+    ],
   };
 }
 
@@ -136,23 +145,33 @@ export function salesFigures(summary: MisSalesReport['summary']): Figure[] {
 }
 
 export function salesItem(row: MisSalesRow): ReportItem {
+  const bills = t('mis.billsCount', { count: count(row.orderCount) });
   return {
     key: row.date,
     title: shortDate(row.date),
-    line: [
-      t('mis.billsCount', { count: count(row.orderCount) }),
-      t('mis.billsTotalOf', { amount: rupees(row.grandTotal) }),
+    line: dotJoin(
+      bills,
       row.refundCount > 0
         ? t('mis.refundsOf', { count: count(row.refundCount), amount: rupees(row.refundAmount) })
         : null,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    detail: [
-      splitText(row.cash, row.online, row.credit),
-      t('mis.profitOf', { amount: rupees(row.profit) }),
-    ].join('\n'),
+    ),
     value: rupees(row.netSales),
+    more: [
+      fig('net', 'mis.netSales', rupees(row.netSales), t('mis.netLine')),
+      fig('gross', 'mis.billsTotal', rupees(row.grandTotal), bills),
+      ...(row.refundCount > 0
+        ? [
+            fig(
+              'refunds',
+              'mis.refunds',
+              rupees(row.refundAmount),
+              t('mis.refundCount', { count: count(row.refundCount) }),
+            ),
+          ]
+        : []),
+      ...splitFigures(row.cash, row.online, row.credit),
+      fig('profit', 'mis.profit', rupees(row.profit)),
+    ],
   };
 }
 
@@ -178,6 +197,7 @@ export function stockFigures(summary: MisStockReport['summary']): Figure[] {
   ];
 }
 
+/** A batch row: the product, how many are left and what they sell for. The lot id stays off. */
 export function stockItem(row: MisStockRow): ReportItem {
   const flags = [row.lowStock ? t('mis.lowStock') : null, row.deadStock ? t('mis.neverSold') : null]
     .filter(Boolean)
@@ -185,11 +205,12 @@ export function stockItem(row: MisStockRow): ReportItem {
   return {
     key: row.inventoryId,
     title: row.name,
-    line: [t('mis.onHand', { count: count(row.onHand) }), row.lotId, row.barcode]
-      .filter(Boolean)
-      .join(' · '),
-    detail: t('mis.sellValueOf', { amount: rupees(row.sellValue) }),
+    line: dotJoin(
+      t('mis.onHand', { count: count(row.onHand) }),
+      t('mis.sellValueOf', { amount: rupees(row.sellValue) }),
+    ),
     value: rupees(row.costValue),
+    valueLine: t('mis.atCost'),
     ...(flags ? { flag: flags } : {}),
   };
 }

@@ -5,6 +5,7 @@ import {
   hasMore,
   moneyFigures,
   moneyItem,
+  paidHow,
   salesItem,
   stockFlags,
   stockItem,
@@ -61,14 +62,24 @@ describe('misView', () => {
     ]);
   });
 
-  it('a row shows the split and the party balance after it; opening rows are quiet', () => {
-    expect(moneyItem(ROW, 0)).toMatchObject({
+  it('a row is one detail line and how it was paid; the split and balance open in a sheet', () => {
+    const item = moneyItem(ROW, 0);
+    expect(item).toMatchObject({
       title: 'Meena Iyer',
-      line: 'Sale · INV-00039 · 31\u00a0Dec\u00a02026',
-      detail:
-        'Cash ₹\u00a00.00 · Online ₹\u00a00.00 · Credit ₹\u00a0140.00\nMeena Iyer after this: ₹\u00a0407.00',
+      line: 'Sale\u00a0· INV-00039\u00a0· 31\u00a0Dec\u00a02026',
       value: '₹\u00a0140.00',
+      valueLine: 'On credit',
     });
+    expect(item.detail).toBeUndefined();
+    expect(item.more?.map((f) => [f.label, f.value])).toEqual([
+      ['Amount', '₹\u00a0140.00'],
+      ['Cash', '₹\u00a00.00'],
+      ['Online', '₹\u00a00.00'],
+      ['On credit', '₹\u00a0140.00'],
+      ['Balance after this', '₹\u00a0407.00'],
+    ]);
+    expect(paidHow(100, 40, 0)).toBe('Cash + Online');
+    expect(paidHow(0, 0, 0)).toBe('');
     expect(
       moneyItem({ ...ROW, opening: true, txnType: 'OPENING', balanceAfter: 12 }, 1),
     ).toMatchObject({
@@ -94,9 +105,17 @@ describe('misView', () => {
     });
     expect(day).toMatchObject({
       title: '31\u00a0Dec\u00a02026',
-      line: '4 bills · total ₹\u00a0686.00',
+      line: '4 bills',
       value: '₹\u00a0686.00',
     });
+    expect(day.more?.map((f) => [f.label, f.value])).toEqual([
+      ['Net sales', '₹\u00a0686.00'],
+      ['Bills total', '₹\u00a0686.00'],
+      ['Cash', '₹\u00a0139.00'],
+      ['Online', '₹\u00a00.00'],
+      ['On credit', '₹\u00a0547.00'],
+      ['Profit', '₹\u00a055.56'],
+    ]);
     expect(
       stockItem({
         inventoryId: 'i1',
@@ -109,7 +128,13 @@ describe('misView', () => {
         lowStock: true,
         deadStock: false,
       }),
-    ).toMatchObject({ line: '3 on hand · LOT-1', value: '₹\u00a0765.00', flag: 'Low stock' });
+    ).toMatchObject({
+      // The lot id (LOT-…) is a system code: it stays off the row.
+      line: '3 on hand\u00a0· sells for ₹\u00a0885.00',
+      value: '₹\u00a0765.00',
+      valueLine: 'at cost',
+      flag: 'Low stock',
+    });
     expect(stockFlags('dead')).toEqual({ deadStockOnly: true });
     expect(stockFlags('all')).toEqual({});
     expect(hasMore(50, 51)).toBe(true);

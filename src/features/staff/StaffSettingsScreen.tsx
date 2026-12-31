@@ -27,7 +27,6 @@ import {
   PickerField,
   PrimaryButton,
   SkeletonList,
-  TextButton,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
@@ -84,6 +83,11 @@ export function StaffSettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [sheetError, setSheetError] = useState<unknown>(null);
   const [doneLine, setDoneLine] = useState<string | null>(null);
+  // The name's message in whichever sheet is open; gone when a sheet opens or closes.
+  const [nameError, setNameError] = useState<string | undefined>();
+  const holidayOpen = holidayEdit !== null;
+  const typeOpen = typeEdit !== null;
+  useEffect(() => setNameError(undefined), [holidayOpen, typeOpen]);
   useEffect(() => setDoneLine(null), [year]);
 
   function reloadAll() {
@@ -109,6 +113,10 @@ export function StaffSettingsScreen() {
 
   function saveHoliday() {
     if (!holidayEdit) return;
+    if (!holidayEdit.name.trim()) {
+      setNameError(t('staffSettings.holidayNameNeeded'));
+      return;
+    }
     const body = { date: holidayEdit.date, name: holidayEdit.name.trim() };
     const h = holidayEdit.holiday;
     void act(
@@ -136,6 +144,10 @@ export function StaffSettingsScreen() {
 
   function saveType() {
     if (!typeEdit) return;
+    if (!typeEdit.name.trim()) {
+      setNameError(t('staffSettings.typeNameNeeded'));
+      return;
+    }
     const quota = quotaOf(typeEdit.quota);
     if (quota === undefined) return;
     void act(
@@ -361,8 +373,12 @@ export function StaffSettingsScreen() {
                 <FormField
                   label={t('staffSettings.holidayName')}
                   value={holidayEdit.name}
-                  onChangeText={(name) => setHolidayEdit((e) => (e ? { ...e, name } : e))}
+                  onChangeText={(name) => {
+                    setNameError(undefined);
+                    setHolidayEdit((e) => (e ? { ...e, name } : e));
+                  }}
                   maxLength={100}
+                  error={nameError}
                   testID="holiday-sheet-name"
                 />
                 <PickerField
@@ -378,7 +394,7 @@ export function StaffSettingsScreen() {
                   label={t('staffSettings.saveHoliday')}
                   onPress={saveHoliday}
                   loading={busy}
-                  disabled={busy || !holidayEdit.name.trim()}
+                  disabled={busy}
                   testID="holiday-sheet-save"
                 />
                 {holidayEdit.holiday ? (
@@ -391,11 +407,6 @@ export function StaffSettingsScreen() {
                     testID="holiday-sheet-remove"
                   />
                 ) : null}
-                <TextButton
-                  label={t('common.cancel')}
-                  onPress={() => setHolidayEdit(null)}
-                  testID="holiday-sheet-cancel"
-                />
               </View>
             ) : null}
           </BottomSheet>
@@ -428,13 +439,18 @@ export function StaffSettingsScreen() {
                   value={typeEdit.active}
                   onChange={(active) => setTypeEdit((e) => (e ? { ...e, active } : e))}
                   label={t('staffSettings.onOff')}
+                  layout="fill"
                   testID="type-sheet-active"
                 />
                 <FormField
                   label={t('staffSettings.typeName')}
                   value={typeEdit.name}
-                  onChangeText={(name) => setTypeEdit((e) => (e ? { ...e, name } : e))}
+                  onChangeText={(name) => {
+                    setNameError(undefined);
+                    setTypeEdit((e) => (e ? { ...e, name } : e));
+                  }}
                   maxLength={50}
+                  error={nameError}
                   testID="type-sheet-name"
                 />
                 <ChoiceChips
@@ -445,13 +461,14 @@ export function StaffSettingsScreen() {
                   value={typeEdit.paid}
                   onChange={(paid) => setTypeEdit((e) => (e ? { ...e, paid } : e))}
                   label={t('staffSettings.paid')}
+                  layout="fill"
                   testID="type-sheet-paid"
                 />
                 <FormField
                   label={t('staffSettings.quota')}
                   value={typeEdit.quota}
                   onChangeText={(quota) => setTypeEdit((e) => (e ? { ...e, quota } : e))}
-                  keyboardType="decimal-pad"
+                  numeric="decimal"
                   helper={t('staffSettings.quotaHelper')}
                   error={
                     quotaOf(typeEdit.quota) === undefined
@@ -465,13 +482,8 @@ export function StaffSettingsScreen() {
                   label={t('staffSettings.saveType')}
                   onPress={saveType}
                   loading={busy}
-                  disabled={busy || !typeEdit.name.trim() || quotaOf(typeEdit.quota) === undefined}
+                  disabled={busy}
                   testID="type-sheet-save"
-                />
-                <TextButton
-                  label={t('common.cancel')}
-                  onPress={() => setTypeEdit(null)}
-                  testID="type-sheet-cancel"
                 />
               </View>
             ) : null}

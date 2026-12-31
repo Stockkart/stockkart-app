@@ -4,7 +4,8 @@
  * `ADVANCE` deduction), and what is still owed on advances. Main action, once the month is
  * finalised: "Mark paid" (Cash / UPI / Bank, a date from the salary month's first day to today, an
  * optional reference) through the server's payment call, which pays a line once however often it
- * is sent; then "Share payslip" (the server's PDF). More: Payslip, Undo payment.
+ * is sent; then "Share payslip" (the server's PDF). Before it is paid the payslip is the top bar's
+ * share action; after, "Undo payment" is a quiet button under the figures.
  */
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
@@ -16,6 +17,7 @@ import {
   AppText,
   BottomSheet,
   Card,
+  Chip,
   ChoiceChips,
   DateSheet,
   dayLabel,
@@ -35,6 +37,7 @@ import { count, rupees } from '../../lib/money';
 import { todayIst } from '../../lib/today';
 import { useLoad } from '../../lib/useLoad';
 import type { RootParams } from '../../navigation/routes';
+import { dotJoin } from '../../lib/text';
 import { useTheme } from '../../theme';
 import {
   lineActions,
@@ -44,7 +47,14 @@ import {
   payslipFileName,
   periodLabel,
 } from './payroll';
-import { ActionFailed, LoadFailed, NoteSheet, StaffScreen } from './staffKit';
+import {
+  ActionFailed,
+  ComputerRows,
+  LoadFailed,
+  NoteSheet,
+  StaffScreen,
+  useStaffGate,
+} from './staffKit';
 
 const METHODS: readonly Choice<HrPaymentMethod>[] = [
   { value: 'CASH', label: t('staffLine.cash') },
@@ -74,7 +84,7 @@ export function daysLine(line: PayrollLine): string | null {
   add('staffLine.unpaidLeave', d.unpaidLeave);
   add('staffLine.absent', d.absent);
   add('staffLine.paidDays', d.paidDays);
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return parts.length > 0 ? dotJoin(...parts) : null;
 }
 
 export function StaffSalaryLineScreen() {
@@ -92,7 +102,6 @@ export function StaffSalaryLineScreen() {
   const [reference, setReference] = useState('');
   const [pickDate, setPickDate] = useState(false);
   const [undoing, setUndoing] = useState(false);
-  const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sheetError, setSheetError] = useState<unknown>(null);
   const [failure, setFailure] = useState<unknown>(null);
@@ -148,7 +157,6 @@ export function StaffSalaryLineScreen() {
 
   async function share() {
     if (busy || !line || !run) return;
-    setMore(false);
     setBusy(true);
     setFailure(null);
     try {
@@ -168,19 +176,29 @@ export function StaffSalaryLineScreen() {
   const sheetProblem =
     sheetError instanceof Error && sheetError.name === 'Error' ? sheetError.message : null;
 
+  // The payslip is the top bar's action until the salary is paid; then it is the main button.
+  const access = useStaffGate();
+  const topActions =
+    run && line && access.status === 'ready' ? lineActions(run, line, access.gate) : null;
+  const payslipOnTop = topActions?.payslip === true && line?.paymentStatus !== 'PAID';
+
   return (
     <StaffScreen
-      title={line ? lineName(line) : t('staffLine.title')}
+      title={t('staffLine.title')}
       area="salaries"
       testID="line"
       refreshing={refreshing}
       onRefresh={reload}
-      action={{
-        icon: 'moreActions',
-        label: t('staffLine.more'),
-        onPress: () => setMore(true),
-        testID: 'line-more',
-      }}
+      action={
+        payslipOnTop
+          ? {
+              icon: 'share',
+              label: t('staffLine.sharePayslip'),
+              onPress: () => void share(),
+              testID: 'line-payslip',
+            }
+          : undefined
+      }
       footer={(gate) => {
         if (!run || !line) return null;
         const actions = lineActions(run, line, gate);
@@ -222,23 +240,55 @@ export function StaffSalaryLineScreen() {
             <ActionFailed error={failure} testID="line-action-error" />
             {doneLine ? <Notice tone="success" title={doneLine} testID="line-done" /> : null}
             <Card testID="line-net">
-              <AppText variant="secondary" color="textSecondary">
-                {t('staffLine.netFor', { month: periodLabel(run.period) })}
-              </AppText>
-              <AppText variant="display" testID="line-net-value">
-                {rupees(line.net)}
-              </AppText>
-              <AppText color="textSecondary" testID="line-status">
-                {run.status === 'FINALISED'
-                  ? line.paymentStatus === 'PAID'
-                    ? t('staffLine.paidOn', {
-                        date: dayLabel(line.paidAt ?? ''),
-                        method: METHODS.find((m) => m.value === line.paymentMethod)?.label ?? '',
-                      })
-                    : paymentLabel(line.paymentStatus)
-                  : t('staffLine.draft')}
-              </AppText>
-              {days ? <AppText color="textSecondary">{days}</AppText> : null}
+              <View style={{ gap: tokens.space.xs }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: tokens.space.sm,
+                  }}
+                >
+                  <AppText variant="heading" style={{ flexShrink: 1 }} testID="line-name">
+                    {lineName(line)}
+                  </AppText>
+                  <Chip
+                    label={
+                      run.status === 'FINALISED'
+                        ? paymentLabel(line.paymentStatus)
+                        : t('staffLine.draft')
+                    }
+                    tone={
+                      run.status !== 'FINALISED'
+                        ? 'neutral'
+                        : line.paymentStatus === 'PAID'
+                        ? 'success'
+                        : 'warning'
+                    }
+                    testID="line-status"
+                  />
+                </View>
+                <AppText variant="secondary" color="textSecondary">
+                  {t('staffLine.netFor', { month: periodLabel(run.period) })}
+                </AppText>
+                <AppText variant="display" testID="line-net-value">
+                  {rupees(line.net)}
+                </AppText>
+                {run.status === 'FINALISED' && line.paymentStatus === 'PAID' ? (
+                  <AppText variant="secondary" color="textSecondary" testID="line-paid-on">
+                    {t('staffLine.paidOn', {
+                      date: dayLabel(line.paidAt ?? ''),
+                      method: METHODS.find((m) => m.value === line.paymentMethod)?.label ?? '',
+                    })}
+                  </AppText>
+                ) : null}
+                {days ? (
+                  <AppText variant="secondary" color="textSecondary" testID="line-days">
+                    {days}
+                  </AppText>
+                ) : null}
+              </View>
             </Card>
             {(line.warnings ?? []).map((w) => (
               <Notice
@@ -254,7 +304,7 @@ export function StaffSalaryLineScreen() {
                 <ListRow
                   key={`${e.kind}-${i}`}
                   label={e.label ?? e.kind}
-                  trailing={<AppText>{rupees(e.amount)}</AppText>}
+                  amount={rupees(e.amount)}
                   last={i === all.length - 1}
                 />
               ))}
@@ -268,7 +318,7 @@ export function StaffSalaryLineScreen() {
                 <ListRow
                   key={`${d.kind}-${i}`}
                   label={d.kind === 'ADVANCE' ? t('staffLine.advanceCut') : d.label ?? d.kind}
-                  trailing={<AppText>{rupees(d.amount)}</AppText>}
+                  amount={rupees(d.amount)}
                   last={i === all.length - 1}
                 />
               ))}
@@ -281,6 +331,21 @@ export function StaffSalaryLineScreen() {
                 {t('staffLine.stillOwed', { amount: rupees(line.advanceOutstandingAfter) })}
               </AppText>
             ) : null}
+            {actions.undo ? (
+              <TextButton
+                label={t('staffLine.undo')}
+                onPress={() => {
+                  setSheetError(null);
+                  setUndoing(true);
+                }}
+                disabled={busy}
+                testID="line-undo-open"
+              />
+            ) : null}
+            <ComputerRows
+              rows={[{ label: 'staffLine.adjustOnComputer', path: '/dashboard/hr/payroll' }]}
+              testID="line-computer"
+            />
 
             <BottomSheet
               visible={paying}
@@ -295,6 +360,7 @@ export function StaffSalaryLineScreen() {
                   value={method}
                   onChange={setMethod}
                   label={t('staffLine.method')}
+                  layout="fill"
                   testID="line-pay-method"
                 />
                 <PickerField
@@ -329,11 +395,6 @@ export function StaffSalaryLineScreen() {
                   disabled={busy}
                   testID="line-pay-confirm"
                 />
-                <TextButton
-                  label={t('common.cancel')}
-                  onPress={() => setPaying(false)}
-                  testID="line-pay-cancel"
-                />
               </View>
             </BottomSheet>
             <DateSheet
@@ -363,49 +424,6 @@ export function StaffSalaryLineScreen() {
               onCancel={() => setUndoing(false)}
               testID="line-undo"
             />
-            <BottomSheet
-              visible={more}
-              closeLabel={t('common.cancel')}
-              onClose={() => setMore(false)}
-              testID="line-more-sheet"
-              title={lineName(line)}
-            >
-              <View style={{ gap: tokens.space.sm }}>
-                <ListCard>
-                  {actions.payslip ? (
-                    <ListRow
-                      icon="document"
-                      label={t('staffLine.payslip')}
-                      onPress={() => void share()}
-                      testID="line-more-payslip"
-                    />
-                  ) : null}
-                  {actions.undo ? (
-                    <ListRow
-                      icon="refresh"
-                      label={t('staffLine.undo')}
-                      onPress={() => {
-                        setMore(false);
-                        setSheetError(null);
-                        setUndoing(true);
-                      }}
-                      testID="line-more-undo"
-                    />
-                  ) : null}
-                  <ListRow
-                    icon="computer"
-                    label={t('staffLine.adjustOnComputer')}
-                    last
-                    testID="line-more-computer"
-                  />
-                </ListCard>
-                <TextButton
-                  label={t('common.cancel')}
-                  onPress={() => setMore(false)}
-                  testID="line-more-cancel"
-                />
-              </View>
-            </BottomSheet>
           </View>
         );
       }}

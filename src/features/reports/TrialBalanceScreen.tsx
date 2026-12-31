@@ -64,6 +64,7 @@ export function TrialBalanceScreen() {
           value={day ? 'day' : 'now'}
           onChange={(v) => (v === 'now' ? setDay(null) : setPicking(true))}
           label={t('books.asOf')}
+          layout="fill"
           testID="trial-as-of"
         />
         <DateSheet
@@ -96,7 +97,9 @@ export function TrialBalanceScreen() {
                   <AppText testID="trial-total-cr">{rupees(tb.totalCredit)}</AppText>
                 </View>
                 <AppText variant="secondary" color="textMuted">
-                  {t('books.asOfLine', { day: dayLabel(tb.asOf) })}
+                  {[t('books.asOfLine', { day: dayLabel(tb.asOf) }), t('books.drCrLegend')].join(
+                    '. ',
+                  )}
                 </AppText>
               </View>
             </Card>
@@ -113,8 +116,7 @@ export function TrialBalanceScreen() {
                       <ListRow
                         key={row.accountId}
                         label={row.accountName}
-                        line={row.accountCode}
-                        trailing={<AppText>{balanceText(row)}</AppText>}
+                        amount={balanceText(row)}
                         onPress={() =>
                           navigation.navigate('AccountLedger', {
                             accountId: row.accountId,

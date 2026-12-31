@@ -112,6 +112,7 @@ export function InviteScreen() {
           value={email}
           onChangeText={(value) => {
             setEmail(value);
+            setEmailError(undefined);
             setSent(null);
           }}
           keyboardType="email-address"
@@ -130,6 +131,7 @@ export function InviteScreen() {
           value={role}
           onChange={setRole}
           label={t('invite.role')}
+          layout="fill"
           testID="invite-role"
         />
         <AppText color="textSecondary" testID="invite-role-line">

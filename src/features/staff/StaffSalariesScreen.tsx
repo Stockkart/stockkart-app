@@ -22,6 +22,7 @@ import { count, rupees } from '../../lib/money';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
+import { dotJoin } from '../../lib/text';
 import { useTheme } from '../../theme';
 import { periodLabel, runStatusLabel, startablePeriods } from './payroll';
 import { ActionFailed, LoadFailed, StaffScreen } from './staffKit';
@@ -94,19 +95,15 @@ export function StaffSalariesScreen() {
               {runs.map((run, i) => (
                 <ListRow
                   key={run.id}
-                  icon="salary"
                   label={periodLabel(run.period)}
-                  line={[
+                  line={dotJoin(
                     runStatusLabel(run.status),
-                    run.totals?.net != null
-                      ? t('staffSalaries.netLine', { amount: rupees(run.totals.net) })
-                      : null,
                     run.totals?.employeeCount != null
                       ? t('staffSalaries.people', { count: count(run.totals.employeeCount) })
                       : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  )}
+                  amount={run.totals?.net != null ? rupees(run.totals.net) : undefined}
+                  amountLine={run.totals?.net != null ? t('staffMonth.net') : undefined}
                   onPress={() => navigation.navigate('StaffSalaryMonth', { runId: run.id })}
                   last={i === runs.length - 1}
                   testID={`salaries-run-${run.period}`}

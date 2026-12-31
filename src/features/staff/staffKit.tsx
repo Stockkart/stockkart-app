@@ -5,7 +5,7 @@
  * screen word for word), and the "Open on computer" rows for what stays on the web.
  */
 import { useNavigation } from '@react-navigation/native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 
 import { useServices } from '../../app/services';
@@ -20,7 +20,6 @@ import {
   PrimaryButton,
   Screen,
   SkeletonList,
-  TextButton,
   type TopBarAction,
 } from '../../components';
 import { t, type StringId } from '../../i18n';
@@ -88,6 +87,7 @@ export function StaffScreen({
   onRefresh,
   footer,
   action,
+  scrollRef,
   children,
 }: {
   title: string;
@@ -98,6 +98,8 @@ export function StaffScreen({
   /** The main button, pinned at the bottom (given the gate: it often depends on a permission). */
   footer?: (gate: StaffGate) => ReactNode;
   action?: TopBarAction;
+  /** The body's scroll view: a form passes `useFormErrors().scrollRef`. */
+  scrollRef?: Ref<ScrollView>;
   children: (gate: StaffGate) => ReactNode;
 }) {
   const navigation = useNavigation<RootNavigation>();
@@ -114,6 +116,7 @@ export function StaffScreen({
       testID={testID}
     >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: tokens.space.md, paddingBottom: tokens.space.lg }}
         keyboardShouldPersistTaps="handled"
@@ -218,7 +221,6 @@ export function NoteSheet({
           disabled={busy || (noteRequired && !note.trim())}
           testID={`${testID}-confirm`}
         />
-        <TextButton label={t('common.cancel')} onPress={onCancel} testID={`${testID}-cancel`} />
       </View>
     </BottomSheet>
   );

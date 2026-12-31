@@ -22,6 +22,8 @@ import {
   ChoiceChips,
   ConfirmSheet,
   EmptyState,
+  ListCard,
+  ListRow,
   Notice,
   PrimaryButton,
   RefreshScroll,
@@ -34,6 +36,7 @@ import {
 import { t, type StringId } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { instantLabel } from '../../lib/instant';
+import { dotJoin } from '../../lib/text';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
@@ -168,24 +171,20 @@ export function TeamScreen() {
           <AppText variant="secondary" color="textSecondary" testID="team-people-summary">
             {t('team.peopleSummary', { total: peopleData.total, active: peopleData.active })}
           </AppText>
-          {peopleData.staff.map((p) => (
-            <Card key={p.userId} testID={`team-person-${p.userId}`}>
-              <View style={{ flexDirection: 'row', gap: tokens.space.sm, alignItems: 'center' }}>
-                <AppText style={{ flex: 1 }}>{p.name}</AppText>
-                <Chip label={p.role} tone={p.owner ? 'accent' : 'neutral'} />
-              </View>
-              {p.line ? (
-                <AppText variant="secondary" color="textSecondary">
-                  {p.line}
-                </AppText>
-              ) : null}
-              {!p.active ? (
-                <AppText variant="secondary" color="danger">
-                  {t('team.inactive')}
-                </AppText>
-              ) : null}
-            </Card>
-          ))}
+          <ListCard testID="team-people">
+            {peopleData.staff.map((p, i) => (
+              <ListRow
+                key={p.userId}
+                label={p.name}
+                line={[dotJoin(p.role, p.line), p.active ? '' : t('team.inactive')]
+                  .filter(Boolean)
+                  .join('\n')}
+                lineTone={p.active ? 'secondary' : 'danger'}
+                last={i === peopleData.staff.length - 1}
+                testID={`team-person-${p.userId}`}
+              />
+            ))}
+          </ListCard>
           {peopleData.workers.length > 0 ? (
             <>
               <AppText variant="heading" accessibilityRole="header">
@@ -194,19 +193,18 @@ export function TeamScreen() {
               <AppText variant="secondary" color="textSecondary">
                 {t('team.workersLine')}
               </AppText>
-              {peopleData.workers.map((w) => (
-                <Card key={w.userId} testID={`team-worker-${w.userId}`}>
-                  <AppText>{w.name}</AppText>
-                  <AppText variant="secondary" color="textSecondary">
-                    {w.line}
-                  </AppText>
-                  {!w.active ? (
-                    <AppText variant="secondary" color="danger">
-                      {t('team.inactive')}
-                    </AppText>
-                  ) : null}
-                </Card>
-              ))}
+              <ListCard testID="team-workers">
+                {peopleData.workers.map((w, i) => (
+                  <ListRow
+                    key={w.userId}
+                    label={w.name}
+                    line={[w.line, w.active ? '' : t('team.inactive')].filter(Boolean).join('\n')}
+                    lineTone={w.active ? 'secondary' : 'danger'}
+                    last={i === peopleData.workers.length - 1}
+                    testID={`team-worker-${w.userId}`}
+                  />
+                ))}
+              </ListCard>
             </>
           ) : null}
         </>
@@ -217,17 +215,21 @@ export function TeamScreen() {
       if (inviteData.length === 0) {
         return <EmptyState sentence={t('team.noInvites')} testID="team-empty" />;
       }
-      return inviteData.map((row) => (
-        <Card key={row.id} testID={`team-invite-${row.id}`}>
-          <View style={{ flexDirection: 'row', gap: tokens.space.sm, alignItems: 'center' }}>
-            <AppText style={{ flex: 1 }}>{row.who}</AppText>
-            <Chip label={row.statusLabel} tone={INVITE_TONE[row.status]} />
-          </View>
-          <AppText variant="secondary" color="textSecondary">
-            {row.line}
-          </AppText>
-        </Card>
-      ));
+      return (
+        <ListCard testID="team-invites">
+          {inviteData.map((row, i) => (
+            <ListRow
+              key={row.id}
+              label={row.who}
+              line={row.line}
+              trailing={<Chip label={row.statusLabel} tone={INVITE_TONE[row.status]} />}
+              trailingBelow
+              last={i === inviteData.length - 1}
+              testID={`team-invite-${row.id}`}
+            />
+          ))}
+        </ListCard>
+      );
     }
     if (!requestData) return <SkeletonList rows={3} testID="team-loading" />;
     if (requestData.pending.length + requestData.done.length === 0) {
@@ -253,7 +255,9 @@ export function TeamScreen() {
         ) : null}
         {requestData.pending.map((r) => (
           <Card key={r.requestId} testID={`team-request-${r.requestId}`}>
-            <AppText>{r.userName?.trim() || r.userEmail || t('common.unnamed')}</AppText>
+            <AppText variant="heading">
+              {r.userName?.trim() || r.userEmail || t('common.unnamed')}
+            </AppText>
             {r.userName?.trim() && r.userEmail ? (
               <AppText variant="secondary" color="textSecondary">
                 {r.userEmail}
@@ -268,7 +272,9 @@ export function TeamScreen() {
             <AppText variant="secondary" color="textSecondary">
               {t('team.asked', { day: instantLabel(r.createdAt) })}
             </AppText>
-            <View style={{ flexDirection: 'row', gap: tokens.space.sm }}>
+            <View
+              style={{ flexDirection: 'row', gap: tokens.space.sm, marginTop: tokens.space.sm }}
+            >
               <View style={{ flex: 1 }}>
                 <SecondaryButton
                   label={t('team.reject')}
@@ -278,7 +284,7 @@ export function TeamScreen() {
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <SecondaryButton
+                <PrimaryButton
                   label={t('team.approve')}
                   icon="check"
                   onPress={() => setDeciding({ request: r, approve: true })}
@@ -295,24 +301,25 @@ export function TeamScreen() {
             {t('team.done')}
           </AppText>
         ) : null}
-        {requestData.done.map((r) => (
-          <Card key={r.requestId} testID={`team-done-${r.requestId}`}>
-            <View style={{ flexDirection: 'row', gap: tokens.space.sm, alignItems: 'center' }}>
-              <AppText style={{ flex: 1 }}>
-                {r.userName?.trim() || r.userEmail || t('common.unnamed')}
-              </AppText>
-              <Chip
-                label={r.status === 'APPROVED' ? t('team.approved') : t('team.rejected')}
-                tone={r.status === 'APPROVED' ? 'success' : 'neutral'}
+        {requestData.done.length > 0 ? (
+          <ListCard testID="team-done">
+            {requestData.done.map((r, i) => (
+              <ListRow
+                key={r.requestId}
+                label={r.userName?.trim() || r.userEmail || t('common.unnamed')}
+                line={dotJoin(roleLabel(grantedRole(r)), instantLabel(r.reviewedAt ?? r.createdAt))}
+                trailing={
+                  <Chip
+                    label={r.status === 'APPROVED' ? t('team.approved') : t('team.rejected')}
+                    tone={r.status === 'APPROVED' ? 'success' : 'neutral'}
+                  />
+                }
+                last={i === requestData.done.length - 1}
+                testID={`team-done-${r.requestId}`}
               />
-            </View>
-            <AppText variant="secondary" color="textSecondary">
-              {[roleLabel(grantedRole(r)), instantLabel(r.reviewedAt ?? r.createdAt)]
-                .filter(Boolean)
-                .join(' · ')}
-            </AppText>
-          </Card>
-        ))}
+            ))}
+          </ListCard>
+        ) : null}
       </>
     );
   }
@@ -350,6 +357,7 @@ export function TeamScreen() {
             value={tab}
             onChange={setChosen}
             label={t('team.title')}
+            layout="fill"
             testID="team-tabs"
           />
         ) : null}

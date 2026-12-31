@@ -50,7 +50,7 @@ describe('analyticsView', () => {
     expect(view.figures[0].line).toBe('▲ 20% on the period before');
     expect(view.lists[0].items[0]).toMatchObject({
       title: 'Surf Excel 1kg',
-      line: 'HUL · 21 sold · in 10 bills',
+      line: 'HUL\u00a0· 21 sold\u00a0· in 10 bills',
       value: '₹\u00a02,940.00',
     });
   });
@@ -96,8 +96,8 @@ describe('analyticsView', () => {
       'expiredItems',
     ]);
     expect(view.lists[0]).toMatchObject({ total: 25 });
-    expect(view.lists[0].items[0].line).toBe('3 left · 2 days in stock');
-    expect(view.lists[3].items[0].line).toBe('5 left · expires in 6 days');
+    expect(view.lists[0].items[0].line).toBe('3 left\u00a0· 2 days in stock');
+    expect(view.lists[3].items[0].line).toBe('5 left\u00a0· expires in 6 days');
   });
 
   it('customers labels the all-time totals and keeps walk-ins', async () => {
@@ -203,7 +203,7 @@ describe('analyticsView', () => {
     );
     expect(vendors.lists[0].items[0]).toMatchObject({
       title: 'Karnataka Traders',
-      line: 'margin 10% · 7 sold',
+      line: 'margin 10%\u00a0· 7 sold',
     });
   });
 });

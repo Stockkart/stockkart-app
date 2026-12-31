@@ -18,7 +18,7 @@ import { stockFigures, stockFlags, stockItem, type StockFilter } from './misView
 import {
   ComputerRows,
   FigureCard,
-  ItemCard,
+  ItemList,
   ReportProblem,
   ReportScroll,
   ReportSkeleton,
@@ -81,6 +81,7 @@ export function StockValueScreen() {
           value={filter}
           onChange={setFilter}
           label={t('mis.stockTitle')}
+          layout="fill"
           testID="stock-value-filter"
         />
         <SearchField
@@ -111,14 +112,14 @@ export function StockValueScreen() {
             {paged.rows.length === 0 ? (
               <EmptyState sentence={t('mis.noStock')} testID="stock-value-none" />
             ) : (
-              paged.rows.map((row) => (
-                <ItemCard
-                  key={row.inventoryId}
-                  item={stockItem(row)}
-                  onPress={() => navigation.navigate('ProductDetail', { id: row.inventoryId })}
-                  testID={`stock-value-row-${row.inventoryId}`}
-                />
-              ))
+              <ItemList
+                entries={paged.rows.map((row) => ({
+                  item: stockItem(row),
+                  onPress: () => navigation.navigate('ProductDetail', { id: row.inventoryId }),
+                  testID: `stock-value-row-${row.inventoryId}`,
+                }))}
+                testID="stock-value-rows"
+              />
             )}
             <MoreButton paged={paged} testID="stock-value-more" />
           </>

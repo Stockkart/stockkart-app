@@ -15,6 +15,7 @@ import type { ProductSuggestion } from '../../api/contracts';
 import type { CafeWaste, CafeWasteReason } from '../../api/cafeContracts';
 import { useServices } from '../../app/services';
 import {
+  AppText,
   ChoiceChips,
   FormField,
   ListCard,
@@ -24,6 +25,7 @@ import {
   Screen,
   SearchField,
   SkeletonList,
+  useFormErrors,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
@@ -33,7 +35,7 @@ import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { actionRefused } from '../../theme/haptics';
 import { SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
-import { requestIdAfter, unitLabel, WASTE_NOTE_MAX, wasteAmount } from './cafeForms';
+import { requestIdAfter, unitLabel, unitName, WASTE_NOTE_MAX, wasteAmount } from './cafeForms';
 
 const REASONS: readonly Choice<CafeWasteReason>[] = [
   { value: 'ROTTEN', label: t('cafe.rotten') },
@@ -69,7 +71,7 @@ export function CafeThrowAwayScreen() {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [done, setDone] = useState<CafeWaste | null>(null);
-  const [tried, setTried] = useState(false);
+  const form = useFormErrors<'item' | 'amount' | 'reason'>();
   const run = useRef(0);
 
   useEffect(() => {
@@ -89,11 +91,15 @@ export function CafeThrowAwayScreen() {
   }, [query, client]);
 
   const quantity = wasteAmount(amount);
-  const ready = item != null && quantity != null && reason != null && !saving;
 
   async function save() {
-    setTried(true);
-    if (!item || quantity == null || !reason || saving) return;
+    if (saving) return;
+    const ok = form.show({
+      item: item ? undefined : t('cafe.pickIngredient'),
+      amount: quantity == null ? t('cafe.wholeAmount') : undefined,
+      reason: reason ? undefined : t('cafe.pickReason'),
+    });
+    if (!ok || !item || quantity == null || !reason) return;
     setSaving(true);
     setFailure(null);
     try {
@@ -109,7 +115,6 @@ export function CafeThrowAwayScreen() {
       setAmount('');
       setReason(null);
       setNote('');
-      setTried(false);
       setRequestId(attemptId());
     } catch (error) {
       void actionRefused();
@@ -129,13 +134,14 @@ export function CafeThrowAwayScreen() {
       onBack={() => navigation.goBack()}
       backTestID="waste-back"
       scroll
+      scrollRef={form.scrollRef}
       testID="waste"
       footer={
         <PrimaryButton
           label={t('web.cafeThrowAway')}
           onPress={() => void save()}
           loading={saving}
-          disabled={!ready}
+          disabled={saving}
           testID="waste-save"
         />
       }
@@ -157,8 +163,7 @@ export function CafeThrowAwayScreen() {
             <ListRow
               icon="products"
               label={item.name}
-              line={t('cafe.countedIn', { unit: unitLabel(item.baseUnit) })}
-              trailing={undefined}
+              line={t('cafe.countedIn', { unit: unitName(item.baseUnit) })}
               onPress={() => {
                 setItem(null);
                 setQuery('');
@@ -169,10 +174,10 @@ export function CafeThrowAwayScreen() {
             />
           </ListCard>
         ) : (
-          <>
+          <View ref={form.anchor('item')} style={{ gap: tokens.space.sm }}>
             <SearchField
               value={query}
-              onChangeText={setQuery}
+              onChangeText={form.changing('item', setQuery)}
               placeholder={t('cafe.findIngredient')}
               label={t('cafe.findIngredient')}
               clearLabel={t('common.clear')}
@@ -188,8 +193,9 @@ export function CafeThrowAwayScreen() {
                   <ListRow
                     key={p.id}
                     label={p.name}
-                    line={t('cafe.countedIn', { unit: unitLabel(p.baseUnit) })}
+                    line={t('cafe.countedIn', { unit: unitName(p.baseUnit) })}
                     onPress={() => {
+                      form.clear('item');
                       setItem(p);
                       setDone(null);
                     }}
@@ -199,23 +205,50 @@ export function CafeThrowAwayScreen() {
                 ))}
               </ListCard>
             ) : null}
-          </>
+            {form.errors.item ? (
+              <AppText
+                variant="secondary"
+                color="danger"
+                accessibilityLiveRegion="polite"
+                testID="waste-item-error"
+              >
+                {form.errors.item}
+              </AppText>
+            ) : null}
+          </View>
         )}
         <FormField
-          label={item ? t('cafe.amountIn', { unit: unitLabel(item.baseUnit) }) : t('cafe.amount')}
+          label={t('cafe.amount')}
           value={amount}
-          onChangeText={setAmount}
-          keyboardType="number-pad"
-          error={tried && quantity == null ? t('cafe.wholeAmount') : undefined}
+          onChangeText={form.changing('amount', setAmount)}
+          numeric="whole"
+          suffix={item ? unitLabel(item.baseUnit) : undefined}
+          {...form.field('amount')}
           testID="waste-amount"
         />
-        <ChoiceChips
-          choices={REASONS}
-          value={reason}
-          onChange={setReason}
-          label={t('cafe.why')}
-          testID="waste-reason"
-        />
+        <View ref={form.anchor('reason')} style={{ gap: tokens.space.xs }}>
+          <AppText variant="secondary" color="textSecondary">
+            {t('cafe.why')}
+          </AppText>
+          <ChoiceChips
+            choices={REASONS}
+            value={reason}
+            onChange={form.changing('reason', setReason)}
+            label={t('cafe.why')}
+            layout="fill"
+            testID="waste-reason"
+          />
+          {form.errors.reason ? (
+            <AppText
+              variant="secondary"
+              color="danger"
+              accessibilityLiveRegion="polite"
+              testID="waste-reason-error"
+            >
+              {form.errors.reason}
+            </AppText>
+          ) : null}
+        </View>
         <FormField
           label={t('cafe.noteOptional')}
           value={note}

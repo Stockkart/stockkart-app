@@ -24,7 +24,7 @@ import {
   Notice,
   SecondaryButton,
   SkeletonList,
-  TextButton,
+  PrimaryButton,
   type Choice,
 } from '../../components';
 import { t, type StringId } from '../../i18n';
@@ -282,6 +282,7 @@ export function StaffRequestsScreen() {
                 value={filter}
                 onChange={setFilter}
                 label={t('staffRequests.title')}
+                layout="scroll"
                 testID="requests-filter"
               />
             ) : null}
@@ -311,7 +312,7 @@ export function StaffRequestsScreen() {
                       }}
                     >
                       <View style={{ flex: 1 }}>
-                        <TextButton
+                        <SecondaryButton
                           label={
                             item.kind === 'leaveCancel'
                               ? t('staffRequests.keepLeave')
@@ -326,7 +327,7 @@ export function StaffRequestsScreen() {
                         />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <SecondaryButton
+                        <PrimaryButton
                           label={
                             needsReview
                               ? t('staffRequests.review')

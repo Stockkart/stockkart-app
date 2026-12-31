@@ -19,6 +19,7 @@ import type {
 import { useServices, useShop } from '../../app/services';
 import {
   AppText,
+  BottomSheet,
   ChoiceChips,
   EmptyState,
   OptionSheet,
@@ -26,6 +27,7 @@ import {
   Screen,
   SearchField,
   SecondaryButton,
+  TextButton,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
@@ -43,10 +45,11 @@ import {
   type MoneySide,
 } from './misView';
 import {
+  ActiveFilters,
   ComputerRows,
   defaultPeriod,
   FigureCard,
-  ItemCard,
+  ItemList,
   PeriodChips,
   ReportProblem,
   ReportScroll,
@@ -146,6 +149,8 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
   const [type, setType] = useState('ALL');
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
+  const [filtering, setFiltering] = useState(false);
+  const [draftType, setDraftType] = useState('ALL');
   const { share, sharing, problem } = useReportShare();
   const sales = side === 'customer' && tab === 'sales';
 
@@ -182,6 +187,46 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
     label: t(c.label),
   }));
 
+  function openFilters() {
+    setDraftType(type);
+    setText(query);
+    setFiltering(true);
+  }
+  function applyFilters() {
+    setType(draftType);
+    setQuery(text.trim());
+    setFiltering(false);
+  }
+  function clearFilters() {
+    setType('ALL');
+    setQuery('');
+    setText('');
+    setFiltering(false);
+  }
+  const activeFilters = [
+    ...(type !== 'ALL'
+      ? [
+          {
+            key: 'type',
+            label: types.find((c) => c.value === type)?.label ?? type,
+            onClear: () => setType('ALL'),
+          },
+        ]
+      : []),
+    ...(query
+      ? [
+          {
+            key: 'search',
+            label: t('mis.searchChip', { text: query }),
+            onClear: () => {
+              setQuery('');
+              setText('');
+            },
+          },
+        ]
+      : []),
+  ];
+
   function onShare(fileType: FileType) {
     const source = sales
       ? client.misFile(
@@ -199,6 +244,16 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
       onBack={() => navigation.goBack()}
       backTestID="money-back"
       testID="money"
+      action={
+        sales
+          ? undefined
+          : {
+              icon: 'filter',
+              label: t('mis.filters'),
+              onPress: openFilters,
+              testID: 'money-filter',
+            }
+      }
       footer={
         <ShareFooter
           disabled={active.state.status !== 'ready'}
@@ -215,30 +270,12 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
             value={tab}
             onChange={setTab}
             label={t('mis.customerTitle')}
+            layout="fill"
             testID="money-tabs"
           />
         ) : null}
         <PeriodChips value={period} onChange={setPeriod} testID="money-period" />
-        {sales ? null : (
-          <View style={{ gap: tokens.space.sm }}>
-            <ChoiceChips
-              choices={types}
-              value={type}
-              onChange={setType}
-              label={t('mis.types')}
-              testID="money-types"
-            />
-            <SearchField
-              value={text}
-              onChangeText={setText}
-              onSubmit={() => setQuery(text.trim())}
-              placeholder={t(side === 'vendor' ? 'mis.searchVendor' : 'mis.searchCustomer')}
-              label={t('common.search')}
-              clearLabel={t('common.clear')}
-              testID="money-search"
-            />
-          </View>
-        )}
+        {sales ? null : <ActiveFilters filters={activeFilters} testID="money-active" />}
         <ShareProblem problem={problem} testID="money-share-problem" />
         {active.state.status === 'failed' ? (
           <ReportProblem error={active.state.error} onRetry={active.reload} testID="money-error" />
@@ -253,10 +290,13 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
             {salesPaged.rows.length === 0 ? (
               <EmptyState sentence={t('mis.noSales')} testID="money-none" />
             ) : (
-              salesPaged.rows.map((row) => {
-                const item = salesItem(row);
-                return <ItemCard key={item.key} item={item} testID={`money-day-${row.date}`} />;
-              })
+              <ItemList
+                entries={salesPaged.rows.map((row) => ({
+                  item: salesItem(row),
+                  testID: `money-day-${row.date}`,
+                }))}
+                testID="money-days"
+              />
             )}
             <MoreButton paged={salesPaged} testID="money-more" />
           </>
@@ -270,10 +310,13 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
             {money.rows.length === 0 ? (
               <EmptyState sentence={t('mis.noMoney')} testID="money-none" />
             ) : (
-              money.rows.map((row, i) => {
-                const item = moneyItem(row, i);
-                return <ItemCard key={item.key} item={item} testID={`money-row-${i}`} />;
-              })
+              <ItemList
+                entries={money.rows.map((row, i) => ({
+                  item: moneyItem(row, i),
+                  testID: `money-row-${i}`,
+                }))}
+                testID="money-rows"
+              />
             )}
             <MoreButton paged={money} testID="money-more" />
           </>
@@ -292,6 +335,54 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
           testID="money-computer"
         />
       </ReportScroll>
+      <BottomSheet
+        visible={filtering}
+        title={t('mis.filters')}
+        closeLabel={t('common.cancel')}
+        onClose={() => setFiltering(false)}
+        testID="money-filters"
+      >
+        <View style={{ gap: tokens.space.md }}>
+          <View style={{ gap: tokens.space.sm }}>
+            <AppText variant="secondary" color="textSecondary">
+              {t('mis.filtersShow')}
+            </AppText>
+            <ChoiceChips
+              choices={types}
+              value={draftType}
+              onChange={setDraftType}
+              label={t('mis.types')}
+              testID="money-types"
+            />
+          </View>
+          <View style={{ gap: tokens.space.sm }}>
+            <AppText variant="secondary" color="textSecondary">
+              {t('mis.filtersSearch')}
+            </AppText>
+            <SearchField
+              value={text}
+              onChangeText={setText}
+              onSubmit={applyFilters}
+              placeholder={t(side === 'vendor' ? 'mis.searchVendor' : 'mis.searchCustomer')}
+              label={t('common.search')}
+              clearLabel={t('common.clear')}
+              testID="money-search"
+            />
+          </View>
+          <PrimaryButton
+            label={t('mis.filtersApply')}
+            onPress={applyFilters}
+            testID="money-filters-apply"
+          />
+          {activeFilters.length > 0 ? (
+            <TextButton
+              label={t('mis.filtersClear')}
+              onPress={clearFilters}
+              testID="money-filters-clear"
+            />
+          ) : null}
+        </View>
+      </BottomSheet>
     </Screen>
   );
 }

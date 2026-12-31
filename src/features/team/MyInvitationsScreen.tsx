@@ -20,9 +20,10 @@ import {
   Notice,
   RefreshScroll,
   Screen,
-  SecondaryButton,
+  PrimaryButton,
   SkeletonList,
 } from '../../components';
+import { dotJoin } from '../../lib/text';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { instantLabel } from '../../lib/instant';
@@ -66,20 +67,18 @@ function InvitationCards({ invitations, onAccepted, testID }: ListProps) {
       ) : null}
       {invitations.map((invite) => (
         <Card key={invite.invitationId} testID={`${testID}-${invite.invitationId}`}>
-          <AppText>{invite.shopName?.trim() || t('myInvites.aShop')}</AppText>
+          <AppText variant="heading">{invite.shopName?.trim() || t('myInvites.aShop')}</AppText>
           <AppText variant="secondary" color="textSecondary">
-            {[
+            {dotJoin(
               t('myInvites.asRole', { role: roleLabel(invite.role) }),
               invite.inviterName?.trim()
                 ? t('myInvites.from', { name: invite.inviterName.trim() })
                 : '',
               invite.expiresAt ? t('team.expires', { day: instantLabel(invite.expiresAt) }) : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+            )}
           </AppText>
           <View style={{ marginTop: tokens.space.sm }}>
-            <SecondaryButton
+            <PrimaryButton
               label={t('myInvites.accept')}
               icon="check"
               onPress={() => void accept(invite)}

@@ -3,7 +3,7 @@
  * with their net pay and whether it is paid; a row opens the person. A draft month's main action
  * is Finalise, behind a confirm sheet that keeps the server's refusal on screen word for word (for
  * example the 422 "<n> employee(s) have unmarked days in this month. Mark them first", or "You
- * can finalise it from …"). Recalculate sits under More. Each person is paid from their own
+ * can finalise it from …"). Recalculate is a button under the draft note. Each person is paid from their own
  * screen: there is no "Pay everyone" here, because the server gives no total still to pay and the
  * phone does not add salaries up. Reopening a month, bonuses and deductions, and the salary
  * register stay on the computer.
@@ -15,8 +15,8 @@ import { View } from 'react-native';
 import { useServices } from '../../app/services';
 import {
   AppText,
-  BottomSheet,
   Card,
+  Chip,
   ChoiceChips,
   dayLabel,
   EmptyState,
@@ -24,8 +24,8 @@ import {
   ListRow,
   Notice,
   PrimaryButton,
+  SecondaryButton,
   SkeletonList,
-  TextButton,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
@@ -33,6 +33,7 @@ import { count, rupees } from '../../lib/money';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
+import { dotJoin } from '../../lib/text';
 import { useTheme } from '../../theme';
 import {
   lineCounts,
@@ -56,7 +57,6 @@ export function StaffSalaryMonthScreen() {
   useFocusReload(reload);
   const [filter, setFilter] = useState<LineFilter>('ALL');
   const [confirming, setConfirming] = useState(false);
-  const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sheetError, setSheetError] = useState<unknown>(null);
   const [failure, setFailure] = useState<unknown>(null);
@@ -83,7 +83,6 @@ export function StaffSalaryMonthScreen() {
 
   async function recalculate() {
     if (busy) return;
-    setMore(false);
     setBusy(true);
     setFailure(null);
     setDoneLine(null);
@@ -111,12 +110,6 @@ export function StaffSalaryMonthScreen() {
       testID="month"
       refreshing={refreshing}
       onRefresh={reload}
-      action={{
-        icon: 'moreActions',
-        label: t('staffMonth.more'),
-        onPress: () => setMore(true),
-        testID: 'month-more',
-      }}
       footer={(gate) =>
         run && monthAction(run, gate) === 'finalise' ? (
           <PrimaryButton
@@ -141,35 +134,100 @@ export function StaffSalaryMonthScreen() {
             <ActionFailed error={failure} testID="month-action-error" />
             {doneLine ? <Notice tone="success" title={doneLine} testID="month-done" /> : null}
             <Card testID="month-totals">
-              <AppText variant="secondary" color="textSecondary">
-                {t('staffMonth.net')}
-              </AppText>
-              <AppText variant="display" testID="month-net">
-                {rupees(totals?.net)}
-              </AppText>
-              <AppText color="textSecondary">
-                {[
-                  t('staffMonth.gross', { amount: rupees(totals?.gross) }),
-                  t('staffMonth.deductions', { amount: rupees(totals?.deductions) }),
-                  totals?.advanceRecovered
-                    ? t('staffMonth.advances', { amount: rupees(totals.advanceRecovered) })
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </AppText>
-              <AppText color="textSecondary" testID="month-state">
-                {[
-                  runStatusLabel(run.status),
-                  t('staffMonth.dates', { from: dayLabel(run.fromDate), to: dayLabel(run.toDate) }),
-                  t('staffSalaries.people', {
-                    count: count(totals?.employeeCount ?? lines.length),
-                  }),
-                ].join(' · ')}
-              </AppText>
+              <View style={{ gap: tokens.space.sm }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: tokens.space.sm,
+                  }}
+                >
+                  <AppText variant="secondary" color="textSecondary">
+                    {t('staffMonth.net')}
+                  </AppText>
+                  <Chip
+                    label={runStatusLabel(run.status)}
+                    tone={
+                      run.status === 'FINALISED'
+                        ? 'success'
+                        : run.status === 'DRAFT'
+                        ? 'warning'
+                        : 'neutral'
+                    }
+                    testID="month-status"
+                  />
+                </View>
+                <AppText variant="display" testID="month-net">
+                  {rupees(totals?.net)}
+                </AppText>
+                <AppText variant="secondary" color="textSecondary" testID="month-state">
+                  {dotJoin(
+                    t('staffMonth.dates', {
+                      from: dayLabel(run.fromDate),
+                      to: dayLabel(run.toDate),
+                    }),
+                    t('staffSalaries.people', {
+                      count: count(totals?.employeeCount ?? lines.length),
+                    }),
+                  )}
+                </AppText>
+                <View
+                  style={{
+                    gap: tokens.space.xs,
+                    paddingTop: tokens.space.sm,
+                    borderTopWidth: 1,
+                    borderTopColor: tokens.color.borderDefault,
+                  }}
+                >
+                  {[
+                    { key: 'gross', label: t('staffMonth.gross'), value: totals?.gross },
+                    {
+                      key: 'deductions',
+                      label: t('staffMonth.deductions'),
+                      value: totals?.deductions,
+                    },
+                    ...(totals?.advanceRecovered
+                      ? [
+                          {
+                            key: 'advances',
+                            label: t('staffMonth.advances'),
+                            value: totals.advanceRecovered,
+                          },
+                        ]
+                      : []),
+                  ].map((row) => (
+                    <View
+                      key={row.key}
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        gap: tokens.space.md,
+                      }}
+                      testID={`month-total-${row.key}`}
+                    >
+                      <AppText color="textSecondary" style={{ flexShrink: 1 }}>
+                        {row.label}
+                      </AppText>
+                      <AppText align="right">{rupees(row.value)}</AppText>
+                    </View>
+                  ))}
+                </View>
+              </View>
             </Card>
             {run.status === 'DRAFT' ? (
               <Notice tone="info" title={t('staffMonth.draftHint')} testID="month-draft-hint" />
+            ) : null}
+            {run.status === 'DRAFT' && gate.can('RUN_PAYROLL') ? (
+              <SecondaryButton
+                label={t('staffMonth.recalculate')}
+                icon="refresh"
+                onPress={() => void recalculate()}
+                loading={busy && !confirming}
+                disabled={busy}
+                testID="month-recalculate"
+              />
             ) : null}
             {lines.length > 0 ? (
               <ChoiceChips
@@ -177,6 +235,7 @@ export function StaffSalaryMonthScreen() {
                 value={filter}
                 onChange={setFilter}
                 label={t('staffMonth.title')}
+                layout="fill"
                 testID="month-filter"
               />
             ) : null}
@@ -189,18 +248,24 @@ export function StaffSalaryMonthScreen() {
                   .map((line, i, all) => (
                     <ListRow
                       key={line.id}
-                      icon="person"
                       label={lineName(line)}
-                      line={[
-                        line.employeeSnapshot?.code,
-                        rupees(line.net),
-                        run.status === 'FINALISED' ? paymentLabel(line.paymentStatus) : null,
-                        line.warnings && line.warnings.length > 0
-                          ? t('staffMonth.needsALook')
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      line={
+                        dotJoin(
+                          line.employeeSnapshot?.code,
+                          line.warnings && line.warnings.length > 0
+                            ? t('staffMonth.needsALook')
+                            : null,
+                        ) || undefined
+                      }
+                      amount={rupees(line.net)}
+                      amountLine={
+                        run.status === 'FINALISED' ? paymentLabel(line.paymentStatus) : undefined
+                      }
+                      amountTone={
+                        run.status === 'FINALISED' && line.paymentStatus === 'PAID'
+                          ? 'success'
+                          : 'default'
+                      }
                       onPress={() =>
                         navigation.navigate('StaffSalaryLine', { runId, lineId: line.id })
                       }
@@ -226,40 +291,6 @@ export function StaffSalaryMonthScreen() {
               onCancel={() => setConfirming(false)}
               testID="month-finalise-sheet"
             />
-            <BottomSheet
-              visible={more}
-              closeLabel={t('common.cancel')}
-              onClose={() => setMore(false)}
-              testID="month-more-sheet"
-              title={periodLabel(run.period)}
-            >
-              <View style={{ gap: tokens.space.sm }}>
-                <ListCard>
-                  {run.status === 'DRAFT' && gate.can('RUN_PAYROLL') ? (
-                    <ListRow
-                      icon="refresh"
-                      label={t('staffMonth.recalculate')}
-                      line={t('staffMonth.recalculateLine')}
-                      onPress={() => void recalculate()}
-                      last
-                      testID="month-more-recalculate"
-                    />
-                  ) : (
-                    <ListRow
-                      icon="computer"
-                      label={t('staffMonth.reopenOnComputer')}
-                      last
-                      testID="month-more-none"
-                    />
-                  )}
-                </ListCard>
-                <TextButton
-                  label={t('common.cancel')}
-                  onPress={() => setMore(false)}
-                  testID="month-more-cancel"
-                />
-              </View>
-            </BottomSheet>
           </View>
         );
       }}

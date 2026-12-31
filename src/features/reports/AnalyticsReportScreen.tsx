@@ -18,7 +18,7 @@ import { ANALYTICS_TITLE, loadAnalytics, usesPeriod } from './analyticsView';
 import {
   ComputerRows,
   FigureCard,
-  ItemCard,
+  ItemList,
   PeriodChips,
   ReportProblem,
   ReportScroll,
@@ -77,6 +77,7 @@ export function AnalyticsReportScreen() {
                 value={list?.key ?? null}
                 onChange={setListKey}
                 label={t('analytics.lists')}
+                layout="scroll"
                 testID="analytics-report-lists"
               />
             ) : list ? (
@@ -87,9 +88,13 @@ export function AnalyticsReportScreen() {
             {list && list.items.length === 0 ? (
               <EmptyState sentence={t('analytics.listEmpty')} testID="analytics-report-empty" />
             ) : (
-              list?.items.map((item) => (
-                <ItemCard key={item.key} item={item} testID={`analytics-item-${item.key}`} />
-              ))
+              <ItemList
+                entries={(list?.items ?? []).map((item) => ({
+                  item,
+                  testID: `analytics-item-${item.key}`,
+                }))}
+                testID="analytics-report-items"
+              />
             )}
             {list?.total != null && list.total > list.items.length ? (
               <AppText variant="secondary" color="textSecondary" testID="analytics-report-more">

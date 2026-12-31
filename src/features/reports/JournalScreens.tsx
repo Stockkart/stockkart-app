@@ -29,6 +29,7 @@ import {
 } from '../../components';
 import { t } from '../../i18n';
 import { rupees } from '../../lib/money';
+import { dotJoin, nb } from '../../lib/text';
 import { accountingQueryDays, type Period } from '../../lib/reportPeriod';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
@@ -45,7 +46,8 @@ import { MoreButton } from './MoneyReportScreen';
 import {
   ComputerRows,
   defaultPeriod,
-  ItemCard,
+  FigureCard,
+  ItemList,
   PeriodChips,
   ReportProblem,
   ReportScroll,
@@ -96,6 +98,7 @@ export function JournalScreen() {
           value={filter}
           onChange={setFilter}
           label={t('books.entries')}
+          layout="scroll"
           testID="journal-filter"
         />
         {filter === 'ALL' ? (
@@ -113,14 +116,14 @@ export function JournalScreen() {
           <EmptyState sentence={t('books.noEntries')} testID="journal-none" />
         ) : (
           <>
-            {paged.rows.map((entry) => (
-              <ItemCard
-                key={entry.id}
-                item={journalItem(entry)}
-                onPress={() => navigation.navigate('JournalEntry', { id: entry.id })}
-                testID={`journal-entry-${entry.id}`}
-              />
-            ))}
+            <ItemList
+              entries={paged.rows.map((entry) => ({
+                item: journalItem(entry),
+                onPress: () => navigation.navigate('JournalEntry', { id: entry.id }),
+                testID: `journal-entry-${entry.id}`,
+              }))}
+              testID="journal-entries"
+            />
             <MoreButton paged={paged} testID="journal-more" />
           </>
         )}
@@ -144,7 +147,7 @@ export function JournalEntryScreen() {
 
   return (
     <Screen
-      title={entry?.entryNo ?? t('books.entry')}
+      title={t('books.entry')}
       onBack={() => navigation.goBack()}
       backTestID="journal-entry-back"
       testID="journal-entry"
@@ -162,43 +165,43 @@ export function JournalEntryScreen() {
                   {entry.narration?.trim() || sourceLabel(entry.sourceType)}
                 </AppText>
                 <AppText variant="secondary" color="textSecondary">
-                  {[sourceLabel(entry.sourceType), shortDate(entry.txnDate)].join(' · ')}
+                  {dotJoin(
+                    sourceLabel(entry.sourceType),
+                    nb(shortDate(entry.txnDate)),
+                    entry.entryNo,
+                  )}
                 </AppText>
                 {entry.status === 'REVERSED' ? (
                   <Chip label={t('books.reversed')} tone="warning" testID="journal-entry-status" />
                 ) : null}
               </View>
             </Card>
-            {entry.lines.map((line) => (
-              <ItemCard
-                key={line.lineIndex}
-                item={{
+            <ItemList
+              entries={entry.lines.map((line) => ({
+                item: {
                   key: String(line.lineIndex),
                   title: line.accountName,
-                  line: [line.accountCode, line.partyDisplayName].filter(Boolean).join(' · '),
-                  detail: line.memo ?? undefined,
+                  line: dotJoin(line.partyDisplayName, line.memo),
                   value: lineAmount(line),
-                }}
-                onPress={() =>
+                },
+                onPress: () =>
                   navigation.navigate('AccountLedger', {
                     accountId: line.accountId,
                     name: line.accountName,
                     code: line.accountCode,
-                  })
-                }
-                testID={`journal-line-${line.lineIndex}`}
-              />
-            ))}
-            <Card testID="journal-entry-totals">
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <AppText color="textSecondary">{t('books.totalDr')}</AppText>
-                <AppText>{rupees(entry.totalDebit)}</AppText>
-              </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <AppText color="textSecondary">{t('books.totalCr')}</AppText>
-                <AppText>{rupees(entry.totalCredit)}</AppText>
-              </View>
-            </Card>
+                  }),
+                testID: `journal-line-${line.lineIndex}`,
+              }))}
+              testID="journal-lines"
+            />
+            <FigureCard
+              figures={[
+                { key: 'dr', label: t('books.totalDr'), value: rupees(entry.totalDebit) },
+                { key: 'cr', label: t('books.totalCr'), value: rupees(entry.totalCredit) },
+              ]}
+              note={t('books.drCrLegend')}
+              testID="journal-entry-totals"
+            />
             {entry.reversesEntryId || entry.reversedByEntryId ? (
               <ListCard>
                 {entry.reversesEntryId ? (

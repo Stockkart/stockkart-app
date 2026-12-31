@@ -76,8 +76,8 @@ describe('My Plan', () => {
       ],
     });
     const { services } = renderScreen(<MyPlanScreen />, { client });
-    fireEvent.click(await screen.findByTestId('plan-more'));
-    fireEvent.click(screen.getByTestId('plan-more-addons'));
+    // No one-off More sheet: the rows are on the screen.
+    fireEvent.click(await screen.findByTestId('plan-more-addons'));
     expect(screen.queryByTestId('plan-addon-NOPE')).toBeNull();
     fireEvent.click(await screen.findByTestId('plan-addon-SEAT'));
     expect(services.openUrl).toHaveBeenCalledWith(
@@ -94,7 +94,8 @@ describe('My Plan', () => {
     renderScreen(<MyPlanScreen />, { client });
     expect(await screen.findByTestId('plan-ask-owner')).toBeTruthy();
     expect(screen.queryByTestId('plan-card-pro-buy')).toBeNull();
-    expect(screen.queryByTestId('plan-more')).toBeNull();
+    expect(screen.queryByTestId('plan-more-past')).toBeNull();
+    expect(screen.queryByTestId('plan-more-addons')).toBeNull();
   });
 
   it('what the plan includes', async () => {

@@ -18,7 +18,6 @@ import {
   FormField,
   Notice,
   PrimaryButton,
-  TextButton,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
@@ -153,7 +152,6 @@ export function PhoneMoneySheet({ order, kind, onDone, onClose }: PhoneMoneyShee
           loading={saving}
           testID="money-save"
         />
-        <TextButton label={t('common.cancel')} onPress={onClose} testID="money-cancel" />
       </View>
     </BottomSheet>
   );

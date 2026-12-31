@@ -89,14 +89,19 @@ function CountBody() {
   const request = countRequest(requestId, sheet, entries);
   const typed = Object.keys(entries).length;
 
+  const [tried, setTried] = useState(false);
+
   async function save() {
-    if (!request || saving) return;
+    if (saving) return;
+    setTried(true);
+    if (!request) return;
     setSaving(true);
     setFailure(null);
     try {
       const saved = await client.saveStockCount(request);
       setResult(saved);
       setEntries({});
+      setTried(false);
       setRequestId(attemptId());
       reload();
     } catch (error) {
@@ -219,6 +224,7 @@ function CountBody() {
                     time: istTime(c.countedAt),
                   })}
                   line={t('cafe.pastCountLine', { count: c.lines.length })}
+                  icon="count"
                   last={i === past.length - 1}
                   testID={`count-past-${c.id}`}
                 />
@@ -237,14 +243,26 @@ function CountBody() {
           />
         </ListCard>
       </ScrollView>
-      <View style={{ paddingTop: tokens.space.sm }}>
-        <PrimaryButton
-          label={typed > 0 ? t('cafe.saveCount', { count: typed }) : t('cafe.saveCountEmpty')}
-          onPress={() => void save()}
-          loading={saving}
-          disabled={request == null}
-          testID="count-save"
-        />
+      <View style={{ paddingTop: tokens.space.sm, gap: tokens.space.sm }}>
+        {tried && request == null && sheet.length > 0 ? (
+          <AppText
+            variant="secondary"
+            color="danger"
+            accessibilityLiveRegion="polite"
+            testID="count-problem"
+          >
+            {typed > 0 ? t('cafe.countFix') : t('cafe.countNeedOne')}
+          </AppText>
+        ) : null}
+        {sheet.length > 0 ? (
+          <PrimaryButton
+            label={typed > 0 ? t('cafe.saveCount', { count: typed }) : t('cafe.saveCountEmpty')}
+            onPress={() => void save()}
+            loading={saving}
+            disabled={saving}
+            testID="count-save"
+          />
+        ) : null}
       </View>
     </View>
   );
