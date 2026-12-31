@@ -52,27 +52,36 @@ const units = (n: number) => count(n);
 
 // --- sales ---------------------------------------------------------------------------------------
 
+/**
+ * The server's change against the period before. It sends 0% when that period had nothing, which
+ * would read "Same as the period before" beside a real figure, so no line is shown then.
+ */
+function change(percentChange: number | null | undefined, before: number | null | undefined) {
+  return before === 0 ? null : changeText(percentChange);
+}
+
 export function salesFigures(d: SalesChartData): Figure[] {
   const s = d.summary;
   const c = d.periodComparison;
+  const p = c?.previousPeriod;
   return [
     fig(
       'revenue',
       'analytics.billsTotal',
       rupees(s.totalRevenue),
-      changeText(c?.revenueChangePercent),
+      change(c?.revenueChangePercent, p?.totalRevenue),
     ),
     fig(
       'bills',
       'analytics.bills',
       count(s.totalPurchases),
-      changeText(c?.purchaseCountChangePercent),
+      change(c?.purchaseCountChangePercent, p?.totalPurchases),
     ),
     fig(
       'aov',
       'analytics.averageBill',
       rupees(s.averageOrderValue),
-      changeText(c?.aovChangePercent),
+      change(c?.aovChangePercent, p?.averageOrderValue),
     ),
     fig('tax', 'analytics.gst', rupees(s.totalTax)),
     fig('discount', 'analytics.discount', rupees(s.totalDiscount)),

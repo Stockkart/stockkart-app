@@ -11,8 +11,8 @@ leaves setup, bulk entry and reports to the web app.
 | Credit                             | Customers who owe, their entries, record a payment                                                                                                         | `/credit/accounts`, `/credit/settlement`                               |
 | More                               | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)                                                                     | `/users/me/shops`, `/users/me/active-shop`                             |
 | Staff                              | (from More) Today, requests, leave, people, salaries, advances, notices, HR settings                                                                       | `/shops/me/access` (`hr`), `/hr/**`                                    |
-| More → Reports (wave 4)            | Analytics (6 reports, one at a time), Vendor money, Customer money + Sales by day, Stock value; share as PDF or Excel                                      | `/analytics/*`, `/mis/*`                                               |
-| More → Accounting & Taxes (wave 4) | Books (balances, latest entries), Entries + entry detail, Ledger, Trial balance, GST returns (GSTR-1/2/3B summaries, share Excel / portal JSON); read-only | `/accounting/*`, `/taxation/gstr*`, `/plans/shop/entitlements`         |
+| More → Reports (wave 4)            | Analytics with charts and a customer's / product's record; Vendor money, Customer money + Sales by day, Stock value, every web filter; share PDF or Excel  | `/analytics/*`, `/mis/*`, `/credit/customers/{id}/balance`             |
+| More → Accounting & Taxes (wave 4) | Books, Entries (new entry, Reverse), Ledger, Trial balance, Profit & loss, Balance sheet, party accounts, Chart of accounts, Opening balances, GST lines   | `/accounting/*`, `/taxation/gstr*`, `/plans/shop/entitlements`         |
 | More → Customers                   | Search, detail with what they owe, Sell to this customer, new / edit                                                                                       | `/customers`, `/credit/accounts`                                       |
 | More → Vendors                     | Search, All / You owe, detail with recent entries, Pay vendor, new / edit                                                                                  | `/vendors`, `/credit/accounts`, `/credit/settlement`                   |
 | More → Reminders                   | To do / Done / All, expiry summary, mark done, remind me again, new / edit                                                                                 | `/reminders/*`                                                         |
@@ -117,11 +117,13 @@ web's payment page opens in the browser), changing a member's role or removing a
 control, WhatsApp Marketing (the web page is a preview with no send), and the Profile tabs other
 than Shop. These stay on the computer; see the spec's decisions for why.
 
-Reports and accounting stay read-only on the phone (wave 4). These open the website instead:
-manual journal entries and templates, Reverse, Opening balances, chart-of-accounts changes,
-Rebuild books, Profit & loss, Balance sheet, GST line-by-line tables, analytics charts and
-drill-downs, and MIS full tables. Analytics and accounting have no file export on the server, so
-they have no Share.
+Reports and accounting: "Rebuild books" stays on the computer (it deletes every posted journal and
+posts them again, and the server has no role check on it). The analytics charts draw the server's
+figures only, so there is no "share of the whole" percentage beside a ring, no per-batch (lot)
+charts, no stock-ageing chart and no profit-by-day line in Analytics (the server sends none; profit
+by day is on Customer money → Sales by day). Analytics and accounting have no file export on the
+server, so they have no Share. Opening balances can be saved once (the server answers the first
+entry to any later post).
 
 Staff (wave 5) leaves these on the computer: shifts and own hours, pay changes, bank and PF/ESI
 details, the payslip layout, the HR role grid, pay rules, attendance-app pairing (QR), the month

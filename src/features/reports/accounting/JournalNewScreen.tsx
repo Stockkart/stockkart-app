@@ -28,7 +28,6 @@ import {
   BottomSheet,
   Card,
   ChoiceChips,
-  ConfirmSheet,
   DateSheet,
   dayLabel,
   EmptyState,
@@ -500,19 +499,29 @@ function EntryForm({
         onClose={() => setPartyFor(null)}
         testID="journal-party-sheet"
       />
-      <ConfirmSheet
+      <BottomSheet
         visible={confirming}
-        question={t(opening ? 'journal.confirmOpening' : 'journal.confirmSave')}
-        explanation={[
-          confirmText,
-          opening ? t('journal.openingOnce') : t('journal.confirmLine'),
-        ].join(' ')}
-        confirmLabel={t(opening ? 'journal.saveOpening' : 'journal.save')}
-        cancelLabel={t('common.cancel')}
-        onConfirm={() => void save()}
-        onCancel={() => setConfirming(false)}
+        title={t(opening ? 'journal.confirmOpening' : 'journal.confirmSave')}
+        closeLabel={t('common.cancel')}
+        onClose={() => setConfirming(false)}
         testID="journal-new-confirm"
-      />
+      >
+        <View style={{ gap: tokens.space.md }}>
+          <AppText color="textSecondary">
+            {[confirmText, opening ? t('journal.openingOnce') : t('journal.confirmLine')].join(' ')}
+          </AppText>
+          <PrimaryButton
+            label={t(opening ? 'journal.saveOpening' : 'journal.save')}
+            onPress={() => void save()}
+            testID="journal-new-confirm-confirm"
+          />
+          <TextButton
+            label={t('common.cancel')}
+            onPress={() => setConfirming(false)}
+            testID="journal-new-confirm-cancel"
+          />
+        </View>
+      </BottomSheet>
     </Screen>
   );
 }

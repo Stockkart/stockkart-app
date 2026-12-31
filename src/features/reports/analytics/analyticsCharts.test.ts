@@ -110,6 +110,22 @@ describe('sales', () => {
       '₹\u00a0193.33',
     ]);
     expect(previousFigures({ ...SALES, periodComparison: null })).toEqual([]);
+    // Nothing in the period before: the server's 0% is not shown as "Same as…".
+    const fromNothing = salesFigures({
+      ...SALES,
+      periodComparison: {
+        previousPeriod: {
+          ...SALES.summary,
+          totalRevenue: 0,
+          totalPurchases: 0,
+          averageOrderValue: 0,
+        },
+        revenueChangePercent: 0,
+        purchaseCountChangePercent: 0,
+        aovChangePercent: 0,
+      },
+    });
+    expect(fromNothing.slice(0, 3).map((f) => f.line)).toEqual([undefined, undefined, undefined]);
   });
 
   it('the trend plots exactly the server points, labelled by their bucket', () => {
