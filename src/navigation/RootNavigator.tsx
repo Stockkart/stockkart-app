@@ -7,7 +7,7 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
-import { BillProvider, useSession } from '../app/services';
+import { BillProvider, useSession, useShop } from '../app/services';
 import { ShopDataProvider } from '../app/shopData';
 import { Icon, type IconName } from '../components';
 import { NoShopScreen, ShopPickerScreen, StartingScreen } from '../features/auth/ShopPickerScreen';
@@ -92,6 +92,17 @@ import { StaffSalaryLineScreen } from '../features/staff/StaffSalaryLineScreen';
 import { StaffSalaryMonthScreen } from '../features/staff/StaffSalaryMonthScreen';
 import { StaffSettingsScreen } from '../features/staff/StaffSettingsScreen';
 import { StaffTodayScreen } from '../features/staff/StaffTodayScreen';
+import {
+  CafeCustomerScreen,
+  CafeDoneScreen,
+  CafeMenuScreen,
+  CafePayScreen,
+} from '../features/cafe/CafeBillScreens';
+import { CafeCountScreen } from '../features/cafe/CafeCountScreen';
+import { CafeOrderScreen } from '../features/cafe/CafeOrderScreen';
+import { CafeSoldOutScreen } from '../features/cafe/CafeSoldOutScreen';
+import { CafeTablesScreen } from '../features/cafe/CafeTablesScreen';
+import { CafeThrowAwayScreen } from '../features/cafe/CafeThrowAwayScreen';
 import { t, type StringId } from '../i18n';
 import { fontFamily, useTheme } from '../theme';
 import type { RootParams, TabParams } from './routes';
@@ -119,6 +130,8 @@ const TAB_ICON_SIZE = 24;
 
 function MainTabs() {
   const { tokens } = useTheme();
+  // wave 7: a cafe's Sell tab reads "Orders".
+  const cafe = useShop().verticalId === 'cafe';
   return (
     <Tabs.Navigator
       screenOptions={({ route }) => ({
@@ -130,7 +143,7 @@ function MainTabs() {
           borderTopColor: tokens.color.borderDefault,
         },
         tabBarLabelStyle: { fontFamily: fontFamily.medium },
-        tabBarLabel: t(TAB_LABEL[route.name]),
+        tabBarLabel: t(cafe && route.name === 'Sell' ? 'tab.orders' : TAB_LABEL[route.name]),
         tabBarButtonTestID: `tab-${route.name}`,
         tabBarIcon: ({ focused }) => (
           <Icon
@@ -258,6 +271,21 @@ export function RootNavigator() {
               <Stack.Screen name="StaffNotices" component={StaffNoticesScreen} />
               <Stack.Screen name="StaffNewNotice" component={StaffNewNoticeScreen} />
               <Stack.Screen name="StaffSettings" component={StaffSettingsScreen} />
+              {/* --- wave 7: cafe --- */}
+              <Stack.Screen name="CafeOrder" component={CafeOrderScreen} />
+              <Stack.Screen name="CafeMenu" component={CafeMenuScreen} />
+              <Stack.Screen name="CafePay" component={CafePayScreen} />
+              <Stack.Screen
+                name="CafeDone"
+                component={CafeDoneScreen}
+                options={{ gestureEnabled: false }}
+              />
+              <Stack.Screen name="CafeCustomer" component={CafeCustomerScreen} />
+              <Stack.Screen name="CafeSoldOut" component={CafeSoldOutScreen} />
+              <Stack.Screen name="CafeTables" component={CafeTablesScreen} />
+              <Stack.Screen name="CafeCount" component={CafeCountScreen} />
+              <Stack.Screen name="CafeThrowAway" component={CafeThrowAwayScreen} />
+              {/* --- end wave 7 --- */}
             </Stack.Navigator>
           </StockDraftProvider>
         </BillProvider>

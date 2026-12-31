@@ -132,6 +132,25 @@ export type RootParams = {
   StaffNewNotice: undefined;
   StaffSettings: undefined;
   // --- end wave 5 ---
+  // --- wave 7: cafe (`bill` is a key of `CafeBills`: `counter` or a table's) ---
+  CafeOrder: { bill: string; table?: CafeTableRef; fromMenu?: boolean };
+  CafeMenu: { bill: string; title: string };
+  CafePay: { bill: string };
+  CafeDone: { bill: string };
+  CafeCustomer: { bill: string };
+  CafeSoldOut: undefined;
+  CafeThrowAway: undefined;
+  CafeCount: undefined;
+  CafeTables: undefined;
+  // --- end wave 7 ---
 };
+
+/** wave 7: the table session an Order screen is for (from the table board). */
+export interface CafeTableRef {
+  tableId: string;
+  tableName: string;
+  groupId: string | null;
+  purchaseId: string | null;
+}
 
 export type RootNavigation = NativeStackNavigationProp<RootParams>;

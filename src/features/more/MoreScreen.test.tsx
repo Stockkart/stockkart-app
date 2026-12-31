@@ -23,13 +23,20 @@ describe('MoreScreen', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('Restock');
   });
 
-  it('a cafe shop also gets its cafe pages and Scan and Sell', () => {
+  it('a cafe shop gets its cafe screens; selling is its Orders tab (wave 7)', () => {
     renderScreen(<MoreScreen />, {
       bill: false,
       state: { phase: 'ready', user: USER, shop: { ...SHOP, verticalId: 'cafe' } },
     });
-    expect(screen.getByTestId('more-page-/dashboard/cafe-orders')).toBeTruthy();
-    expect(screen.getByTestId('more-page-/dashboard/scan-sell')).toBeTruthy();
+    expect(screen.queryByTestId('more-page-/dashboard/cafe-orders')).toBeNull();
+    expect(screen.queryByTestId('more-page-/dashboard/scan-sell')).toBeNull();
+    fireEvent.click(screen.getByTestId('more-page-/dashboard/menu'));
+    expect(navigation.navigate).toHaveBeenCalledWith('CafeSoldOut');
+    fireEvent.click(screen.getByTestId('more-page-/dashboard/cafe-throw-away'));
+    expect(navigation.navigate).toHaveBeenCalledWith('CafeThrowAway');
+    expect(screen.getByTestId('more-page-/dashboard/cafe-recipes').textContent).toContain(
+      'Opens the website',
+    );
   });
 
   it('switch shop and sign out (after a confirm)', async () => {

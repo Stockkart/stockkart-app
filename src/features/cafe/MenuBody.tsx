@@ -1,0 +1,355 @@
+/**
+ * The cafe menu to add from: section chips, food-type chips (only when the menu uses two or more),
+ * a name filter, and dishes as tiles two to a row. A plain dish goes on the bill with one tap; a
+ * dish with portions or extras opens the choice sheet. A tile shows how many are on the bill. The
+ * bottom button shows the server's bill total and opens the order.
+ *
+ * Used as the Orders tab of a cafe without tables (`CafeOrdersTab`) and pushed from an order's
+ * "Add items" (`CafeMenuScreen`); the bill is whichever `useBill()` gives (the counter bill or a
+ * table's, through `BillScope`).
+ */
+import { useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+
+import type { InventoryItem } from '../../api/contracts';
+import type { FoodType, MenuItem, SellCatalog } from '../../api/cafeContracts';
+import { useBill, useServices } from '../../app/services';
+import {
+  AppText,
+  ChoiceChips,
+  EmptyState,
+  Icon,
+  Notice,
+  PrimaryButton,
+  SearchField,
+  SkeletonList,
+  type Choice,
+} from '../../components';
+import { t } from '../../i18n';
+import { errorText } from '../../lib/errors';
+import { rupees } from '../../lib/money';
+import { useLoad } from '../../lib/useLoad';
+import { useTheme, type ColorToken } from '../../theme';
+import { actionRefused, itemAdded } from '../../theme/haptics';
+import { ChoiceSheet } from './ChoiceSheet';
+import {
+  ALL,
+  countOnBill,
+  foodTypes,
+  sectionChips,
+  STOCK_SECTION,
+  tiles,
+  type Tile,
+} from './menuView';
+import { menuRef } from './sellableRef';
+
+export const FOOD_COLOR: Record<FoodType, ColorToken> = {
+  VEG: 'success',
+  EGG: 'warning',
+  NON_VEG: 'danger',
+};
+
+export function foodLabel(food: FoodType): string {
+  return food === 'VEG' ? t('cafe.veg') : food === 'EGG' ? t('cafe.egg') : t('cafe.nonVeg');
+}
+
+export interface MenuBodyProps {
+  /** Opens the order (the bottom button). */
+  onViewOrder: () => void;
+  testID?: string;
+}
+
+export function MenuBody({ onViewOrder, testID = 'cafe-menu' }: MenuBodyProps) {
+  const { client } = useServices();
+  const { bill, state } = useBill();
+  const { tokens } = useTheme();
+  const { state: loaded, refreshing, reload } = useLoad(() => client.sellCatalog(), [client]);
+  const [section, setSection] = useState<string>(ALL);
+  const [food, setFood] = useState<FoodType | typeof ALL>(ALL);
+  const [query, setQuery] = useState('');
+  const [choosing, setChoosing] = useState<MenuItem | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
+  const catalog = loaded.data;
+  const lines = state.bill?.items ?? [];
+  const itemCount = lines.reduce((n, l) => n + Math.max(0, l.quantity), 0);
+
+  async function act(work: () => Promise<void>) {
+    setFailure(null);
+    try {
+      await work();
+      void itemAdded();
+    } catch (error) {
+      void actionRefused();
+      setFailure(error);
+      // A dish switched off or changed since the menu was read: read it again (the web does).
+      reload();
+    }
+  }
+
+  function tap(tile: Tile) {
+    if (tile.kind === 'lot') {
+      void act(() => bill.add(tile.lot));
+      return;
+    }
+    const dish = tile.dish;
+    if (dish.sellMode === 'direct' && dish.inventoryId) {
+      // A stock lot placed on the menu is sold as the lot.
+      void act(() => bill.add({ id: dish.inventoryId } as InventoryItem));
+      return;
+    }
+    if (tile.hasChoices) {
+      setChoosing(dish);
+      return;
+    }
+    void act(() => bill.addDish(menuRef(dish.id, null, [])));
+  }
+
+  const failureText = failure ? errorText(failure) : null;
+
+  return (
+    <View style={{ flex: 1 }} testID={testID}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: tokens.space.md, paddingBottom: tokens.space.md }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} />}
+      >
+        {loaded.status === 'failed' && !catalog ? (
+          <Notice
+            tone="danger"
+            title={errorText(loaded.error).title}
+            line={errorText(loaded.error).line}
+            action={{ label: t('common.retry'), onPress: reload }}
+            testID={`${testID}-error`}
+          />
+        ) : !catalog ? (
+          <SkeletonList rows={4} testID={`${testID}-loading`} />
+        ) : (
+          <MenuFilters
+            catalog={catalog}
+            section={section}
+            food={food}
+            query={query}
+            onSection={setSection}
+            onFood={setFood}
+            onQuery={setQuery}
+            testID={testID}
+          />
+        )}
+        {failureText ? (
+          <Notice
+            tone="danger"
+            title={failureText.title}
+            line={failureText.line}
+            testID={`${testID}-refused`}
+          />
+        ) : null}
+        {catalog ? (
+          <TileGrid
+            items={tiles(catalog, { section, food, query })}
+            lines={lines}
+            onTap={tap}
+            empty={
+              catalog.menu.sections.length === 0 && catalog.directStock.length === 0
+                ? t('cafe.menuEmpty')
+                : t('cafe.menuNoMatch')
+            }
+            testID={testID}
+          />
+        ) : null}
+      </ScrollView>
+      <View style={{ paddingTop: tokens.space.sm }}>
+        <PrimaryButton
+          label={
+            itemCount > 0
+              ? t('cafe.viewOrder', {
+                  count: itemCount,
+                  amount: rupees(state.bill?.grandTotal),
+                })
+              : t('cafe.viewOrderEmpty')
+          }
+          onPress={onViewOrder}
+          loading={state.busy}
+          testID={`${testID}-view-order`}
+        />
+      </View>
+      {choosing && catalog ? (
+        <ChoiceSheet
+          dish={choosing}
+          groups={catalog.menu.extraGroups ?? []}
+          onAdd={(ref) => {
+            setChoosing(null);
+            void act(() => bill.addDish(ref));
+          }}
+          onClose={() => setChoosing(null)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function MenuFilters({
+  catalog,
+  section,
+  food,
+  query,
+  onSection,
+  onFood,
+  onQuery,
+  testID,
+}: {
+  catalog: SellCatalog;
+  section: string;
+  food: FoodType | typeof ALL;
+  query: string;
+  onSection: (v: string) => void;
+  onFood: (v: FoodType | typeof ALL) => void;
+  onQuery: (v: string) => void;
+  testID: string;
+}) {
+  const sections: Choice<string>[] = [
+    { value: ALL, label: t('cafe.allDishes') },
+    ...sectionChips(catalog).map((s) => ({ value: s.id, label: s.title })),
+    ...(catalog.directStock.length > 0 ? [{ value: STOCK_SECTION, label: t('cafe.stock') }] : []),
+  ];
+  const types = foodTypes(catalog);
+  const foods: Choice<FoodType | typeof ALL>[] = [
+    { value: ALL, label: t('cafe.anyFood') },
+    ...types.map((f) => ({ value: f, label: foodLabel(f) })),
+  ];
+  return (
+    <>
+      <SearchField
+        value={query}
+        onChangeText={onQuery}
+        placeholder={t('cafe.searchDish')}
+        label={t('cafe.searchDish')}
+        clearLabel={t('common.clear')}
+        testID={`${testID}-search`}
+      />
+      {sections.length > 2 ? (
+        <ChoiceChips
+          choices={sections}
+          value={section}
+          onChange={onSection}
+          label={t('cafe.sections')}
+          testID={`${testID}-sections`}
+        />
+      ) : null}
+      {types.length >= 2 && section !== STOCK_SECTION ? (
+        <ChoiceChips
+          choices={foods}
+          value={food}
+          onChange={onFood}
+          label={t('cafe.foodType')}
+          testID={`${testID}-food`}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function TileGrid({
+  items,
+  lines,
+  onTap,
+  empty,
+  testID,
+}: {
+  items: Tile[];
+  lines: Parameters<typeof countOnBill>[1];
+  onTap: (tile: Tile) => void;
+  empty: string;
+  testID: string;
+}) {
+  const { tokens } = useTheme();
+  if (items.length === 0) return <EmptyState sentence={empty} testID={`${testID}-empty`} />;
+  const rows: Tile[][] = [];
+  for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
+  return (
+    <View style={{ gap: tokens.space.sm }} testID={`${testID}-tiles`}>
+      {rows.map((row) => (
+        <View key={row[0].key} style={{ flexDirection: 'row', gap: tokens.space.sm }}>
+          {row.map((tile) => (
+            <DishTile
+              key={tile.key}
+              tile={tile}
+              count={countOnBill(tile, lines)}
+              onPress={() => onTap(tile)}
+            />
+          ))}
+          {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const MARK = 14;
+const BADGE = 28;
+
+function DishTile({ tile, count, onPress }: { tile: Tile; count: number; onPress: () => void }) {
+  const { tokens } = useTheme();
+  const name = (tile.kind === 'dish' ? tile.dish.name : tile.lot.name) ?? t('common.unnamed');
+  const food = tile.kind === 'dish' ? tile.dish.foodType ?? null : null;
+  const choices = tile.kind === 'dish' && tile.hasChoices;
+  const price =
+    tile.price == null
+      ? ''
+      : choices
+      ? t('cafe.fromPrice', { price: rupees(tile.price) })
+      : rupees(tile.price);
+  const id = tile.kind === 'dish' ? tile.dish.id : tile.lot.id;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        choices ? t('cafe.chooseDish', { name }) : t('cafe.addDish', { name, price, count })
+      }
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        minHeight: 96,
+        padding: tokens.space.md,
+        gap: tokens.space.xs,
+        borderRadius: tokens.radius.card,
+        borderWidth: 1,
+        borderColor: count > 0 ? tokens.color.brand : tokens.color.borderDefault,
+        backgroundColor: tokens.color.bgElevated,
+        opacity: pressed ? 0.85 : 1,
+      })}
+      testID={`dish-${id}`}
+    >
+      <View style={{ flexDirection: 'row', gap: tokens.space.xs, alignItems: 'flex-start' }}>
+        {food ? (
+          <View style={{ paddingTop: tokens.space.xs }}>
+            <Icon name="foodMark" size={MARK} color={FOOD_COLOR[food]} />
+          </View>
+        ) : null}
+        <AppText style={{ flex: 1 }}>{name}</AppText>
+        {count > 0 ? (
+          <View
+            style={{
+              minWidth: BADGE,
+              height: BADGE,
+              borderRadius: BADGE / 2,
+              backgroundColor: tokens.color.brand,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: tokens.space.xs,
+            }}
+            testID={`dish-${id}-count`}
+          >
+            <AppText color="textInverse">{String(count)}</AppText>
+          </View>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <AppText variant="secondary" color="textSecondary">
+          {price}
+        </AppText>
+        {choices ? <Icon name="chevron" size={18} color="textSecondary" /> : null}
+      </View>
+    </Pressable>
+  );
+}

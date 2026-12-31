@@ -24,6 +24,7 @@ import { rupees } from '../../lib/money';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { actionRefused } from '../../theme/haptics';
+import { billAmountToCollect } from './billController';
 
 const METHODS: readonly Choice<PaymentMethod>[] = [
   { value: 'CASH', label: t('pay.cash'), icon: 'payment' },
@@ -47,7 +48,13 @@ export function confirmLabel(
   }
 }
 
-export function PayScreen() {
+/** wave 7: a cafe table's Pay goes on to its own Done and Customer screens. */
+export interface PayScreenProps {
+  onPaid?: () => void;
+  onCustomer?: () => void;
+}
+
+export function PayScreen({ onPaid, onCustomer }: PayScreenProps = {}) {
   const { bill, state } = useBill();
   const navigation = useNavigation<RootNavigation>();
   const { tokens } = useTheme();
@@ -55,7 +62,7 @@ export function PayScreen() {
   const [paying, setPaying] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const current = state.bill;
-  const total = rupees(current?.grandTotal);
+  const total = rupees(billAmountToCollect(current));
   const customer = current?.customerName ?? null;
   const creditBlocked = method === 'CREDIT' && !current?.customerId;
 
@@ -64,7 +71,8 @@ export function PayScreen() {
     setFailure(null);
     try {
       await bill.pay(method);
-      navigation.replace('Done');
+      if (onPaid) onPaid();
+      else navigation.replace('Done');
     } catch (error) {
       void actionRefused();
       setFailure(error);
@@ -120,7 +128,7 @@ export function PayScreen() {
             action={{
               label: t('sell.addCustomer'),
               icon: 'person',
-              onPress: () => navigation.navigate('Customer'),
+              onPress: () => (onCustomer ? onCustomer() : navigation.navigate('Customer')),
             }}
             testID="pay-credit-customer"
           />

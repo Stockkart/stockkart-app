@@ -152,6 +152,7 @@ import type {
   VendorAnalytics,
 } from './contracts';
 import type { GstFileKind } from '../lib/reportFiles';
+import { type CafeClient, cafeClientMethods } from './cafeClient';
 
 export interface ShopClientDeps {
   transport: Transport;
@@ -175,7 +176,8 @@ export function isPlanExpiredRefusal(error: unknown): boolean {
 /** One search page. The web's Scan & Sell asks for 20 at a time. */
 export const SEARCH_PAGE_SIZE = 20;
 
-export interface ShopClient extends TeamPlanCalls {
+/** wave 7: the cafe calls live in `cafeClient.ts`. */
+export interface ShopClient extends TeamPlanCalls, CafeClient {
   login(request: LoginRequest): Promise<LoginResponse>;
   logout(request: LogoutRequest): Promise<void>;
   myShops(): Promise<ShopMembership[]>;
@@ -477,9 +479,11 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
     path: string,
     body?: unknown,
     timeoutMs?: number,
+    extraHeaders?: Record<string, string>,
   ): Promise<T> {
     try {
-      return await transport.send<T>(method, `${baseUrl}${path}`, headers(), body, timeoutMs);
+      const sent = extraHeaders ? { ...headers(), ...extraHeaders } : headers();
+      return await transport.send<T>(method, `${baseUrl}${path}`, sent, body, timeoutMs);
     } catch (error) {
       if (isNotAuthenticated(error)) {
         deps.onSessionEnded();
@@ -1006,5 +1010,14 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
       await call<unknown>('DELETE', `/hr/holidays/${enc(id)}`);
     },
     // --- end wave 5 ---
+    // --- wave 7: cafe ---
+    ...cafeClientMethods({
+      call: (method, path, body, extra) => call(method, path, body, undefined, extra),
+      download: (path, accept) => ({
+        url: `${baseUrl}${path}`,
+        headers: { ...headers(), Accept: accept },
+      }),
+    }),
+    // --- end wave 7 ---
   };
 }

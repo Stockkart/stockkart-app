@@ -70,6 +70,11 @@ const SCREEN_ICON: Record<PhoneScreen, IconName> = {
   StaffAdvances: 'payment',
   StaffNotices: 'notice',
   StaffSettings: 'settings',
+  // --- wave 7: cafe ---
+  CafeSoldOut: 'dish',
+  CafeTables: 'table',
+  CafeCount: 'count',
+  CafeThrowAway: 'waste',
 };
 
 const THEMES: readonly Choice<ThemeOverride>[] = [

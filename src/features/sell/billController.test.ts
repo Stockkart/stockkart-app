@@ -54,7 +54,9 @@ function fakeServer(options: { delay?: () => number } = {}) {
       const bill = bills.get(request.purchaseId);
       if (!bill) throw new ServerRefusal(404, 'Purchase not found');
       const items = bill.items.map((l) => ({ ...l }));
-      for (const change of request.items) {
+      for (const item of request.items) {
+        // Retail lines only here (wave 7 dish lines are tested in cafeBill.test.ts).
+        const change = { quantity: item.quantity, id: 'id' in item ? item.id : item.sellableRef };
         const line = items.find((l) => l.inventoryId === change.id);
         if (line) {
           line.quantity += change.quantity;

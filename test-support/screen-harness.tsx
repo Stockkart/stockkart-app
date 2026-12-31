@@ -15,6 +15,9 @@ import { StockDraftProvider } from '../src/features/stock/StockDraftContext';
 import type { SessionController, SessionState } from '../src/state/sessionController';
 import { createSessionStore, memoryStorage, type ActiveShop } from '../src/state/sessionStore';
 import { staticTheme, ThemeContext, type ColorScheme } from '../src/theme';
+// wave 7: cafe
+import { memoryPunchKeys } from '../src/features/cafe/punchKeys';
+import { CAFE_FAKES } from './cafe-fakes';
 
 export const SHOP: ActiveShop = {
   shopId: 's1',
@@ -202,7 +205,7 @@ export function fakeClient(overrides: Partial<Record<keyof ShopClient, unknown>>
     // --- wave 4: reports and accounting ---
     planEntitlements: async () => ({
       planCode: 'STARTER',
-      features: ['ACCOUNTING', 'SALARY', 'BIOMETRIC_ATTENDANCE'],
+      features: ['ACCOUNTING', 'SALARY', 'BIOMETRIC_ATTENDANCE', 'CAFE_QR_ORDERING'],
       enforcement: 'ENFORCE',
       expiresAt: null,
     }),
@@ -291,6 +294,7 @@ export function fakeClient(overrides: Partial<Record<keyof ShopClient, unknown>>
     addHoliday: never,
     updateHoliday: never,
     deleteHoliday: never,
+    ...CAFE_FAKES,
     ...overrides,
   };
   const client = {} as Record<string, unknown>;
@@ -365,6 +369,7 @@ export function renderScreen(ui: ReactElement, options: HarnessOptions = {}): Re
     webUrl: 'https://stockkart.co.in',
     googleSignIn: null,
     appVersion: '0.1.0',
+    punchKeys: memoryPunchKeys(),
     ...options.services,
   };
   const shop = state.phase === 'ready' ? state.shop : SHOP;

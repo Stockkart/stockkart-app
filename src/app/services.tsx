@@ -20,6 +20,8 @@ import {
   type BillState,
 } from '../features/sell/billController';
 import type { DraftStorage } from '../features/stock/draftStore';
+// wave 7: cafe
+import type { PunchKeyStore } from '../features/cafe/punchKeys';
 import type { InvoiceFiles } from '../lib/invoiceFiles';
 import type { SessionController, SessionState } from '../state/sessionController';
 import type { ActiveShop, SessionStore } from '../state/sessionStore';
@@ -38,6 +40,8 @@ export interface Services {
   /** Null when the build has no Google client id. */
   googleSignIn: GoogleSignIn | null;
   appVersion: string;
+  /** wave 7: the kitchen-ticket press keys parked per cafe bill (survive closing the app). */
+  punchKeys: PunchKeyStore;
 }
 
 const ServicesContext = createContext<Services | null>(null);
@@ -92,3 +96,16 @@ export function useBill(): { bill: BillController; state: BillState } {
   const state = useSyncExternalStore(bill.subscribe, bill.state, bill.state);
   return { bill, state };
 }
+
+// --- wave 7: cafe ---
+/** Puts another bill controller (a cafe table's) under `useBill()` for the screens inside. */
+export function BillScope({
+  controller,
+  children,
+}: {
+  controller: BillController;
+  children: ReactNode;
+}) {
+  return <BillContext.Provider value={controller}>{children}</BillContext.Provider>;
+}
+// --- end wave 7 ---

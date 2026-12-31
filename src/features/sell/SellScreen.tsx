@@ -8,7 +8,7 @@
  * and the totals are always the server's. A cafe shop sees that its billing is on the computer.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -35,7 +35,8 @@ import { rupees } from '../../lib/money';
 import type { RootNavigation, TabParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { actionRefused, itemAdded } from '../../theme/haptics';
-import { canSellOnPhone, webLink } from '../featureMap';
+// wave 7: cafe
+import { CafeOrdersTab } from '../cafe/CafeOrdersTab';
 import { stockLine } from '../products/productView';
 import { lineItemId } from './billController';
 import { looksLikeBarcode, pickDirectAddMatch, SEARCH_DEBOUNCE_MS } from './directAdd';
@@ -48,47 +49,9 @@ export type Results =
 
 export function SellScreen() {
   const shop = useShop();
-  const { openUrl, webUrl } = useServices();
-  if (!canSellOnPhone(shop.verticalId)) {
-    return (
-      <SellFrame>
-        <Notice
-          tone="info"
-          icon="computer"
-          title={t('sell.cafeOnComputer')}
-          action={{
-            label: t('common.openOnComputer'),
-            icon: 'external',
-            onPress: () => openUrl(webLink(webUrl, { path: '/dashboard/cafe-orders' })),
-          }}
-          testID="sell-cafe"
-        />
-      </SellFrame>
-    );
-  }
+  // wave 7: a cafe's Sell tab is its Orders (tables, menu, kitchen tickets).
+  if (shop.verticalId === 'cafe') return <CafeOrdersTab />;
   return <SellCounter />;
-}
-
-function SellFrame({ children }: { children: ReactNode }) {
-  const { tokens } = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: tokens.color.bgCanvas,
-        paddingTop: insets.top + SCREEN_PADDING,
-        paddingHorizontal: SCREEN_PADDING,
-        gap: tokens.space.md,
-      }}
-      testID="sell"
-    >
-      <AppText variant="title" accessibilityRole="header">
-        {t('sell.title')}
-      </AppText>
-      {children}
-    </View>
-  );
 }
 
 function SellCounter() {

@@ -74,6 +74,8 @@ import {
   Settings,
   type LucideIcon,
 } from 'lucide-react-native';
+// wave 7: cafe
+import { Armchair, ChefHat, CircleDot, Ellipsis, Trash2, Utensils } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { useTheme, type ColorToken } from '../theme';
@@ -146,6 +148,14 @@ const GLYPHS = {
   salary: IndianRupee,
   notice: Megaphone,
   settings: Settings,
+  // --- wave 7: cafe ---
+  dish: Utensils,
+  table: Armchair,
+  kitchen: ChefHat,
+  ellipsis: Ellipsis,
+  foodMark: CircleDot,
+  waste: Trash2,
+  // --- end wave 7 ---
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof GLYPHS;

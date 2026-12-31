@@ -82,9 +82,6 @@ describe('strings.en', () => {
       "Can't reach StockKart. Check the internet and try again.",
     );
     expect(t('signIn.expired')).toBe('Please sign in again.');
-    expect(t('sell.cafeOnComputer')).toBe(
-      'Cafe billing (menu, tables and kitchen tickets) is on the computer for now.',
-    );
   });
 });
 

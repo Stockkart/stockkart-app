@@ -21,7 +21,7 @@ export interface InvoiceFileSystem {
 }
 
 /** What the PDF is: the file name starts with it (`CreditNote-CN-12.pdf`). */
-export type PdfKind = 'Invoice' | 'CreditNote' | 'DebitNote' | 'Estimate';
+export type PdfKind = 'Invoice' | 'CreditNote' | 'DebitNote' | 'Estimate' | 'KOT';
 
 export interface InvoiceFiles {
   share(

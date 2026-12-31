@@ -23,6 +23,8 @@ describe('featureMap', () => {
       ['/dashboard/scan-sell', 'Sell'],
       ['/dashboard/product-search', 'Products'],
       ['/dashboard/credit', 'Credit'],
+      ['/dashboard/cafe-orders', 'Sell'],
+      ['/dashboard/menu-sell', 'Sell'],
     ]);
   });
 
@@ -36,11 +38,21 @@ describe('featureMap', () => {
     expect(pages.length + 5).toBe(WEB_PAGES.filter((p) => !p.vertical).length);
   });
 
-  it('a cafe shop also sees its cafe pages, and Scan and Sell', () => {
-    const pages = menuGroups('cafe').flatMap((g) => g.pages.map((p) => p.path));
-    expect(pages).toContain('/dashboard/cafe-orders');
-    expect(pages).toContain('/dashboard/scan-sell');
-    expect(canSellOnPhone('cafe')).toBe(false);
+  it('a cafe shop sells on its Orders tab and sees its other cafe pages (wave 7)', () => {
+    const pages = menuGroups('cafe').flatMap((g) => g.pages);
+    const paths = pages.map((p) => p.path);
+    expect(paths).not.toContain('/dashboard/cafe-orders');
+    expect(paths).not.toContain('/dashboard/menu-sell');
+    expect(paths).not.toContain('/dashboard/scan-sell');
+    const cafe = pages.filter((p) => p.vertical === 'cafe').map((p) => [p.path, p.target]);
+    expect(cafe).toEqual([
+      ['/dashboard/menu', { kind: 'screen', screen: 'CafeSoldOut' }],
+      ['/dashboard/cafe-tables', { kind: 'screen', screen: 'CafeTables' }],
+      ['/dashboard/cafe-recipes', { kind: 'web' }],
+      ['/dashboard/cafe-count', { kind: 'screen', screen: 'CafeCount' }],
+      ['/dashboard/cafe-throw-away', { kind: 'screen', screen: 'CafeThrowAway' }],
+    ]);
+    expect(canSellOnPhone('cafe')).toBe(true);
     expect(canSellOnPhone('grocery')).toBe(true);
   });
 

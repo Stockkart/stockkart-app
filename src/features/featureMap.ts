@@ -53,7 +53,12 @@ export type PhoneScreen =
   | 'StaffSalaries'
   | 'StaffAdvances'
   | 'StaffNotices'
-  | 'StaffSettings';
+  | 'StaffSettings'
+  // --- wave 7: cafe ---
+  | 'CafeSoldOut'
+  | 'CafeTables'
+  | 'CafeCount'
+  | 'CafeThrowAway';
 
 export interface WebPage {
   /** The web route, opened as `<WEB_URL><path>`. */
@@ -370,20 +375,34 @@ export const WEB_PAGES: readonly WebPage[] = [
     group: 'webGroup.plan',
     screen: 'Referrals',
   },
-  // Cafe
+  // Cafe (wave 7: Dine In and Cafe Sell are the Orders tab; Recipes stays on the computer)
   {
     path: '/dashboard/cafe-orders',
     label: 'web.cafeDineIn',
     group: 'webGroup.cafe',
     vertical: 'cafe',
+    phone: 'Sell',
   },
-  { path: '/dashboard/menu-sell', label: 'web.cafeSell', group: 'webGroup.cafe', vertical: 'cafe' },
-  { path: '/dashboard/menu', label: 'web.cafeMenu', group: 'webGroup.cafe', vertical: 'cafe' },
+  {
+    path: '/dashboard/menu-sell',
+    label: 'web.cafeSell',
+    group: 'webGroup.cafe',
+    vertical: 'cafe',
+    phone: 'Sell',
+  },
+  {
+    path: '/dashboard/menu',
+    label: 'web.cafeMenu',
+    group: 'webGroup.cafe',
+    vertical: 'cafe',
+    screen: 'CafeSoldOut',
+  },
   {
     path: '/dashboard/cafe-tables',
     label: 'web.cafeTables',
     group: 'webGroup.cafe',
     vertical: 'cafe',
+    screen: 'CafeTables',
   },
   {
     path: '/dashboard/cafe-recipes',
@@ -396,12 +415,14 @@ export const WEB_PAGES: readonly WebPage[] = [
     label: 'web.cafeCount',
     group: 'webGroup.cafe',
     vertical: 'cafe',
+    screen: 'CafeCount',
   },
   {
     path: '/dashboard/cafe-throw-away',
     label: 'web.cafeThrowAway',
     group: 'webGroup.cafe',
     vertical: 'cafe',
+    screen: 'CafeThrowAway',
   },
 ];
 
@@ -417,22 +438,20 @@ export interface MenuGroup {
 /**
  * The More menu for a shop of `verticalId`: every web page in the web's groups and order, except
  * the ones a tab already does. A page with a phone screen opens it; the rest open the web (still
- * waiting for its wave, or computer-only). A cafe shop's Scan and Sell is listed too: its billing
- * is on the computer for now. `opens` (wave 4) leaves out pages this user cannot open (a module
- * or plan the server would refuse); without it every page is listed.
+ * waiting for its wave, or computer-only). A cafe shop sells on its Orders tab (wave 7), so its
+ * Scan and Sell, Dine In and Cafe Sell are not listed. `opens` (wave 4) leaves out pages this user
+ * cannot open (a module or plan the server would refuse); without it every page is listed.
  */
 export function menuGroups(
   verticalId: string,
   opens: (page: WebPage) => boolean = () => true,
 ): MenuGroup[] {
-  const isCafe = verticalId === 'cafe';
   const groups: MenuGroup[] = [];
   for (const page of WEB_PAGES) {
     if (page.vertical && page.vertical !== verticalId) continue;
     if (page.notVertical && page.notVertical === verticalId) continue;
     if (!opens(page)) continue;
-    const onTab = page.phone !== undefined && !(isCafe && page.phone === 'Sell');
-    if (onTab) continue;
+    if (page.phone !== undefined) continue;
     const target: MenuTarget = page.screen
       ? page.screenParams
         ? { kind: 'screen', screen: page.screen, params: page.screenParams }
@@ -446,9 +465,9 @@ export function menuGroups(
   return groups;
 }
 
-/** A shop's vertical can sell on the phone (cafe billing stays on the computer in v1). */
+/** A shop's vertical can sell on the phone: every one, cafe too since wave 7 (its Orders tab). */
 export function canSellOnPhone(verticalId: string): boolean {
-  return verticalId !== 'cafe';
+  return verticalId.trim() !== '';
 }
 
 /** `<web><path>` for a page. */
