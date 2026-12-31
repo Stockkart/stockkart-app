@@ -3,13 +3,18 @@
 The phone app for shop owners and counter staff. It does the daily counter work on the phone and
 leaves setup, bulk entry and reports to the web app.
 
-| Tab      | What it does                                                                             | API                                                  |
-| -------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Home     | Sales, bills and average bill today, change from yesterday, last 7 days, low stock       | `GET /dashboard`                                     |
-| Sell     | Camera scan or search, bill with − / +, customer, Cash / UPI / Credit, share invoice PDF | `/inventory/search`, `/cart/*`, `/invoices/{id}/pdf` |
-| Products | Search by name, company or barcode; stock, prices, batch, expiry, HSN, GST               | `/inventory/search`, `GET /inventory/{id}`           |
-| Credit   | Customers who owe, their entries, record a payment                                       | `/credit/accounts`, `/credit/settlement`             |
-| More     | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)   | `/users/me/shops`, `/users/me/active-shop`           |
+| Tab                       | What it does                                                                                                                                               | API                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Home                      | Sales, bills and average bill today, change from yesterday, last 7 days, low stock                                                                         | `GET /dashboard`                                                       |
+| Sell                      | Camera scan or search, bill with − / +, customer, Cash / UPI / Credit, share invoice PDF                                                                   | `/inventory/search`, `/cart/*`, `/invoices/{id}/pdf`                   |
+| Products                  | Search by name, company or barcode; stock, prices, batch, expiry, HSN, GST                                                                                 | `/inventory/search`, `GET /inventory/{id}`                             |
+| Credit                    | Customers who owe, their entries, record a payment                                                                                                         | `/credit/accounts`, `/credit/settlement`                               |
+| More                      | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)                                                                     | `/users/me/shops`, `/users/me/active-shop`                             |
+| More → Team               | People (role in this shop, workers apart); owner only: invite someone, invites sent, join requests with Approve / Reject                                   | `/shops/{id}/users`, `/shops/{id}/invitations`, `/shops/join-requests` |
+| More → My Invitations     | Invitations sent to me, Accept (also on the shop picker)                                                                                                   | `/users/invitations`, `/invitations/{id}/accept`                       |
+| More → My Plan            | Current plan, this month's usage, what the plan includes, plan cards; paying opens the web's payment page in the browser; a plan-expired refusal offers it | `/plans/shop/status`, `/plans`, `/plans/shop/entitlements`             |
+| More → Referrals & Wallet | Referral code with Share invite link, rewards, wallet balance and activity                                                                                 | `/referrals/me`, `/referrals/rewards`, `/plans/shop/wallet`            |
+| More → Profile            | Shop details; the owner edits tagline and address                                                                                                          | `GET` / `PATCH /shops/active-shop`                                     |
 
 Product decisions and the full requirements: `.kiro/specs/shop-app/` in the StockKart workspace
 (outside this repository).
@@ -70,4 +75,7 @@ pnpm prebuild:android && pnpm android   # a device build (Expo Go cannot run the
 ## Not in this version
 
 Push notifications, offline billing, split payments, price or discount changes on a bill line, cafe
-billing, returns, history. See the spec's decisions for why.
+billing, returns, history. In Team and plan: paying inside the app (the web's payment page opens in
+the browser), changing a member's role or removing a member, Access control, WhatsApp Marketing
+(the web page is a preview with no send), and the Profile tabs other than Shop stay on the
+computer. See the spec's decisions for why.

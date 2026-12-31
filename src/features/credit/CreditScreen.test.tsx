@@ -48,7 +48,7 @@ describe('CreditScreen', () => {
     renderScreen(<CreditScreen />, { client, bill: false });
     const notice = await screen.findByTestId('credit-error');
     expect(notice.textContent).toContain('Feature is not included in the current plan');
-    expect(notice.textContent).toContain('Plan & Billing');
+    expect(notice.textContent).toContain('My Plan');
   });
 });
 

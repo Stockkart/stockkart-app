@@ -124,6 +124,28 @@ export function fakeClient(overrides: Partial<Record<keyof ShopClient, unknown>>
     requestBarcodeDelete: never,
     rejectBarcodeDelete: never,
     restock: never,
+    // --- wave 6: team, plan and profile ---
+    shopMembers: async () => [],
+    shopInvitations: async () => [],
+    sendInvitation: never,
+    joinRequests: async () => [],
+    processJoinRequest: never,
+    myInvitations: async () => [],
+    acceptInvitation: never,
+    planStatus: never,
+    plans: async () => [],
+    entitlements: async () => ({ features: [] }),
+    addOnOptions: async () => [],
+    referralSummary: never,
+    referralRewards: async () => ({ pendingAmount: 0, creditedAmount: 0, rewards: [] }),
+    wallet: async () => ({
+      availableBalance: 0,
+      reservedBalance: 0,
+      outstandingClawback: 0,
+      entries: [],
+    }),
+    activeShop: never,
+    updateActiveShop: never,
     ...overrides,
   };
   const client = {} as Record<string, unknown>;

@@ -36,6 +36,16 @@ export type RootParams = {
   StockCorrections: undefined;
   Barcodes: undefined;
   Restock: undefined;
+  // --- wave 6: team, plan and profile ---
+  /** `start` opens that tab when the user may see it (from Shop Users / Invitations / Join Requests). */
+  Team: { start?: 'people' | 'invites' | 'requests' } | undefined;
+  Invite: undefined;
+  MyInvitations: undefined;
+  MyPlan: undefined;
+  PlanFeatures: undefined;
+  Referrals: undefined;
+  ShopProfile: undefined;
+  EditShopProfile: undefined;
 };
 
 export type RootNavigation = NativeStackNavigationProp<RootParams>;

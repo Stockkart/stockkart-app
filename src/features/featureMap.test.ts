@@ -49,16 +49,35 @@ describe('featureMap', () => {
     expect(new Set(groups).size).toBe(groups.length);
   });
 
-  it('wave 1 pages open phone screens; the rest open the web', () => {
+  it('wave 1 and wave 6 pages open phone screens; the rest open the web', () => {
     const pages = menuGroups('grocery').flatMap((g) => g.pages);
     const native = pages.filter((p) => p.target.kind === 'screen').map((p) => p.path);
     expect(native).toEqual([
+      '/dashboard/profile',
       '/dashboard/product-entry',
       '/dashboard/entry-estimates',
       '/dashboard/barcodes',
       '/dashboard/stock-corrections',
       '/dashboard/restock',
+      '/dashboard/invitations',
+      '/dashboard/my-invitations',
+      '/dashboard/join-requests',
+      '/dashboard/shop-users',
+      '/dashboard/plan-status',
+      '/dashboard/plan-payment',
+      '/dashboard/referrals',
     ]);
+    expect(pages.find((p) => p.path === '/dashboard/join-requests')?.target).toEqual({
+      kind: 'screen',
+      screen: 'Team',
+      params: { start: 'requests' },
+    });
+    expect(pages.find((p) => p.path === '/dashboard/access-control')?.target).toEqual({
+      kind: 'web',
+    });
+    expect(pages.find((p) => p.path === '/dashboard/whatsapp-marketing')?.target).toEqual({
+      kind: 'web',
+    });
     expect(pages.find((p) => p.path === '/dashboard/taxes')?.target).toEqual({ kind: 'web' });
   });
 

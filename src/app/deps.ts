@@ -9,6 +9,7 @@ import { createShopClient } from '../api/shopClient';
 import { createTransport } from '../api/transport';
 import { API_URL, WEB_URL } from '../config';
 import { nativeGoogleSignIn } from '../features/auth/nativeGoogleSignIn';
+import { planExpirySignal } from '../features/plan/planExpiry';
 import { expoDraftStorage } from '../features/stock/expoDraftStorage';
 import { expoInvoiceFiles } from '../lib/expoInvoiceFiles';
 import { createSessionController, type SessionController } from '../state/sessionController';
@@ -26,6 +27,7 @@ export function createServices(): Services {
     token: () => session?.token() ?? null,
     shopId: () => session?.shopId() ?? null,
     onSessionEnded: () => session?.sessionEnded(),
+    onPlanExpired: () => planExpirySignal.notify(),
   });
   session = createSessionController({ client, store });
   return {

@@ -17,7 +17,7 @@ import type { ApiResponse } from './contracts';
 /** `fetch` as the client uses it; injected so tests and the phone can differ. */
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** The server counts as not reachable after this long without an answer. */
 export const DEFAULT_TIMEOUT_MS = 15_000;
