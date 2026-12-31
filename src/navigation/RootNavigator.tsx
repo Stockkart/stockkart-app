@@ -32,6 +32,20 @@ import { StockDraftProvider } from '../features/stock/StockDraftContext';
 import { StockEntryScreen } from '../features/stock/StockEntryScreen';
 import { StockLineScreen } from '../features/stock/StockLineScreen';
 import { VendorPickerScreen } from '../features/stock/VendorPickerScreen';
+// wave 5: staff
+import { StaffAdvancesScreen, StaffGiveAdvanceScreen } from '../features/staff/StaffAdvancesScreen';
+import { StaffHomeScreen } from '../features/staff/StaffHomeScreen';
+import { StaffNewNoticeScreen, StaffNoticesScreen } from '../features/staff/StaffNoticesScreen';
+import { StaffPeopleScreen } from '../features/staff/StaffPeopleScreen';
+import { StaffPersonFormScreen } from '../features/staff/StaffPersonFormScreen';
+import { StaffPersonScreen } from '../features/staff/StaffPersonScreen';
+import { StaffRecordLeaveScreen } from '../features/staff/StaffRecordLeaveScreen';
+import { StaffRequestsScreen } from '../features/staff/StaffRequestsScreen';
+import { StaffSalariesScreen } from '../features/staff/StaffSalariesScreen';
+import { StaffSalaryLineScreen } from '../features/staff/StaffSalaryLineScreen';
+import { StaffSalaryMonthScreen } from '../features/staff/StaffSalaryMonthScreen';
+import { StaffSettingsScreen } from '../features/staff/StaffSettingsScreen';
+import { StaffTodayScreen } from '../features/staff/StaffTodayScreen';
 import { t, type StringId } from '../i18n';
 import { fontFamily, useTheme } from '../theme';
 import type { RootParams, TabParams } from './routes';
@@ -123,6 +137,22 @@ export function RootNavigator() {
               <Stack.Screen name="StockCorrections" component={StockCorrectionsScreen} />
               <Stack.Screen name="Barcodes" component={BarcodesScreen} />
               <Stack.Screen name="Restock" component={RestockScreen} />
+              {/* wave 5: staff */}
+              <Stack.Screen name="StaffHome" component={StaffHomeScreen} />
+              <Stack.Screen name="StaffToday" component={StaffTodayScreen} />
+              <Stack.Screen name="StaffRequests" component={StaffRequestsScreen} />
+              <Stack.Screen name="StaffRecordLeave" component={StaffRecordLeaveScreen} />
+              <Stack.Screen name="StaffPeople" component={StaffPeopleScreen} />
+              <Stack.Screen name="StaffPerson" component={StaffPersonScreen} />
+              <Stack.Screen name="StaffPersonForm" component={StaffPersonFormScreen} />
+              <Stack.Screen name="StaffSalaries" component={StaffSalariesScreen} />
+              <Stack.Screen name="StaffSalaryMonth" component={StaffSalaryMonthScreen} />
+              <Stack.Screen name="StaffSalaryLine" component={StaffSalaryLineScreen} />
+              <Stack.Screen name="StaffAdvances" component={StaffAdvancesScreen} />
+              <Stack.Screen name="StaffGiveAdvance" component={StaffGiveAdvanceScreen} />
+              <Stack.Screen name="StaffNotices" component={StaffNoticesScreen} />
+              <Stack.Screen name="StaffNewNotice" component={StaffNewNoticeScreen} />
+              <Stack.Screen name="StaffSettings" component={StaffSettingsScreen} />
             </Stack.Navigator>
           </StockDraftProvider>
         </BillProvider>

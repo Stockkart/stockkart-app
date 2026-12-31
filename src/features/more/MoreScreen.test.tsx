@@ -40,4 +40,13 @@ describe('MoreScreen', () => {
     fireEvent.click(await screen.findByTestId('more-sign-out-sheet-confirm'));
     await waitFor(() => expect(session.signOut).toHaveBeenCalled());
   });
+
+  // wave 5
+  it('has one Staff entry, and the HR menu pages open their phone screens', () => {
+    renderScreen(<MoreScreen />, { bill: false });
+    fireEvent.click(screen.getByTestId('more-staff'));
+    expect(navigation.navigate).toHaveBeenCalledWith('StaffHome');
+    fireEvent.click(screen.getByTestId('more-page-/dashboard/hr/payroll'));
+    expect(navigation.navigate).toHaveBeenCalledWith('StaffSalaries');
+  });
 });

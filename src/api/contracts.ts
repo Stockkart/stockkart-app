@@ -600,3 +600,564 @@ export interface RestockResponse {
   counts: { toBuy: number; outOfStock: number; tooNew: number };
   items: RestockItem[];
 }
+
+// ================================================================================================
+// --- wave 5: HR for owners ---
+// Copied field by field from inventory-api `core/hr/.../rest/dto` (web mirrors in
+// `core/hr/src/api/*.api.ts`). Money and day counts are BigDecimal on the server and arrive as JSON
+// numbers: the app shows them and never adds them up.
+
+/** (`ShopAccessResponse.HrAccessDto`) The caller's effective HR permissions in this shop. */
+export interface ShopAccess {
+  hr?: { permissions: HrPermission[]; employeeId: string | null } | null;
+}
+
+/** (`HrPermission`) */
+export type HrPermission =
+  | 'VIEW_ATTENDANCE'
+  | 'MARK_ATTENDANCE'
+  | 'APPROVE_LEAVE'
+  | 'VIEW_EMPLOYEES'
+  | 'ADD_EDIT_EMPLOYEES'
+  | 'VIEW_SALARIES'
+  | 'RUN_PAYROLL'
+  | 'RECORD_PAYMENTS'
+  | 'MANAGE_ADVANCES'
+  | 'MANAGE_SETTINGS'
+  | 'SELF_CHECK_IN'
+  | 'SEND_NOTICES';
+
+/** (`GET /plans/shop/entitlements`, `PlanController`) Only the parts the app reads. */
+export interface ShopEntitlements {
+  planCode: string | null;
+  features: string[];
+  enforcement: 'OFF' | 'LOG_ONLY' | 'ENFORCE';
+  expiresAt: string | null;
+}
+
+export interface HrPageMeta {
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export type HrPaymentMethod = 'CASH' | 'BANK' | 'UPI';
+export type PayType = 'MONTHLY' | 'DAILY' | 'ANNUAL';
+export type EmployeeStatus = 'ACTIVE' | 'EXITED';
+
+/** (`Employee.Statutory`) */
+export interface EmployeeStatutory {
+  pfOptOut: boolean | null;
+  esiOptOut: boolean | null;
+  ptExempt: boolean | null;
+  uan: string | null;
+  esiNumber: string | null;
+}
+
+/** (`EmployeeResponse`) List rows are masked (bank, UPI); the detail is not, for VIEW_SALARIES. */
+export interface Employee {
+  id: string;
+  code: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  designation: string | null;
+  userId: string | null;
+  joinDate: string | null;
+  status: EmployeeStatus;
+  exitDate: string | null;
+  workStart: string | null;
+  workEnd: string | null;
+  breakStart: string | null;
+  breakMinutes: number | null;
+  breakBufferMinutes: number | null;
+  awayAlertsExempt: boolean;
+  payType: PayType | null;
+  salaryAmount: number | null;
+  paymentMethod: HrPaymentMethod | null;
+  bankAccountNumber: string | null;
+  ifsc: string | null;
+  upiId: string | null;
+  statutory: EmployeeStatutory | null;
+  payHidden: boolean;
+  appPaired: boolean | null;
+  shiftToday: { id: string; name: string | null } | null;
+  hoursSource: 'OWN' | 'SHIFT' | 'SHOP' | null;
+  profileRequestedAt: string | null;
+  revision: number | null;
+}
+
+export interface EmployeesPage {
+  items: Employee[];
+  page: HrPageMeta;
+}
+
+export interface EmployeeListParams {
+  q?: string;
+  status?: EmployeeStatus | null;
+  page?: number;
+  size?: number;
+}
+
+/** (`SaveEmployeeRequest`) `PUT` replaces the whole record: send every field (see `employeeForm.ts`). */
+export interface SaveEmployeeRequest {
+  name: string;
+  phone: string | null;
+  email: string | null;
+  designation: string | null;
+  code: string | null;
+  userId: string | null;
+  joinDate: string;
+  workStart: string | null;
+  workEnd: string | null;
+  breakStart: string | null;
+  breakMinutes: number | null;
+  breakBufferMinutes: number | null;
+  awayAlertsExempt: boolean | null;
+  payType: PayType | null;
+  salaryAmount: number | null;
+  salaryEffectiveFrom: string | null;
+  paymentMethod: HrPaymentMethod | null;
+  bankAccountNumber: string | null;
+  ifsc: string | null;
+  upiId: string | null;
+  statutory: EmployeeStatutory | null;
+  revision: number | null;
+}
+
+/** (`JoinRequestRow`) */
+export interface JoinRequestRow {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  photoUrl: string | null;
+  requestedAt: string;
+  status: 'PENDING' | 'APPROVING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  hasPossibleMatch: boolean;
+}
+
+export interface JoinRequestDetail extends JoinRequestRow {
+  possibleMatch: {
+    employeeId: string;
+    code: string;
+    name: string;
+    status: EmployeeStatus;
+    linked: boolean;
+  } | null;
+}
+
+/** Paging at the top level, unlike the other HR lists. */
+export interface JoinRequestsPage {
+  items: JoinRequestRow[];
+  pendingCount: number;
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface JoinRequestDecision {
+  id: string;
+  outcome: 'APPROVED_CREATED' | 'APPROVED_LINKED' | 'REJECTED' | 'WITHDRAWN';
+  employeeId: string | null;
+}
+
+/** (`ProfileChangeRequestResponse`) */
+export interface ProfileChange {
+  id: string;
+  employeeId: string;
+  employeeCode: string | null;
+  employeeName: string | null;
+  requested: { name: string | null; phone: string | null } | null;
+  before: { name: string | null; phone: string | null } | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  createdAt: string;
+  note: string | null;
+}
+
+// attendance: `AttendanceRowResponse`, `SaveAttendanceDaysRequest`
+
+export type DayStatus =
+  | 'PRESENT'
+  | 'ABSENT'
+  | 'HALF_DAY'
+  | 'LEAVE'
+  | 'WEEK_OFF'
+  | 'HOLIDAY'
+  | 'UNMARKED'
+  | 'NOT_EMPLOYED';
+export type SaveDayStatus = 'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'WEEK_OFF' | 'HOLIDAY' | 'UNMARKED';
+export type ManualMarkReason =
+  | 'FORGOT_PHONE'
+  | 'PHONE_NOT_WORKING'
+  | 'NO_NETWORK'
+  | 'BIOMETRIC_NOT_WORKING'
+  | 'OTHER';
+
+/** One IN→OUT pair (`AttendanceSession`); `out` is missing while the person is still in. */
+export interface AttendanceSession {
+  in: string;
+  out?: string | null;
+}
+
+export interface AttendanceRow {
+  employeeId: string;
+  code: string;
+  name: string;
+  designation: string | null;
+  date: string;
+  status: DayStatus;
+  source: 'EMPLOYMENT' | 'LEAVE' | 'MARK' | 'HOLIDAY' | 'WEEK_OFF' | 'NONE';
+  halfDayLeave: boolean;
+  otherHalf: DayStatus | null;
+  leaveRequestId: string | null;
+  late: boolean;
+  lateFromBreak: boolean;
+  inTime: string | null;
+  outTime: string | null;
+  sessions: AttendanceSession[] | null;
+  nextMorningBefore: string | null;
+  workedMinutes: number | null;
+  autoHalfDay: boolean;
+  note: string | null;
+  locked: boolean;
+  markSource: 'MANUAL' | 'BULK_PRESENT' | 'SELF_CHECK_IN' | 'BIOMETRIC_APP' | 'REQUEST' | null;
+  missingCheckOut: boolean;
+  punchSessions: AttendanceSession[] | null;
+  flags: string[] | null;
+  markReasonRequired: boolean;
+  noPunchYet: boolean;
+  awaySessions: { from: string; to: string | null }[] | null;
+}
+
+export interface DailyRegister {
+  date: string;
+  locked: boolean;
+  rows: AttendanceRow[];
+}
+
+export interface SaveDayRow {
+  employeeId: string;
+  date: string;
+  status: SaveDayStatus;
+  note?: string | null;
+  reason?: ManualMarkReason | null;
+  reasonText?: string | null;
+  sessions?: AttendanceSession[] | null;
+}
+
+export interface MarkUnmarkedPresentRequest {
+  dates: string[];
+  employeeIds?: string[] | null;
+  reason?: ManualMarkReason | null;
+  reasonText?: string | null;
+}
+
+/** (`AttendanceRequestResponse`) A worker's "I was there" request. */
+export interface AttendanceRequest {
+  id: string;
+  employeeId: string;
+  employeeCode: string | null;
+  employeeName: string | null;
+  date: string;
+  checkIn: string | null;
+  checkOut: string | null;
+  reason: 'NO_INTERNET' | 'PHONE_NOT_WORKING' | 'FORGOT' | 'OTHER';
+  note: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  createdAt: string;
+  sessions: AttendanceSession[] | null;
+}
+
+export interface AttendanceRequestsPage {
+  items: AttendanceRequest[];
+  page: number;
+  size: number;
+  totalItems: number;
+  /** The shop-wide waiting count. */
+  pending: number;
+}
+
+// leave: `LeaveRequestResponse`, `LeavePreviewResponse`, `LeaveBalanceResponse`, `LeaveTypeResponse`
+
+export type LeaveRequestStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'CANCEL_REQUESTED';
+/** approve|reject|cancel → `/{id}/<d>`; approve-cancel → `/{id}/cancel/approve`; keep → `/{id}/cancel/keep`. */
+export type LeaveDecision = 'approve' | 'reject' | 'cancel' | 'approve-cancel' | 'keep';
+
+export interface LeaveRequest {
+  id: string;
+  employeeId: string;
+  employeeCode: string | null;
+  employeeName: string | null;
+  leaveTypeId: string;
+  leaveTypeName: string | null;
+  fromDate: string;
+  toDate: string;
+  halfDay: boolean;
+  days: number;
+  reason: string | null;
+  status: LeaveRequestStatus;
+  origin: 'SELF_SERVICE' | 'RECORDED';
+  leaveYear: string;
+  createdAt: string;
+  cancelRequestedAt: string | null;
+  cancelReason: string | null;
+}
+
+export interface LeaveRequestsPage {
+  items: LeaveRequest[];
+  page: HrPageMeta;
+}
+
+export interface LeavePreview {
+  days: number;
+  paid: boolean;
+  available: number | null;
+  exceedsBalance: boolean;
+  leaveYear: string;
+  maxConsecutiveDays: number | null;
+  consecutiveDays: number | null;
+  blocked: boolean;
+  blockedCode: string | null;
+  blockedMessage: string | null;
+}
+
+/** (`RecordLeaveRequest`) The POST body says `fromDate`/`toDate`; the preview query says `from`/`to`. */
+export interface RecordLeaveRequest {
+  employeeId: string;
+  leaveTypeId: string;
+  fromDate: string;
+  toDate: string;
+  halfDay?: boolean | null;
+  reason?: string | null;
+}
+
+export interface LeaveBalanceRow {
+  employeeId: string;
+  code: string;
+  name: string;
+  leaveYear: string;
+  balances: {
+    leaveTypeId: string;
+    leaveTypeName: string;
+    paid: boolean;
+    quota: number | null;
+    used: number;
+    available: number | null;
+  }[];
+}
+
+export type LeaveJoinRule = 'FULL' | 'MONTHLY' | 'QUARTERLY' | 'DAILY';
+
+export interface LeaveType {
+  id: string;
+  name: string;
+  paid: boolean | null;
+  yearlyQuotaDays: number | null;
+  joinRule: LeaveJoinRule | null;
+  maxConsecutiveDays: number | null;
+  active: boolean | null;
+  systemDefault: 'CASUAL' | 'SICK' | 'UNPAID' | null;
+}
+
+/** (`SaveLeaveTypeRequest`) `PUT` is a full update: a null quota or limit clears it. */
+export interface SaveLeaveTypeRequest {
+  name: string;
+  paid: boolean;
+  yearlyQuotaDays: number | null;
+  joinRule?: LeaveJoinRule | null;
+  maxConsecutiveDays: number | null;
+  active?: boolean | null;
+}
+
+// payroll: `PayrollRunResponse`, `PayrollLineResponse`, `RecordSalaryPaymentsRequest`
+
+export type PayrollRunStatus = 'DRAFT' | 'FINALISING' | 'FINALISED' | 'REOPENING';
+export type SalaryPaymentStatus = 'PENDING' | 'PAYING' | 'PAID' | 'UNDOING';
+
+export interface PayrollRunTotals {
+  gross: number | null;
+  deductions: number | null;
+  advanceRecovered: number | null;
+  rounding: number | null;
+  net: number | null;
+  employeeCount: number | null;
+}
+
+export interface PayrollLine {
+  id: string;
+  runId: string;
+  employeeId: string;
+  period: string;
+  fromDate: string;
+  toDate: string;
+  employeeSnapshot: {
+    name: string | null;
+    code: string | null;
+    designation: string | null;
+  } | null;
+  dayCounts: {
+    present: number | null;
+    halfDays: number | null;
+    paidLeave: number | null;
+    unpaidLeave: number | null;
+    absent: number | null;
+    weekOff: number | null;
+    holiday: number | null;
+    paidDays: number | null;
+  } | null;
+  earnings: { kind: string; label: string | null; amount: number }[] | null;
+  deductions: { kind: string; label: string | null; amount: number }[] | null;
+  advanceOutstandingAfter: number | null;
+  gross: number;
+  totalDeductions: number;
+  rounding: number;
+  net: number;
+  paymentStatus: SalaryPaymentStatus;
+  paidAt: string | null;
+  paymentMethod: HrPaymentMethod | null;
+  paymentReference: string | null;
+  warnings: string[] | null;
+}
+
+export interface PayrollRun {
+  id: string;
+  period: string;
+  fromDate: string;
+  toDate: string;
+  status: PayrollRunStatus;
+  revision: number;
+  totals: PayrollRunTotals | null;
+  finalisedAt: string | null;
+  /** Null in the list of runs. */
+  lines: PayrollLine[] | null;
+}
+
+export interface PaySalariesRequest {
+  lineIds: string[];
+  all?: boolean | null;
+  date: string;
+  method: HrPaymentMethod;
+  reference?: string | null;
+}
+
+export interface SalaryPaymentsResult {
+  paymentBatchId: string | null;
+  journalEntryId: string | null;
+  paid: number;
+  lines: {
+    lineId: string;
+    status: 'PAID' | 'ALREADY_PAID' | 'IN_PROGRESS' | 'NOT_FOUND';
+    error: string | null;
+  }[];
+}
+
+// advances: `AdvanceResponse`, `RecordAdvanceRequest`
+
+export interface Advance {
+  id: string;
+  employeeId: string;
+  employeeCode: string | null;
+  employeeName: string | null;
+  date: string;
+  amount: number;
+  monthlyDeduction: number;
+  paidBy: HrPaymentMethod;
+  note: string | null;
+  status: 'ACTIVE' | 'CANCELLED';
+  /** Recovered in finalised payrolls (the server's count). */
+  recovered: number;
+  outstanding: number;
+  journalPosted: boolean;
+  createdAt: string | null;
+}
+
+export interface GiveAdvanceRequest {
+  employeeId: string;
+  date: string;
+  amount: number;
+  monthlyDeduction: number;
+  paidBy: HrPaymentMethod;
+  note?: string | null;
+}
+
+// notices: `NoticeResponse`, `CreateNoticeRequest`
+
+export type NoticeAudience = 'EVERYONE' | 'CHOSEN';
+
+export interface NoticeRecipient {
+  employeeId: string;
+  code: string | null;
+  name: string | null;
+  designation: string | null;
+  read: boolean;
+}
+
+export interface Notice {
+  id: string;
+  title: string;
+  body: string;
+  important: boolean;
+  audience: NoticeAudience;
+  status: 'ACTIVE' | 'WITHDRAWN';
+  sentByName: string | null;
+  createdAt: string;
+  recipientCount: number;
+  readCount: number;
+  recipients: NoticeRecipient[] | null;
+}
+
+export interface NoticesPage {
+  items: Notice[];
+  page: number;
+  size: number;
+  totalItems: number;
+}
+
+export interface CreateNoticeRequest {
+  title: string;
+  body: string;
+  important: boolean;
+  audience: NoticeAudience;
+  employeeIds?: string[];
+}
+
+// settings: `HrSettingsResponse` (read-only subset), `HolidayResponse`
+
+export interface HrSettings {
+  saved: boolean;
+  currentWeeklyOffDays: string[] | null;
+  currentSalaryPeriod: string | null;
+  workStart: string | null;
+  workEnd: string | null;
+  graceMinutes: number | null;
+  payCycleStartDay: number | null;
+  /** `JANUARY` … `DECEMBER` (`LeaveYearStartMonth`). */
+  leaveYearStartMonth: string | null;
+  statutory: {
+    pfEnabled: boolean | null;
+    esiEnabled: boolean | null;
+    ptEnabled: boolean | null;
+  } | null;
+  shifts: { id: string; name: string | null; activeEmployees: number }[] | null;
+}
+
+export interface Holiday {
+  id: string;
+  date: string;
+  name: string;
+  year: number | null;
+}
+
+export interface SaveHolidayRequest {
+  date: string;
+  name: string;
+}
+// --- end wave 5 ---

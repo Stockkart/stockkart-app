@@ -19,6 +19,11 @@ export interface InvoiceFileSystem {
 
 export interface InvoiceFiles {
   share(source: { url: string; headers: Record<string, string> }, invoiceNo: string): Promise<void>;
+  /** wave 5: any PDF under a file name of the caller's (a payslip: `payslip-EMP-004-2026-11.pdf`). */
+  sharePdf(
+    source: { url: string; headers: Record<string, string> },
+    fileName: string,
+  ): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -43,6 +48,10 @@ export function invoiceFilesOver(fs: InvoiceFileSystem): InvoiceFiles {
       const name = invoiceFileName(invoiceNo);
       const uri = await fs.download(source.url, source.headers, name);
       await fs.share(uri, name);
+    },
+    async sharePdf(source, fileName) {
+      const uri = await fs.download(source.url, source.headers, fileName);
+      await fs.share(uri, fileName);
     },
     clear: () => fs.clear(),
   };

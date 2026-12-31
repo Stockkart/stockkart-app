@@ -56,6 +56,14 @@ import {
   Wallet,
   WifiOff,
   X,
+  // wave 5: staff
+  Clock,
+  Ellipsis,
+  Inbox,
+  IndianRupee,
+  Megaphone,
+  Settings,
+  Users,
   type LucideIcon,
 } from 'lucide-react-native';
 import { View } from 'react-native';
@@ -112,6 +120,14 @@ const GLYPHS = {
   addStock: PackagePlus,
   edit: Pencil,
   vendor: Truck,
+  // wave 5: staff
+  staff: Users,
+  clock: Clock,
+  inbox: Inbox,
+  salary: IndianRupee,
+  notice: Megaphone,
+  settings: Settings,
+  moreActions: Ellipsis,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof GLYPHS;

@@ -149,4 +149,49 @@ describe('shopClient', () => {
     }));
     await expect(client.myShops()).resolves.toHaveLength(1);
   });
+
+  // --- wave 5: HR for owners ---
+  it('HR calls use the server paths and bodies the research verified', async () => {
+    const { client, sent } = setup(() => ({}));
+    await client.approveAttendanceRequest('a/1');
+    await client.decideLeave('l1', 'approve-cancel', ' ok ');
+    await client.decideLeave('l1', 'keep');
+    await client.decideLeave('l1', 'reject', '');
+    await client.employees({ q: ' ravi ', status: 'ACTIVE' });
+    await client.previewLeave({
+      employeeId: 'e1',
+      leaveTypeId: 'lt1',
+      from: '2027-01-02',
+      to: '2027-01-03',
+      halfDay: false,
+    });
+    await client.paySalaries('r1', { lineIds: ['l1'], date: '2026-12-31', method: 'CASH' });
+    expect(
+      sent.map((c) => [c.method, c.url.replace('https://api.test/api/v1', ''), c.body]),
+    ).toEqual([
+      ['POST', '/hr/attendance-requests/a%2F1/approve', {}],
+      ['POST', '/hr/leave-requests/l1/cancel/approve', { note: 'ok' }],
+      ['POST', '/hr/leave-requests/l1/cancel/keep', { note: null }],
+      ['POST', '/hr/leave-requests/l1/reject', { note: null }],
+      ['GET', '/hr/employees?page=0&size=50&status=ACTIVE&q=ravi', undefined],
+      [
+        'GET',
+        '/hr/leave-requests/preview?employeeId=e1&leaveTypeId=lt1&from=2027-01-02&to=2027-01-03&halfDay=false',
+        undefined,
+      ],
+      [
+        'POST',
+        '/hr/payroll-runs/r1/payments',
+        { lineIds: ['l1'], date: '2026-12-31', method: 'CASH' },
+      ],
+    ]);
+  });
+
+  it('the payslip PDF carries the session headers, like the invoice', () => {
+    const { client } = setup();
+    expect(client.payslipPdf('r1', 'l1')).toEqual({
+      url: 'https://api.test/api/v1/hr/payroll-runs/r1/lines/l1/payslip',
+      headers: { Authorization: 'Bearer tok', 'X-Shop-Id': 'shop1', Accept: 'application/pdf' },
+    });
+  });
 });

@@ -10,6 +10,7 @@ leaves setup, bulk entry and reports to the web app.
 | Products | Search by name, company or barcode; stock, prices, batch, expiry, HSN, GST               | `/inventory/search`, `GET /inventory/{id}`           |
 | Credit   | Customers who owe, their entries, record a payment                                       | `/credit/accounts`, `/credit/settlement`             |
 | More     | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)   | `/users/me/shops`, `/users/me/active-shop`           |
+| Staff    | (from More) Today, requests, leave, people, salaries, advances, notices, HR settings     | `/shops/me/access` (`hr`), `/hr/**`                  |
 
 Product decisions and the full requirements: `.kiro/specs/shop-app/` in the StockKart workspace
 (outside this repository).
@@ -71,3 +72,9 @@ pnpm prebuild:android && pnpm android   # a device build (Expo Go cannot run the
 
 Push notifications, offline billing, split payments, price or discount changes on a bill line, cafe
 billing, returns, history. See the spec's decisions for why.
+
+Staff (wave 5) leaves these on the computer: shifts and own hours, pay changes, bank and PF/ESI
+details, the payslip layout, the HR role grid, pay rules, attendance-app pairing (QR), the month
+register, times and several sessions per day, reopening a salary month, bonuses and deductions, the
+salary register and exports, payslip email, cancelling an advance, withdrawing a notice, holiday
+import. There is no "Pay everyone": the server sends no total still to pay.

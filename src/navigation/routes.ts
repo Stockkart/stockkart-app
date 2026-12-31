@@ -36,6 +36,25 @@ export type RootParams = {
   StockCorrections: undefined;
   Barcodes: undefined;
   Restock: undefined;
+  // --- wave 5: staff (HR for owners) ---
+  StaffHome: undefined;
+  StaffToday: undefined;
+  StaffRequests: undefined;
+  /** From Today (a person and day), a person's page, or Requests. */
+  StaffRecordLeave: { employeeId?: string; date?: string } | undefined;
+  StaffPeople: undefined;
+  StaffPerson: { id: string };
+  /** No `id`: a new person. */
+  StaffPersonForm: { id?: string } | undefined;
+  StaffSalaries: undefined;
+  StaffSalaryMonth: { runId: string };
+  StaffSalaryLine: { runId: string; lineId: string };
+  StaffAdvances: undefined;
+  StaffGiveAdvance: undefined;
+  StaffNotices: undefined;
+  StaffNewNotice: undefined;
+  StaffSettings: undefined;
+  // --- end wave 5 ---
 };
 
 export type RootNavigation = NativeStackNavigationProp<RootParams>;

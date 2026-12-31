@@ -96,6 +96,14 @@ export const {
   Wallet,
   WifiOff,
   X,
+  // wave 5: staff
+  Clock,
+  Ellipsis,
+  Inbox,
+  IndianRupee,
+  Megaphone,
+  Settings,
+  Users,
 } = icons;
 
 export type LucideIcon = ReturnType<typeof fakeIcon>;

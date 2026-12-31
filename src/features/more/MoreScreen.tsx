@@ -31,6 +31,14 @@ const SCREEN_ICON: Record<PhoneScreen, IconName> = {
   StockCorrections: 'count',
   Barcodes: 'barcode',
   Restock: 'sell',
+  // wave 5: staff
+  StaffPeople: 'staff',
+  StaffToday: 'clock',
+  StaffRequests: 'inbox',
+  StaffSalaries: 'salary',
+  StaffAdvances: 'payment',
+  StaffNotices: 'notice',
+  StaffSettings: 'settings',
 };
 
 const THEMES: readonly Choice<ThemeOverride>[] = [
@@ -93,6 +101,18 @@ export function MoreScreen() {
         label={t('more.theme')}
         testID="more-theme"
       />
+
+      {/* wave 5: one entry for all of HR */}
+      <ListCard>
+        <ListRow
+          icon="staff"
+          label={t('staff.title')}
+          line={t('staff.moreLine')}
+          onPress={() => navigation.navigate('StaffHome')}
+          last
+          testID="more-staff"
+        />
+      </ListCard>
 
       {groups.map((group) => (
         <View
