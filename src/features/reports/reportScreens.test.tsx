@@ -1,0 +1,526 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { JournalEntry, MisMoneyReport, TrialBalance } from '../../api/contracts';
+import { NotReachable, ServerRefusal } from '../../api/transport';
+import { makePeriod } from '../../lib/reportPeriod';
+import { navigation, route } from '../../../test-support/navigation';
+import { fakeClient, renderScreen } from '../../../test-support/screen-harness';
+import { AnalyticsReportScreen } from './AnalyticsReportScreen';
+import { AnalyticsScreen } from './AnalyticsScreen';
+import { BooksScreen } from './BooksScreen';
+import { GstReturnsScreen, monthLabel } from './GstReturnsScreen';
+import { JournalEntryScreen, JournalScreen } from './JournalScreens';
+import { AccountLedgerScreen, LedgerScreen } from './LedgerScreens';
+import { CustomerMoneyScreen, VendorMoneyScreen } from './MoneyReportScreen';
+import { StockValueScreen } from './StockValueScreen';
+import { TrialBalanceScreen } from './TrialBalanceScreen';
+
+const SALES = {
+  summary: {
+    totalRevenue: 6961,
+    totalPurchases: 39,
+    averageOrderValue: 178.49,
+    totalTax: 838.7,
+    totalDiscount: 0,
+  },
+  topProducts: [],
+  periodComparison: { revenueChangePercent: 12 },
+};
+
+const MONEY: MisMoneyReport = {
+  from: '2026-12-01',
+  to: '2026-12-31',
+  summary: {
+    openingBalanceTotal: 0,
+    periodCashTotal: 139,
+    periodOnlineTotal: 0,
+    periodCreditTotal: 547,
+    periodPurchaseOrSaleTotal: 686,
+    currentBalanceTotal: 547,
+  },
+  rows: [
+    {
+      txnId: 't1',
+      txnType: 'SALE',
+      txnTypeLabel: 'Sale',
+      partyName: 'Meena Iyer',
+      txnDate: '2026-12-31',
+      refNo: 'INV-1',
+      totalAmount: 140,
+      cashAmount: 0,
+      onlineAmount: 0,
+      creditAmount: 140,
+      balanceAfter: 407,
+      opening: false,
+    },
+  ],
+  page: 0,
+  size: 50,
+  totalItems: 2,
+};
+
+const TB: TrialBalance = {
+  asOf: '2026-12-31',
+  totalDebit: 3009,
+  totalCredit: 3009,
+  rows: [
+    {
+      accountId: 'cash',
+      accountCode: '1100',
+      accountName: 'Cash in Hand',
+      accountType: 'ASSET',
+      normalBalance: 'DEBIT',
+      debitTurnover: 3009,
+      creditTurnover: 0,
+      debitBalance: 3009,
+      creditBalance: 0,
+    },
+    {
+      accountId: 'sales',
+      accountCode: '4100',
+      accountName: 'Sales',
+      accountType: 'REVENUE',
+      normalBalance: 'CREDIT',
+      debitTurnover: 0,
+      creditTurnover: 3009,
+      debitBalance: 0,
+      creditBalance: 3009,
+    },
+  ],
+};
+
+const ENTRY: JournalEntry = {
+  id: 'j1',
+  entryNo: 'JE-000039',
+  txnDate: '2026-12-31',
+  postedAt: '2026-12-31T10:26:02Z',
+  sourceType: 'SALE',
+  status: 'POSTED',
+  narration: 'Sale · INV-00039',
+  lines: [
+    {
+      lineIndex: 0,
+      accountId: 'cash',
+      accountCode: '1100',
+      accountName: 'Cash in Hand',
+      debit: 140,
+      credit: 0,
+    },
+    {
+      lineIndex: 1,
+      accountId: 'sales',
+      accountCode: '4100',
+      accountName: 'Sales',
+      debit: 0,
+      credit: 140,
+    },
+  ],
+  totalDebit: 140,
+  totalCredit: 140,
+};
+
+const JOURNALS = { entries: [ENTRY], page: 0, size: 20, totalItems: 1, totalPages: 1 };
+
+function busy(seconds: number): NotReachable {
+  const error = new NotReachable('SERVER_ERROR', 503);
+  error.retryAfterSeconds = seconds;
+  return error;
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('analytics', () => {
+  it('the hub loads only the sales headline and opens a report with its period', async () => {
+    const client = fakeClient({ analyticsSales: async () => SALES });
+    renderScreen(<AnalyticsScreen />, { client });
+    expect(screen.getByTestId('analytics-loading')).toBeTruthy();
+    expect((await screen.findByTestId('analytics-headline-revenue-value')).textContent).toBe(
+      '₹ 6,961.00',
+    );
+    expect(client.analyticsSales).toHaveBeenCalledTimes(1);
+    expect(client.analyticsProfit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('analytics-open-profit'));
+    expect(navigation.navigate).toHaveBeenCalledWith(
+      'AnalyticsReport',
+      expect.objectContaining({ kind: 'profit' }),
+    );
+  });
+
+  it('a busy server is answered calmly, with Try again after its wait', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let calls = 0;
+    const client = fakeClient({
+      analyticsSales: async () => {
+        calls += 1;
+        if (calls === 1) throw busy(10);
+        return SALES;
+      },
+    });
+    renderScreen(<AnalyticsScreen />, { client });
+    const notice = await screen.findByTestId('analytics-error');
+    expect(notice.textContent).toContain('busy with other reports');
+    expect(notice.textContent).toContain('try again in 10 seconds');
+    expect(screen.queryByTestId('analytics-error-action')).toBeNull();
+    // Let the notice's wait timer start, then let the server's 10 seconds pass.
+    await act(async () => undefined);
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+    });
+    fireEvent.click(await screen.findByTestId('analytics-error-action'));
+    expect(await screen.findByTestId('analytics-headline')).toBeTruthy();
+  });
+
+  it('a report shows its figures and list; stock has no period and five lists', async () => {
+    route.params = { kind: 'stock', period: makePeriod('month', '2026-12-31') };
+    const client = fakeClient({
+      analyticsInventory: async () => ({
+        summary: {
+          totalProducts: 10,
+          lowStockProducts: 4,
+          expiredProducts: 0,
+          expiringSoonProducts: 0,
+          deadStockProducts: 4,
+          totalCostValue: 24596,
+          totalRetailValue: 29227,
+          totalPotentialProfit: 4631,
+        },
+        lowStockItems: [
+          { inventoryId: 'i1', productName: 'Maggi', currentCount: 3, daysSinceReceived: 2 },
+        ],
+        listTotals: { lowStockItems: 30 },
+      }),
+    });
+    renderScreen(<AnalyticsReportScreen />, { client });
+    expect(await screen.findByTestId('analytics-item-lowStockItems-i1')).toBeTruthy();
+    expect(screen.queryByTestId('analytics-report-period')).toBeNull();
+    expect(screen.getByTestId('analytics-report-more').textContent).toContain('first 1 of 30');
+    fireEvent.click(screen.getByTestId('analytics-report-lists-deadStockItems'));
+    expect(await screen.findByTestId('analytics-report-empty')).toBeTruthy();
+  });
+
+  it('shows a module refusal word for word', async () => {
+    route.params = { kind: 'sales', period: makePeriod('today', '2026-12-31') };
+    const client = fakeClient({
+      analyticsSales: async () => {
+        throw new ServerRefusal(403, 'You do not have access to this module');
+      },
+    });
+    renderScreen(<AnalyticsReportScreen />, { client });
+    expect((await screen.findByTestId('analytics-report-error')).textContent).toContain(
+      'You do not have access to this module',
+    );
+  });
+});
+
+describe('MIS', () => {
+  it('vendor money: chips and search filter the rows; share asks PDF or Excel', async () => {
+    const client = fakeClient({ misMoney: async () => ({ ...MONEY, totalItems: 1 }) });
+    const { services } = renderScreen(<VendorMoneyScreen />, { client });
+    expect(await screen.findByTestId('money-row-0')).toBeTruthy();
+    expect(client.misMoney).toHaveBeenLastCalledWith(
+      'vendor',
+      expect.objectContaining({ page: 0, txnTypes: undefined, q: '' }),
+    );
+    fireEvent.click(screen.getByTestId('money-types-PAYMENT'));
+    await waitFor(() =>
+      expect(client.misMoney).toHaveBeenLastCalledWith(
+        'vendor',
+        expect.objectContaining({ txnTypes: ['PAYMENT'] }),
+      ),
+    );
+    await screen.findByTestId('money-row-0');
+    fireEvent.click(screen.getByTestId('money-share'));
+    fireEvent.click(screen.getByTestId('money-share-sheet-option-xlsx'));
+    await waitFor(() =>
+      expect(services.invoices.shareFile).toHaveBeenCalledWith(
+        expect.objectContaining({ url: 'https://api.test/mis/vendor-money/excel' }),
+        expect.stringMatching(/^vendor-money-\d{4}-\d{2}-01/),
+        'xlsx',
+      ),
+    );
+  });
+
+  it('a busy file download says so', async () => {
+    const client = fakeClient({ misMoney: async () => ({ ...MONEY, totalItems: 1 }) });
+    const { services } = renderScreen(<VendorMoneyScreen />, {
+      client,
+      services: {
+        invoices: {
+          share: vi.fn(async () => undefined),
+          shareFile: vi.fn(async () => {
+            throw new Error('Unable to download file: response has status 503');
+          }),
+          clear: vi.fn(async () => undefined),
+        },
+      },
+    });
+    await screen.findByTestId('money-row-0');
+    fireEvent.click(screen.getByTestId('money-share'));
+    fireEvent.click(screen.getByTestId('money-share-sheet-option-pdf'));
+    expect((await screen.findByTestId('money-share-problem')).textContent).toContain(
+      'Another report is being prepared',
+    );
+    expect(services.invoices.shareFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('customer money pages with Show more and has a Sales by day tab', async () => {
+    const client = fakeClient({
+      misMoney: async (_side: string, q: { page: number }) =>
+        q.page === 0 ? MONEY : { ...MONEY, rows: [{ ...MONEY.rows[0], txnId: 't2' }], page: 1 },
+      misSales: async () => ({
+        from: '2026-12-01',
+        to: '2026-12-31',
+        summary: {
+          count: 4,
+          gross: 686,
+          tax: 50.44,
+          cashTotal: 139,
+          onlineTotal: 0,
+          creditTotal: 547,
+          profit: 55.56,
+          refundCount: 0,
+          refundAmount: 0,
+          netSales: 686,
+        },
+        rows: [
+          {
+            date: '2026-12-31',
+            orderCount: 4,
+            cash: 139,
+            online: 0,
+            credit: 547,
+            grandTotal: 686,
+            tax: 50.44,
+            profit: 55.56,
+            refundCount: 0,
+            refundAmount: 0,
+            netSales: 686,
+          },
+        ],
+        page: 0,
+        size: 50,
+        totalItems: 1,
+      }),
+    });
+    renderScreen(<CustomerMoneyScreen />, { client });
+    expect((await screen.findByTestId('money-figures-now-value')).textContent).toBe('₹ 547.00');
+    fireEvent.click(screen.getByTestId('money-more'));
+    expect(await screen.findByTestId('money-row-1')).toBeTruthy();
+    expect(screen.queryByTestId('money-more')).toBeNull();
+    fireEvent.click(screen.getByTestId('money-tabs-sales'));
+    expect(await screen.findByTestId('money-day-2026-12-31')).toBeTruthy();
+    expect(screen.getByTestId('money-figures-net-value').textContent).toBe('₹ 686.00');
+  });
+
+  it('stock value: filter chips, tap a batch to open it', async () => {
+    const client = fakeClient({
+      misStock: async () => ({
+        summary: {
+          lotCount: 1,
+          onHandQty: 3,
+          costValuation: 765,
+          sellValuation: 885,
+          potentialProfit: 120,
+          lowStockCount: 1,
+          deadStockCount: 0,
+        },
+        rows: [
+          {
+            inventoryId: 'i1',
+            name: 'Atta',
+            onHand: 3,
+            costValue: 765,
+            sellValue: 885,
+            lowStock: true,
+            deadStock: false,
+          },
+        ],
+        page: 0,
+        size: 50,
+        totalItems: 1,
+      }),
+    });
+    renderScreen(<StockValueScreen />, { client });
+    fireEvent.click(await screen.findByTestId('stock-value-row-i1'));
+    expect(navigation.navigate).toHaveBeenCalledWith('ProductDetail', { id: 'i1' });
+    fireEvent.click(screen.getByTestId('stock-value-filter-low'));
+    await waitFor(() =>
+      expect(client.misStock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ lowStockOnly: true }),
+      ),
+    );
+  });
+});
+
+describe('books', () => {
+  it('overview: server balances, latest entries, and the rest on the computer', async () => {
+    const client = fakeClient({
+      accountingTrialBalance: async () => TB,
+      accountingJournals: async () => JOURNALS,
+    });
+    const { services } = renderScreen(<BooksScreen />, { client });
+    expect((await screen.findByTestId('books-balance-1100')).textContent).toBe('₹ 3,009.00 Dr');
+    expect(client.accountingJournals).toHaveBeenCalledWith({ page: 0, size: 10 });
+    fireEvent.click(screen.getByTestId('books-entry-j1'));
+    expect(navigation.navigate).toHaveBeenCalledWith('JournalEntry', { id: 'j1' });
+    fireEvent.click(screen.getByTestId('books-account-1100'));
+    expect(navigation.navigate).toHaveBeenCalledWith(
+      'AccountLedger',
+      expect.objectContaining({ accountId: 'cash', balance: '₹ 3,009.00 Dr' }),
+    );
+    fireEvent.click(screen.getByTestId('books-computer-5'));
+    expect(services.openUrl).toHaveBeenCalledWith('https://stockkart.co.in/dashboard/accounting');
+  });
+
+  it('a plan without accounting shows the server text and the plan line', async () => {
+    const client = fakeClient({
+      accountingTrialBalance: async () => {
+        throw new ServerRefusal(402, 'Accounting is not in your plan', 'FEATURE_NOT_IN_PLAN');
+      },
+    });
+    renderScreen(<BooksScreen />, { client });
+    const notice = await screen.findByTestId('books-error');
+    expect(notice.textContent).toContain('Accounting is not in your plan');
+    expect(notice.textContent).toContain('My Plan');
+  });
+
+  it('entries: dates are widened a day each side; a source chip drops the dates', async () => {
+    const client = fakeClient({ accountingJournals: async () => JOURNALS });
+    renderScreen(<JournalScreen />, { client });
+    expect(await screen.findByTestId('journal-entry-j1')).toBeTruthy();
+    const first = client.accountingJournals.mock.calls[0][0] as { from: string; to: string };
+    expect(first.from < `${first.to}`).toBe(true);
+    expect(first.from.endsWith('-01')).toBe(false);
+    fireEvent.click(screen.getByTestId('journal-filter-SALE'));
+    await waitFor(() =>
+      expect(client.accountingJournals).toHaveBeenLastCalledWith({ sourceType: 'SALE', page: 0 }),
+    );
+    expect(screen.queryByTestId('journal-period')).toBeNull();
+  });
+
+  it('an entry shows its lines with Dr / Cr and the server totals; no Reverse button', async () => {
+    route.params = { id: 'j1' };
+    const client = fakeClient({ accountingJournal: async () => ENTRY });
+    renderScreen(<JournalEntryScreen />, { client });
+    expect((await screen.findByTestId('journal-line-0')).textContent).toContain('₹ 140.00 Dr');
+    expect(screen.getByTestId('journal-line-1').textContent).toContain('₹ 140.00 Cr');
+    expect(screen.getByTestId('journal-entry-totals').textContent).toContain('₹ 140.00');
+    expect(screen.getByTestId('journal-entry-computer').textContent).toContain(
+      'Reverse this entry',
+    );
+  });
+
+  it('ledger lists accounts with entries; an account shows its rows', async () => {
+    const client = fakeClient({
+      accountingTrialBalance: async () => TB,
+      accountingLedger: async () => ({
+        account: {
+          id: 'cash',
+          code: '1100',
+          name: 'Cash in Hand',
+          type: 'ASSET',
+          normalBalance: 'DEBIT',
+        },
+        entries: [
+          {
+            id: 'l1',
+            journalEntryId: 'j1',
+            journalEntryNo: 'JE-000039',
+            sourceType: 'SALE',
+            txnDate: '2026-12-31',
+            postedAt: '2026-12-31T10:26:02Z',
+            debit: 139,
+            credit: 0,
+            balanceAfter: 3009,
+          },
+        ],
+        page: 0,
+        size: 50,
+        totalItems: 1,
+        totalPages: 1,
+      }),
+    });
+    renderScreen(<LedgerScreen />, { client });
+    fireEvent.click(await screen.findByTestId('ledger-account-4100'));
+    expect(navigation.navigate).toHaveBeenCalledWith(
+      'AccountLedger',
+      expect.objectContaining({ accountId: 'sales', balance: '₹ 3,009.00 Cr' }),
+    );
+    route.params = {
+      accountId: 'cash',
+      name: 'Cash in Hand',
+      code: '1100',
+      balance: '₹ 3,009.00 Dr',
+    };
+    renderScreen(<AccountLedgerScreen />, { client });
+    expect((await screen.findByTestId('account-ledger-row-l1')).textContent).toContain(
+      'Balance after: ₹ 3,009.00',
+    );
+    expect(client.accountingLedger).toHaveBeenCalledWith(
+      'cash',
+      expect.objectContaining({ page: 0 }),
+    );
+  });
+
+  it('trial balance: the two server totals and accounts by type, no subtotals', async () => {
+    const client = fakeClient({ accountingTrialBalance: async () => TB });
+    renderScreen(<TrialBalanceScreen />, { client });
+    expect((await screen.findByTestId('trial-total-dr')).textContent).toBe('₹ 3,009.00');
+    expect(client.accountingTrialBalance).toHaveBeenCalledWith(undefined);
+    expect(screen.getByTestId('trial-account-4100').textContent).toContain('₹ 3,009.00 Cr');
+    fireEvent.click(screen.getByTestId('trial-as-of-day'));
+    expect(await screen.findByTestId('trial-day')).toBeTruthy();
+  });
+});
+
+describe('GST returns', () => {
+  it('loads one return; GSTR-1 shares Excel or the portal JSON; HSN issues listed', async () => {
+    const client = fakeClient({
+      gstr1: async () => ({
+        period: '2026-12',
+        b2cs: { summary: { totalTaxableValue: 6122.44 } },
+        hsnIssues: [{ documentNo: 'INV-1', itemName: 'Maggi', hsn: null }],
+      }),
+      gstr3b: async () => ({
+        period: '2026-12',
+        section61: { cgstPayable: 419.35, cgstPaidByCash: 419.35 },
+      }),
+    });
+    const { services } = renderScreen(<GstReturnsScreen />, { client });
+    expect((await screen.findByTestId('gst-b2cs')).textContent).toContain('₹ 6,122.44');
+    expect(client.gstr3b).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('See the lines'));
+    expect(screen.getByTestId('gst-hsn-0').textContent).toBe('INV-1 · Maggi · no HSN');
+    fireEvent.click(screen.getByTestId('gst-share'));
+    fireEvent.click(screen.getByTestId('gst-file-option-gstr1-json'));
+    await waitFor(() =>
+      expect(services.invoices.shareFile).toHaveBeenCalledWith(
+        expect.objectContaining({ url: expect.stringContaining('gstr1-json') }),
+        expect.stringMatching(/^GSTR1_\d{6}\.json$/),
+        'json',
+      ),
+    );
+    fireEvent.click(screen.getByTestId('gst-return-gstr3b'));
+    expect((await screen.findByTestId('gst-cgst')).textContent).toContain('Paid in cash');
+  });
+
+  it('a missing shop state is the server text word for word; share stays off', async () => {
+    const client = fakeClient({
+      gstr1: async () => {
+        throw new ServerRefusal(422, 'Shop state is not configured.', 'GST_CONFIGURATION_MISSING');
+      },
+    });
+    renderScreen(<GstReturnsScreen />, { client });
+    expect((await screen.findByTestId('gst-error')).textContent).toContain(
+      'Shop state is not configured.',
+    );
+    expect(screen.getByTestId('gst-share').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('month labels', () => {
+    expect(monthLabel('2026-12')).toBe('Dec 2026');
+  });
+});

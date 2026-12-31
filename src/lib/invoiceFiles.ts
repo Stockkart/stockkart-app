@@ -6,13 +6,16 @@
  *
  * The file operations are injected (`expoInvoiceFiles.ts` on the phone); this module only holds
  * the order of the steps and the file name rule, so it runs in node tests.
+ *
+ * Wave 4 adds `shareFile`: the same steps for a report file of any type (PDF, Excel, JSON).
  */
+import { FILE_TYPES, type FileType } from './reportFiles';
 
 export interface InvoiceFileSystem {
   /** Downloads `url` (sending `headers`) to a cache file named `fileName`; returns its URI. */
   download(url: string, headers: Record<string, string>, fileName: string): Promise<string>;
-  /** Opens the share sheet for a downloaded PDF. */
-  share(fileUri: string, title: string): Promise<void>;
+  /** Opens the share sheet for a downloaded file (a PDF unless `type` says otherwise). */
+  share(fileUri: string, title: string, type?: { mimeType: string; uti: string }): Promise<void>;
   /** Deletes every downloaded invoice (sign out). */
   clear(): Promise<void>;
 }
@@ -25,6 +28,13 @@ export interface InvoiceFiles {
     source: { url: string; headers: Record<string, string> },
     invoiceNo: string,
     kind?: PdfKind,
+  ): Promise<void>;
+  // --- wave 4: report files ---
+  /** Downloads a report file and opens the share sheet for it, named `fileName`. */
+  shareFile(
+    source: { url: string; headers: Record<string, string> },
+    fileName: string,
+    type: FileType,
   ): Promise<void>;
   clear(): Promise<void>;
 }
@@ -50,6 +60,10 @@ export function invoiceFilesOver(fs: InvoiceFileSystem): InvoiceFiles {
       const name = invoiceFileName(invoiceNo, kind);
       const uri = await fs.download(source.url, source.headers, name);
       await fs.share(uri, name);
+    },
+    async shareFile(source, fileName, type) {
+      const uri = await fs.download(source.url, source.headers, fileName);
+      await fs.share(uri, fileName, FILE_TYPES[type]);
     },
     clear: () => fs.clear(),
   };

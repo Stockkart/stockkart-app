@@ -103,3 +103,8 @@ export function useShopData(): ShopDataContextValue {
   if (!value) throw new Error('useShopData outside ShopDataProvider');
   return value;
 }
+
+/** The shop data when a provider is above, else null (wave 4: the More menu gates pages on it). */
+export function useShopDataIfAny(): ShopDataContextValue | null {
+  return useContext(ShopDataContext);
+}

@@ -35,7 +35,17 @@ export type PhoneScreen =
   | 'ReturnToCustomer'
   | 'ReturnToVendor'
   | 'SellEstimates'
-  | 'Pricing';
+  | 'Pricing'
+  // --- wave 4: reports and accounting ---
+  | 'Analytics'
+  | 'VendorMoney'
+  | 'CustomerMoney'
+  | 'StockValue'
+  | 'Books'
+  | 'Journal'
+  | 'Ledger'
+  | 'TrialBalance'
+  | 'GstReturns';
 
 export interface WebPage {
   /** The web route, opened as `<WEB_URL><path>`. */
@@ -55,6 +65,13 @@ export interface WebPage {
   vertical?: 'cafe';
   /** Shops of this vertical do not have the page (the web hides it for menu-billing shops). */
   notVertical?: 'cafe';
+  /**
+   * The `/shops/me/access` module the page's API needs (`modules.<name>`): off = 403, so the menu
+   * hides the page, as the web does (`platform/shell/src/lib/accessNav.ts`).
+   */
+  module?: string;
+  /** The plan feature the page's API needs (402 without it when the plan rules are enforced). */
+  planFeature?: 'ACCOUNTING';
 }
 
 export const WEB_PAGES: readonly WebPage[] = [
@@ -157,26 +174,96 @@ export const WEB_PAGES: readonly WebPage[] = [
     group: 'webGroup.reminders',
     screen: 'LowStock',
   },
-  // Reports
-  { path: '/dashboard/analytics', label: 'web.analytics', group: 'webGroup.reports' },
-  { path: '/dashboard/mis/vendor-money', label: 'web.misVendor', group: 'webGroup.reports' },
-  { path: '/dashboard/mis/customer-money', label: 'web.misCustomer', group: 'webGroup.reports' },
-  { path: '/dashboard/mis/stock', label: 'web.misStock', group: 'webGroup.reports' },
-  // Accounting & Taxes
-  { path: '/dashboard/accounting', label: 'web.accounting', group: 'webGroup.accounting' },
-  { path: '/dashboard/accounting/journal', label: 'web.journal', group: 'webGroup.accounting' },
-  { path: '/dashboard/accounting/ledger', label: 'web.ledger', group: 'webGroup.accounting' },
+  // Reports (wave 4)
+  {
+    path: '/dashboard/analytics',
+    label: 'web.analytics',
+    group: 'webGroup.reports',
+    screen: 'Analytics',
+    module: 'analytics',
+  },
+  {
+    path: '/dashboard/mis/vendor-money',
+    label: 'web.misVendor',
+    group: 'webGroup.reports',
+    screen: 'VendorMoney',
+    module: 'mis',
+  },
+  {
+    path: '/dashboard/mis/customer-money',
+    label: 'web.misCustomer',
+    group: 'webGroup.reports',
+    screen: 'CustomerMoney',
+    module: 'mis',
+  },
+  {
+    path: '/dashboard/mis/stock',
+    label: 'web.misStock',
+    group: 'webGroup.reports',
+    screen: 'StockValue',
+    module: 'mis',
+  },
+  // Accounting & Taxes (wave 4)
+  {
+    path: '/dashboard/accounting',
+    label: 'web.accounting',
+    group: 'webGroup.accounting',
+    screen: 'Books',
+    module: 'accounting',
+    planFeature: 'ACCOUNTING',
+  },
+  {
+    path: '/dashboard/accounting/journal',
+    label: 'web.journal',
+    group: 'webGroup.accounting',
+    screen: 'Journal',
+    module: 'accounting',
+    planFeature: 'ACCOUNTING',
+  },
+  {
+    path: '/dashboard/accounting/ledger',
+    label: 'web.ledger',
+    group: 'webGroup.accounting',
+    screen: 'Ledger',
+    module: 'accounting',
+    planFeature: 'ACCOUNTING',
+  },
+  {
+    path: '/dashboard/accounting/vendors',
+    label: 'web.accountingVendors',
+    group: 'webGroup.accounting',
+    module: 'accounting',
+    planFeature: 'ACCOUNTING',
+  },
+  {
+    path: '/dashboard/accounting/customers',
+    label: 'web.accountingCustomers',
+    group: 'webGroup.accounting',
+    module: 'accounting',
+    planFeature: 'ACCOUNTING',
+  },
   {
     path: '/dashboard/accounting/trial-balance',
     label: 'web.trialBalance',
     group: 'webGroup.accounting',
+    screen: 'TrialBalance',
+    module: 'accounting',
+    planFeature: 'ACCOUNTING',
   },
   {
     path: '/dashboard/accounting/chart-of-accounts',
     label: 'web.chartOfAccounts',
     group: 'webGroup.accounting',
+    module: 'accounting',
+    planFeature: 'ACCOUNTING',
   },
-  { path: '/dashboard/taxes', label: 'web.taxes', group: 'webGroup.accounting' },
+  {
+    path: '/dashboard/taxes',
+    label: 'web.taxes',
+    group: 'webGroup.accounting',
+    screen: 'GstReturns',
+    module: 'taxes',
+  },
   // HR
   { path: '/dashboard/hr/employees', label: 'web.employees', group: 'webGroup.hr' },
   { path: '/dashboard/hr/attendance', label: 'web.attendance', group: 'webGroup.hr' },
@@ -287,14 +374,19 @@ export interface MenuGroup {
  * The More menu for a shop of `verticalId`: every web page in the web's groups and order, except
  * the ones a tab already does. A page with a phone screen opens it; the rest open the web (still
  * waiting for its wave, or computer-only). A cafe shop's Scan and Sell is listed too: its billing
- * is on the computer for now.
+ * is on the computer for now. `opens` (wave 4) leaves out pages this user cannot open (a module
+ * or plan the server would refuse); without it every page is listed.
  */
-export function menuGroups(verticalId: string): MenuGroup[] {
+export function menuGroups(
+  verticalId: string,
+  opens: (page: WebPage) => boolean = () => true,
+): MenuGroup[] {
   const isCafe = verticalId === 'cafe';
   const groups: MenuGroup[] = [];
   for (const page of WEB_PAGES) {
     if (page.vertical && page.vertical !== verticalId) continue;
     if (page.notVertical && page.notVertical === verticalId) continue;
+    if (!opens(page)) continue;
     const onTab = page.phone !== undefined && !(isCafe && page.phone === 'Sell');
     if (onTab) continue;
     const target: MenuTarget = page.screen

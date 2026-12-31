@@ -18,6 +18,17 @@ import { CustomersScreen } from '../features/contacts/CustomersScreen';
 import { VendorDetailScreen } from '../features/contacts/VendorDetailScreen';
 import { VendorFormScreen } from '../features/contacts/VendorFormScreen';
 import { VendorsScreen } from '../features/contacts/VendorsScreen';
+// --- wave 4: reports and accounting ---
+import { AnalyticsReportScreen } from '../features/reports/AnalyticsReportScreen';
+import { AnalyticsScreen } from '../features/reports/AnalyticsScreen';
+import { BooksScreen } from '../features/reports/BooksScreen';
+import { GstReturnsScreen } from '../features/reports/GstReturnsScreen';
+import { JournalEntryScreen, JournalScreen } from '../features/reports/JournalScreens';
+import { AccountLedgerScreen, LedgerScreen } from '../features/reports/LedgerScreens';
+import { CustomerMoneyScreen, VendorMoneyScreen } from '../features/reports/MoneyReportScreen';
+import { StockValueScreen } from '../features/reports/StockValueScreen';
+import { TrialBalanceScreen } from '../features/reports/TrialBalanceScreen';
+// --- end wave 4 ---
 import { CreditDetailScreen } from '../features/credit/CreditDetailScreen';
 import { CreditScreen } from '../features/credit/CreditScreen';
 import { RecordPaymentScreen } from '../features/credit/RecordPaymentScreen';
@@ -205,6 +216,20 @@ export function RootNavigator() {
               <Stack.Screen name="EstimateEdit" component={EstimateEditScreen} />
               <Stack.Screen name="Pricing" component={PricingScreen} />
               <Stack.Screen name="PriceEdit" component={PriceEditScreen} />
+              {/* --- wave 4: reports and accounting --- */}
+              <Stack.Screen name="Analytics" component={AnalyticsScreen} />
+              <Stack.Screen name="AnalyticsReport" component={AnalyticsReportScreen} />
+              <Stack.Screen name="VendorMoney" component={VendorMoneyScreen} />
+              <Stack.Screen name="CustomerMoney" component={CustomerMoneyScreen} />
+              <Stack.Screen name="StockValue" component={StockValueScreen} />
+              <Stack.Screen name="Books" component={BooksScreen} />
+              <Stack.Screen name="Journal" component={JournalScreen} />
+              <Stack.Screen name="JournalEntry" component={JournalEntryScreen} />
+              <Stack.Screen name="Ledger" component={LedgerScreen} />
+              <Stack.Screen name="AccountLedger" component={AccountLedgerScreen} />
+              <Stack.Screen name="TrialBalance" component={TrialBalanceScreen} />
+              <Stack.Screen name="GstReturns" component={GstReturnsScreen} />
+              {/* --- end wave 4 --- */}
             </Stack.Navigator>
           </StockDraftProvider>
         </BillProvider>

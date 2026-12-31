@@ -124,4 +124,21 @@ describe('transport', () => {
       ).reason,
     ).toBe('TIMEOUT');
   });
+
+  // --- wave 4: busy answers ---
+  it('a busy 503 keeps its Retry-After', async () => {
+    const { fetch } = fakeFetch(
+      () =>
+        new Response(JSON.stringify({ success: false, error: 'Analytics are busy right now.' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '10' },
+        }),
+    );
+    const error = await createTransport(fetch)
+      .send('GET', 'https://api.test/analytics/sales', {}, undefined)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NotReachable);
+    expect((error as NotReachable).status).toBe(503);
+    expect((error as NotReachable).retryAfterSeconds).toBe(10);
+  });
 });

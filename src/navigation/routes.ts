@@ -18,6 +18,8 @@ import type {
   VendorFull,
 } from '../api/contracts';
 import type { CountBill } from '../features/sales/countBill';
+import type { AnalyticsKind } from '../features/reports/analyticsView';
+import type { Period } from '../lib/reportPeriod';
 
 export type TabParams = {
   Home: undefined;
@@ -95,6 +97,22 @@ export type RootParams = {
   EstimateEdit: { id: string };
   Pricing: undefined;
   PriceEdit: { item: InventoryItem };
+
+  // --- wave 4: reports and accounting (read-only) ---
+  Analytics: undefined;
+  /** One analytics report, opened from the hub with its period. */
+  AnalyticsReport: { kind: AnalyticsKind; period: Period };
+  VendorMoney: undefined;
+  CustomerMoney: undefined;
+  StockValue: undefined;
+  Books: undefined;
+  Journal: undefined;
+  JournalEntry: { id: string };
+  Ledger: undefined;
+  /** `balance` is the server's balance text when the opener had it (trial balance row). */
+  AccountLedger: { accountId: string; name: string; code: string; balance?: string };
+  TrialBalance: undefined;
+  GstReturns: undefined;
 };
 
 export type RootNavigation = NativeStackNavigationProp<RootParams>;

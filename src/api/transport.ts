@@ -37,6 +37,8 @@ export class NotReachable extends Error {
   readonly kind = 'not_reachable' as const;
   readonly reason: NotReachableReason;
   readonly status: number | undefined;
+  /** A 503's `Retry-After` in seconds (the server is busy for a moment), when it sent one. */
+  retryAfterSeconds: number | undefined;
 
   constructor(reason: NotReachableReason, status?: number, cause?: unknown) {
     super(`server not reachable (${reason}${status ? ` ${status}` : ''})`);
@@ -140,7 +142,9 @@ export function createTransport(fetchImpl: FetchLike = defaultFetch()): Transpor
       }
 
       if (response.status >= 500) {
-        throw new NotReachable('SERVER_ERROR', response.status);
+        const failure = new NotReachable('SERVER_ERROR', response.status);
+        failure.retryAfterSeconds = retryAfterOf(response);
+        throw failure;
       }
 
       let payload: unknown;
@@ -203,6 +207,12 @@ function errorCode(payload: unknown): string | undefined {
   }
   const code = (data as { code?: unknown }).code;
   return typeof code === 'string' ? code : undefined;
+}
+
+/** `Retry-After` in whole seconds (the server sends seconds, `HeavyKind.retryAfterSeconds`). */
+function retryAfterOf(response: Response): number | undefined {
+  const value = Number(response.headers?.get?.('Retry-After'));
+  return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
 function isAbort(error: unknown): boolean {

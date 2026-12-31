@@ -46,4 +46,28 @@ describe('invoiceFiles', () => {
     expect(fs.share).not.toHaveBeenCalled();
     expect(isUnauthorizedDownload(new Error('status 500'))).toBe(false);
   });
+
+  // --- wave 4: report files ---
+  it('shares a report file with its own type', async () => {
+    const fs = {
+      download: vi.fn(async () => 'file:///cache/invoices/stock-2026-12-31.xlsx'),
+      share: vi.fn(async () => undefined),
+      clear: vi.fn(async () => undefined),
+    };
+    await invoiceFilesOver(fs).shareFile(
+      { url: 'https://x/mis/stock/excel', headers: {} },
+      'stock-2026-12-31.xlsx',
+      'xlsx',
+    );
+    expect(fs.download).toHaveBeenCalledWith(
+      'https://x/mis/stock/excel',
+      {},
+      'stock-2026-12-31.xlsx',
+    );
+    expect(fs.share).toHaveBeenCalledWith(
+      'file:///cache/invoices/stock-2026-12-31.xlsx',
+      'stock-2026-12-31.xlsx',
+      expect.objectContaining({ uti: 'org.openxmlformats.spreadsheetml.sheet' }),
+    );
+  });
 });

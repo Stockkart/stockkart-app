@@ -1415,3 +1415,498 @@ export interface CreateCorrectionRequest {
   vendorId?: string;
   vendorName?: string;
 }
+
+// ======================================================================================
+// --- wave 4: reports and accounting (read-only). Field names copied from the Java DTOs on
+// inventory-api `main` (2dffc498); only the fields the phone reads. Money is a JSON number.
+// ======================================================================================
+
+// --- plan: `platform/access/src/plan-entitlements.ts` (`ShopEntitlementsResponse`) ---
+
+/** (`GET /plans/shop/entitlements`) The parts wave 4 reads; adds to `ShopEntitlements` (wave 6). */
+export interface ShopEntitlements {
+  enforcement?: 'OFF' | 'LOG_ONLY' | 'ENFORCE' | null;
+}
+
+// --- analytics: `core/analytics/src/model/*.ts` (`*AnalyticsResponse`) ---
+
+/** UTC instants; the end is inclusive. */
+export interface AnalyticsPeriodQuery {
+  startDate: string;
+  endDate: string;
+}
+
+export interface RevenueSummary {
+  totalRevenue: number;
+  totalPurchases: number;
+  averageOrderValue: number;
+  totalTax: number;
+  totalDiscount: number;
+}
+
+export interface SalesAnalytics {
+  summary: RevenueSummary;
+  topProducts?: Array<{
+    inventoryId: string;
+    productName: string;
+    companyName?: string | null;
+    totalQuantitySold: number;
+    totalRevenue: number;
+    numberOfSales: number;
+  }> | null;
+  periodComparison?: {
+    revenueChangePercent?: number | null;
+    purchaseCountChangePercent?: number | null;
+  } | null;
+}
+
+export interface ProductProfit {
+  inventoryId: string;
+  productName: string;
+  companyName?: string | null;
+  totalQuantitySold: number;
+  totalRevenue: number;
+  totalCost: number;
+  grossProfit: number;
+  marginPercent: number;
+}
+
+export interface ProfitAnalytics {
+  totalRevenue: number;
+  totalCost: number;
+  totalGrossProfit: number;
+  overallMarginPercent: number;
+  totalItemsSold: number;
+  totalPurchases: number;
+  lowMarginProducts?: ProductProfit[] | null;
+  meta?: { lowMarginThreshold?: number } | null;
+}
+
+export type InventoryAnalyticsList =
+  | 'lowStockItems'
+  | 'notSellingItems'
+  | 'deadStockItems'
+  | 'expiringSoonItems'
+  | 'expiredItems';
+
+export interface InventoryAnalyticsRow {
+  inventoryId: string;
+  productName: string;
+  companyName?: string | null;
+  currentCount: number;
+  daysSinceReceived?: number | null;
+  daysUntilExpiry?: number | null;
+  costValue?: number | null;
+  expiryDate?: string | null;
+}
+
+export interface InventoryAnalytics {
+  summary: {
+    totalProducts: number;
+    lowStockProducts: number;
+    expiredProducts: number;
+    expiringSoonProducts: number;
+    deadStockProducts: number;
+    totalCostValue: number;
+    totalRetailValue: number;
+    totalPotentialProfit: number;
+  };
+  lowStockItems?: InventoryAnalyticsRow[] | null;
+  notSellingItems?: InventoryAnalyticsRow[] | null;
+  deadStockItems?: InventoryAnalyticsRow[] | null;
+  expiringSoonItems?: InventoryAnalyticsRow[] | null;
+  expiredItems?: InventoryAnalyticsRow[] | null;
+  listTotals?: Partial<Record<InventoryAnalyticsList, number>> | null;
+}
+
+export interface VendorAnalytics {
+  totalVendors: number;
+  totalInventoryValue: number;
+  totalRevenue: number;
+  totalExpiredStockValue: number;
+  top3VendorRevenuePercentage?: number | null;
+  vendorRevenueAnalytics?: Array<{
+    vendorId: string;
+    vendorName?: string | null;
+    totalRevenue: number;
+    grossProfit: number;
+    marginPercent: number;
+    totalItemsSold: number;
+  }> | null;
+}
+
+export interface CustomerAnalytics {
+  summary: {
+    totalCustomers: number;
+    newCustomers: number;
+    returningCustomers: number;
+    averageSpendPerCustomer: number;
+  };
+  topCustomers?: Array<{
+    customerId?: string | null;
+    customerName?: string | null;
+    customerPhone?: string | null;
+    totalPurchases: number;
+    totalRevenue: number;
+    purchaseCountInPeriod?: number | null;
+  }> | null;
+  meta?: { totalPurchases?: number } | null;
+}
+
+export interface ProductAnalytics {
+  summary?: {
+    quantitySold?: number | null;
+    revenue?: number | null;
+    numberOfBills?: number | null;
+    averagePrice?: number | null;
+  } | null;
+  /** Top products, then an "Other (n)" row whose `productId` is null. */
+  products?: Array<{
+    productId?: string | null;
+    name: string;
+    quantitySold: number;
+    revenue: number;
+    numberOfSales: number;
+  }> | null;
+}
+
+// --- MIS: `core/mis/src/api/mis.api.ts`, `core/mis/src/model/types.ts` (`Mis*ReportResponse`) ---
+
+export type MisMoneyFilter =
+  | 'ALL'
+  | 'HAS_CASH'
+  | 'HAS_ONLINE'
+  | 'HAS_CREDIT'
+  | 'FULLY_PAID'
+  | 'MIXED';
+
+/** Days `yyyy-MM-dd`, `to` included; `size` is capped at 200 by the server. */
+export interface MisMoneyQuery {
+  from: string;
+  to: string;
+  /** `PURCHASE,PAYMENT,RETURN,CREDIT_CHARGE` (vendor) or `SALE,COLLECTION,REFUND,CREDIT_CHARGE`. */
+  txnTypes?: string[];
+  q?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface MisMoneyRow {
+  txnId: string;
+  txnType: string;
+  txnTypeLabel?: string | null;
+  partyId?: string | null;
+  partyName?: string | null;
+  txnDate: string;
+  refNo?: string | null;
+  againstRefNo?: string | null;
+  totalAmount: number;
+  cashAmount: number;
+  onlineAmount: number;
+  creditAmount: number;
+  balanceAfter: number;
+  opening: boolean;
+}
+
+export interface MisMoneySummary {
+  openingBalanceTotal: number;
+  periodCashTotal: number;
+  periodOnlineTotal: number;
+  periodCreditTotal: number;
+  periodPurchaseOrSaleTotal: number;
+  /** Today's balance, not the balance at `to`. */
+  currentBalanceTotal: number;
+}
+
+export interface MisMoneyReport {
+  from: string;
+  to: string;
+  summary: MisMoneySummary;
+  rows: MisMoneyRow[];
+  page: number;
+  size: number;
+  totalItems: number;
+}
+
+export interface MisSalesQuery {
+  from: string;
+  to: string;
+  page?: number;
+  size?: number;
+}
+
+export interface MisSalesRow {
+  date: string;
+  orderCount: number;
+  cash: number;
+  online: number;
+  credit: number;
+  grandTotal: number;
+  tax: number;
+  profit: number;
+  refundCount: number;
+  refundAmount: number;
+  netSales: number;
+}
+
+export interface MisSalesReport {
+  from: string;
+  to: string;
+  summary: {
+    count: number;
+    gross: number;
+    tax: number;
+    cashTotal: number;
+    onlineTotal: number;
+    creditTotal: number;
+    profit: number;
+    refundCount: number;
+    refundAmount: number;
+    netSales: number;
+  };
+  rows: MisSalesRow[];
+  page: number;
+  size: number;
+  totalItems: number;
+}
+
+export interface MisStockQuery {
+  q?: string;
+  lowStockOnly?: boolean;
+  deadStockOnly?: boolean;
+  page?: number;
+  size?: number;
+}
+
+export interface MisStockRow {
+  inventoryId: string;
+  name: string;
+  barcode?: string | null;
+  lotId?: string | null;
+  onHand: number;
+  costValue: number;
+  sellValue: number;
+  lowStock: boolean;
+  deadStock: boolean;
+}
+
+export interface MisStockReport {
+  summary: {
+    lotCount: number;
+    onHandQty: number;
+    costValuation: number;
+    sellValuation: number;
+    potentialProfit: number;
+    lowStockCount: number;
+    deadStockCount: number;
+  };
+  rows: MisStockRow[];
+  page: number;
+  size: number;
+  totalItems: number;
+}
+
+export type MisReport = 'vendor-money' | 'customer-money' | 'sales' | 'stock';
+export type MisFileKind = 'pdf' | 'excel';
+
+// --- accounting: `core/accounting/src/api/accounting.api.ts` (`*Response` DTOs) ---
+
+export type AccountType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE';
+export type NormalBalance = 'DEBIT' | 'CREDIT';
+export type JournalStatus = 'POSTED' | 'REVERSED' | 'VOID';
+export type JournalSource =
+  | 'OPENING_BALANCE'
+  | 'VENDOR_PURCHASE_INVOICE'
+  | 'VENDOR_PURCHASE_RETURN'
+  | 'SALE'
+  | 'SALES_RETURN'
+  | 'CUSTOMER_SETTLEMENT'
+  | 'VENDOR_PAYMENT'
+  | 'VENDOR_CREDIT_CHARGE'
+  | 'CUSTOMER_CREDIT_CHARGE'
+  | 'PAYROLL_RUN'
+  | 'STAFF_ADVANCE'
+  | 'SALARY_PAYMENT'
+  | 'INVENTORY_CORRECTION'
+  | 'MANUAL'
+  | 'REVERSAL';
+
+export interface AccountingAccount {
+  id: string;
+  code: string;
+  name: string;
+  type: AccountType;
+  normalBalance: NormalBalance;
+}
+
+/** (`TrialBalanceResponse.Row`) At most one of the two balances is above 0. */
+export interface TrialBalanceRow {
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  accountType: AccountType;
+  normalBalance: NormalBalance;
+  debitTurnover: number;
+  creditTurnover: number;
+  debitBalance: number;
+  creditBalance: number;
+}
+
+export interface TrialBalance {
+  asOf: string;
+  rows: TrialBalanceRow[];
+  totalDebit: number;
+  totalCredit: number;
+}
+
+export interface JournalLine {
+  lineIndex: number;
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  debit: number;
+  credit: number;
+  partyDisplayName?: string | null;
+  memo?: string | null;
+}
+
+export interface JournalEntry {
+  id: string;
+  entryNo: string;
+  txnDate: string;
+  postedAt: string;
+  sourceType: JournalSource;
+  status: JournalStatus;
+  reversesEntryId?: string | null;
+  reversedByEntryId?: string | null;
+  narration?: string | null;
+  lines: JournalLine[];
+  totalDebit: number;
+  totalCredit: number;
+}
+
+export interface JournalEntriesPage {
+  entries: JournalEntry[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface LedgerRow {
+  id: string;
+  journalEntryId: string;
+  journalEntryNo: string;
+  sourceType: JournalSource;
+  txnDate: string;
+  postedAt: string;
+  debit: number;
+  credit: number;
+  /** The account's all-time balance right after this row, in its normal-balance sign. */
+  balanceAfter: number;
+  partyDisplayName?: string | null;
+  narration?: string | null;
+}
+
+export interface LedgerPage {
+  account: AccountingAccount;
+  entries: LedgerRow[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+// --- taxes: `core/taxation/src/model/*.ts` (`Gstr1ReportResponse`, `Gstr2…`, `Gstr3b…`) ---
+
+export interface GstHsnIssue {
+  documentNo: string;
+  itemName: string;
+  hsn?: string | null;
+}
+
+export interface GstHsnSummary {
+  noOfHsn: number;
+  totalTaxableValue: number;
+  totalIntegratedTax: number;
+  totalCentralTax: number;
+  totalStateUtTax: number;
+}
+
+export interface Gstr1Report {
+  period: string;
+  shopGstin?: string | null;
+  'b2b,sez,de'?: {
+    summary?: {
+      noOfRecipients: number;
+      noOfInvoices: number;
+      totalInvoiceValue: number;
+      taxableValue: number;
+    } | null;
+  } | null;
+  b2cl?: { summary?: { noOfInvoices: number; totalTaxableValue: number } | null } | null;
+  b2cs?: { summary?: { totalTaxableValue: number } | null } | null;
+  cdnr?: { summary?: { noOfNotes: number; totalTaxableValue: number } | null } | null;
+  cdnur?: { summary?: { noOfNotes: number; totalTaxableValue: number } | null } | null;
+  'hsn(b2b)'?: { summary?: GstHsnSummary | null } | null;
+  'hsn(b2c)'?: { summary?: GstHsnSummary | null } | null;
+  docs?: { summary?: { totalNumber: number; cancelled: number } | null } | null;
+  hsnIssues?: GstHsnIssue[] | null;
+}
+
+export interface Gstr2Summary {
+  noOfSuppliers?: number | null;
+  noOfInvoices?: number | null;
+  totalInvoiceValue: number;
+  taxableValue: number;
+  integratedTaxPaid: number;
+  centralTaxPaid: number;
+  stateUtTaxPaid: number;
+}
+
+export interface Gstr2Report {
+  period: string;
+  b2b?: { summary?: Gstr2Summary | null } | null;
+  b2bur?: { summary?: Gstr2Summary | null } | null;
+  hsnsum?: { summary?: Gstr2Summary | null } | null;
+}
+
+/** Every amount a JSON number or null (`Double` on the server). */
+export interface Gstr3bReport {
+  period: string;
+  legalName?: string | null;
+  section31?: Partial<
+    Record<
+      | 'outwardTaxableValue'
+      | 'outwardTaxableIgst'
+      | 'outwardTaxableCgst'
+      | 'outwardTaxableSgst'
+      | 'zeroRatedValue'
+      | 'nilExemptValue',
+      number | null
+    >
+  > | null;
+  interStateSupplies?: Array<{ placeOfSupply: string }> | null;
+  section4?: Partial<
+    Record<'itcOtherIgst' | 'itcOtherCgst' | 'itcOtherSgst', number | null>
+  > | null;
+  section61?: Partial<
+    Record<
+      | 'igstPayable'
+      | 'igstPaidByItc'
+      | 'igstPaidByCash'
+      | 'cgstPayable'
+      | 'cgstPaidByItcIgst'
+      | 'cgstPaidByItcCgst'
+      | 'cgstPaidByItcSgst'
+      | 'cgstPaidByCash'
+      | 'sgstPayable'
+      | 'sgstPaidByItcIgst'
+      | 'sgstPaidByItcCgst'
+      | 'sgstPaidByItcSgst'
+      | 'sgstPaidByCash'
+      | 'cessPayable',
+      number | null
+    >
+  > | null;
+}

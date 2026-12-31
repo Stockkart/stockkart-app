@@ -3,22 +3,24 @@
 The phone app for shop owners and counter staff. It does the daily counter work on the phone and
 leaves setup, bulk entry and reports to the web app.
 
-| Tab                       | What it does                                                                                                                                               | API                                                                    |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Home                      | Sales, bills and average bill today, change from yesterday, last 7 days, low stock                                                                         | `GET /dashboard`                                                       |
-| Sell                      | Camera scan or search, bill with − / +, customer, Cash / UPI / Credit, share invoice PDF                                                                   | `/inventory/search`, `/cart/*`, `/invoices/{id}/pdf`                   |
-| Products                  | Search by name, company or barcode; stock, prices, batch, expiry, HSN, GST                                                                                 | `/inventory/search`, `GET /inventory/{id}`                             |
-| Credit                    | Customers who owe, their entries, record a payment                                                                                                         | `/credit/accounts`, `/credit/settlement`                               |
-| More                      | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)                                                                     | `/users/me/shops`, `/users/me/active-shop`                             |
-| More → Customers          | Search, detail with what they owe, Sell to this customer, new / edit                                                                                       | `/customers`, `/credit/accounts`                                       |
-| More → Vendors            | Search, All / You owe, detail with recent entries, Pay vendor, new / edit                                                                                  | `/vendors`, `/credit/accounts`, `/credit/settlement`                   |
-| More → Reminders          | To do / Done / All, expiry summary, mark done, remind me again, new / edit                                                                                 | `/reminders/*`                                                         |
-| More → Low stock          | Products at or below their alert level, critical first, Set alert                                                                                          | `/inventory/low-stock`, `PUT /inventory/{id}`                          |
-| More → Team               | People (role in this shop, workers apart); owner only: invite someone, invites sent, join requests with Approve / Reject                                   | `/shops/{id}/users`, `/shops/{id}/invitations`, `/shops/join-requests` |
-| More → My Invitations     | Invitations sent to me, Accept (also on the shop picker)                                                                                                   | `/users/invitations`, `/invitations/{id}/accept`                       |
-| More → My Plan            | Current plan, this month's usage, what the plan includes, plan cards; paying opens the web's payment page in the browser; a plan-expired refusal offers it | `/plans/shop/status`, `/plans`, `/plans/shop/entitlements`             |
-| More → Referrals & Wallet | Referral code with Share invite link, rewards, wallet balance and activity                                                                                 | `/referrals/me`, `/referrals/rewards`, `/plans/shop/wallet`            |
-| More → Profile            | Shop details; the owner edits tagline and address                                                                                                          | `GET` / `PATCH /shops/active-shop`                                     |
+| Tab                                | What it does                                                                                                                                               | API                                                                    |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Home                               | Sales, bills and average bill today, change from yesterday, last 7 days, low stock                                                                         | `GET /dashboard`                                                       |
+| Sell                               | Camera scan or search, bill with − / +, customer, Cash / UPI / Credit, share invoice PDF                                                                   | `/inventory/search`, `/cart/*`, `/invoices/{id}/pdf`                   |
+| Products                           | Search by name, company or barcode; stock, prices, batch, expiry, HSN, GST                                                                                 | `/inventory/search`, `GET /inventory/{id}`                             |
+| Credit                             | Customers who owe, their entries, record a payment                                                                                                         | `/credit/accounts`, `/credit/settlement`                               |
+| More                               | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)                                                                     | `/users/me/shops`, `/users/me/active-shop`                             |
+| More → Reports (wave 4)            | Analytics (6 reports, one at a time), Vendor money, Customer money + Sales by day, Stock value; share as PDF or Excel                                      | `/analytics/*`, `/mis/*`                                               |
+| More → Accounting & Taxes (wave 4) | Books (balances, latest entries), Entries + entry detail, Ledger, Trial balance, GST returns (GSTR-1/2/3B summaries, share Excel / portal JSON); read-only | `/accounting/*`, `/taxation/gstr*`, `/plans/shop/entitlements`         |
+| More → Customers                   | Search, detail with what they owe, Sell to this customer, new / edit                                                                                       | `/customers`, `/credit/accounts`                                       |
+| More → Vendors                     | Search, All / You owe, detail with recent entries, Pay vendor, new / edit                                                                                  | `/vendors`, `/credit/accounts`, `/credit/settlement`                   |
+| More → Reminders                   | To do / Done / All, expiry summary, mark done, remind me again, new / edit                                                                                 | `/reminders/*`                                                         |
+| More → Low stock                   | Products at or below their alert level, critical first, Set alert                                                                                          | `/inventory/low-stock`, `PUT /inventory/{id}`                          |
+| More → Team                        | People (role in this shop, workers apart); owner only: invite someone, invites sent, join requests with Approve / Reject                                   | `/shops/{id}/users`, `/shops/{id}/invitations`, `/shops/join-requests` |
+| More → My Invitations              | Invitations sent to me, Accept (also on the shop picker)                                                                                                   | `/users/invitations`, `/invitations/{id}/accept`                       |
+| More → My Plan                     | Current plan, this month's usage, what the plan includes, plan cards; paying opens the web's payment page in the browser; a plan-expired refusal offers it | `/plans/shop/status`, `/plans`, `/plans/shop/entitlements`             |
+| More → Referrals & Wallet          | Referral code with Share invite link, rewards, wallet balance and activity                                                                                 | `/referrals/me`, `/referrals/rewards`, `/plans/shop/wallet`            |
+| More → Profile                     | Shop details; the owner edits tagline and address                                                                                                          | `GET` / `PATCH /shops/active-shop`                                     |
 
 More lists the whole web menu. These pages open phone screens; the rest still open the website.
 
@@ -102,3 +104,9 @@ type, and hand-entered vendor charges or write-offs. In Team and plan: paying in
 web's payment page opens in the browser), changing a member's role or removing a member, Access
 control, WhatsApp Marketing (the web page is a preview with no send), and the Profile tabs other
 than Shop. These stay on the computer; see the spec's decisions for why.
+
+Reports and accounting stay read-only on the phone (wave 4). These open the website instead:
+manual journal entries and templates, Reverse, Opening balances, chart-of-accounts changes,
+Rebuild books, Profit & loss, Balance sheet, GST line-by-line tables, analytics charts and
+drill-downs, and MIS full tables. Analytics and accounting have no file export on the server, so
+they have no Share.
