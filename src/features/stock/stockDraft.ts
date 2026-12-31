@@ -37,6 +37,7 @@ import type {
   ParsedBill,
   ProductSuggestion,
   PurchasePreview,
+  PurchasePreviewLine,
   PurchasePreviewRequest,
   TaxTreatment,
   UpsertEntryEstimate,
@@ -324,6 +325,117 @@ export function draftToPreview(
     items: lines.map((l) => lineToItem(l, ctx, { basic: isBasic(draft) })),
     ...chargeFields(draft),
   };
+}
+
+/** The keys of the lines the preview request carries, in the order they are sent. */
+export function previewLineKeys(draft: StockDraft): string[] {
+  return draft.lines.filter(previewable).map((l) => l.key);
+}
+
+/**
+ * The server's amount and GST for each line, by line key. `keys` are the lines the answered
+ * preview request carried ({@link previewLineKeys} at the time it was asked); nothing is returned
+ * when the server sent no per-line amounts or a different number of them, so an amount is never
+ * shown against the wrong product.
+ */
+export function lineAmounts(
+  keys: readonly string[],
+  preview: PurchasePreview | null,
+): Record<string, PurchasePreviewLine> {
+  const lines = preview?.lines;
+  if (!lines || lines.length !== keys.length) return {};
+  const out: Record<string, PurchasePreviewLine> = {};
+  keys.forEach((key, i) => {
+    out[key] = lines[i];
+  });
+  return out;
+}
+
+/**
+ * The preview request for one line alone (its amount on the product screen): the entry's vendor
+ * and GST choice, no charges. Null until the line has a name and a quantity.
+ */
+export function linePreviewRequest(
+  draft: StockDraft,
+  line: DraftLine,
+  ctx: DraftContext,
+): PurchasePreviewRequest | null {
+  return draftToPreview(
+    { ...draft, lines: [line], shipping: '', other: '', discount: '', roundOff: '' },
+    ctx,
+  );
+}
+
+/** Nothing has been typed or picked on the line: it is still as `emptyLine` made it. */
+export function isBlankLine(line: DraftLine, fields: readonly SchemaField[] = []): boolean {
+  if (line.productId) return false;
+  const blank = emptyLine(fields);
+  const text: Array<keyof DraftLine> = [
+    'name',
+    'barcode',
+    'companyName',
+    'location',
+    'count',
+    'unitsPerPack',
+    'cost',
+    'selling',
+    'ptr',
+    'mrp',
+    'hsn',
+    'gstRate',
+  ];
+  if (text.some((k) => String(line[k] ?? '').trim() !== '')) return false;
+  return Object.keys(line.vertical).every(
+    (k) => (line.vertical[k] ?? '').trim() === (blank.vertical[k] ?? ''),
+  );
+}
+
+/** A line taken off the entry, with where it was, so it can be put back (Undo). */
+export interface RemovedLine {
+  line: DraftLine;
+  index: number;
+}
+
+export function removeLine(
+  draft: StockDraft,
+  key: string,
+): { draft: StockDraft; removed: RemovedLine | null } {
+  const index = draft.lines.findIndex((l) => l.key === key);
+  if (index < 0) return { draft, removed: null };
+  return {
+    draft: { ...draft, lines: draft.lines.filter((l) => l.key !== key) },
+    removed: { line: draft.lines[index], index },
+  };
+}
+
+/** Puts a removed line back where it was (at the end when the entry got shorter meanwhile). */
+export function restoreLine(draft: StockDraft, removed: RemovedLine): StockDraft {
+  if (draft.lines.some((l) => l.key === removed.line.key)) return draft;
+  const lines = [...draft.lines];
+  lines.splice(Math.min(removed.index, lines.length), 0, removed.line);
+  return { ...draft, lines };
+}
+
+/** The fields the product screen always shows; a problem on any other field is under "More details". */
+const MAIN_FIELDS = new Set([
+  'name',
+  'count',
+  'costPrice',
+  'sellingPrice',
+  'priceToRetail',
+  'sgst',
+]);
+
+/** The problems whose field sits under "More details" on the product screen. */
+export function problemsInMore(
+  problems: readonly StockItemProblem[],
+  pricing: PricingStyle,
+): StockItemProblem[] {
+  return problems.filter((p) => {
+    if (p.field === 'baseUnit') return p.code !== 'packaging.unitMissing';
+    if (p.field === 'maximumRetailPrice') return pricing !== 'full';
+    return !MAIN_FIELDS.has(p.field);
+  });
 }
 
 export type DraftProblem =

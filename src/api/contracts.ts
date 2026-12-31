@@ -640,6 +640,16 @@ export interface PurchasePreview {
   invoiceTotal: number;
   productCount?: number | null;
   totalQuantity?: number | null;
+  /** One entry per item sent, in the same order: the server's amount and GST for that line. */
+  lines?: PurchasePreviewLine[] | null;
+}
+
+export interface PurchasePreviewLine {
+  /** The line's amount before GST. */
+  taxable: number;
+  ratePct?: number | null;
+  /** The line's GST. */
+  tax: number;
 }
 
 export interface VendorInvoiceHeader {
