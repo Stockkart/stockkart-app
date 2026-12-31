@@ -1,5 +1,7 @@
 /**
- * Change one batch's selling price (PTR), MRP or cost. Only the boxes this user may change show
+ * Change one batch's selling price, MRP or cost. The labels are plain words ("Selling price",
+ * "Cost price"); a shop on the full pricing style (PTR / PTS, as distributors and pharmacies
+ * say) keeps those terms in brackets. Only the boxes this user may change show
  * (`editablePriceFields`); Save sends only what changed (`PUT /inventory/{id}`), and the answer's
  * selling price (what a bill now charges) is shown. GST, the sale discount and rate tiers stay on
  * the computer (a wrong tap there changes every bill's tax).
@@ -19,10 +21,12 @@ import {
   Notice,
   PrimaryButton,
   Screen,
+  useFormErrors,
 } from '../../components';
 import { t, type StringId } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { count, rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { webLink } from '../featureMap';
@@ -42,6 +46,18 @@ const LABEL: Record<PriceField, StringId> = {
   costPrice: 'pricing.cost',
 };
 
+/** The same boxes for a shop that prices the trade way (PTR to the retailer, PTS to the stockist). */
+const TRADE_LABEL: Record<PriceField, StringId> = {
+  priceToRetail: 'pricing.sellingTrade',
+  maximumRetailPrice: 'pricing.mrp',
+  costPrice: 'pricing.costTrade',
+};
+
+/** A price box's label for the shop's pricing style. */
+export function priceLabel(field: PriceField, style: 'simple' | 'retail' | 'full' | null): string {
+  return t(style === 'full' ? TRADE_LABEL[field] : LABEL[field]);
+}
+
 const PROBLEM: Record<PriceProblem, StringId> = {
   missing: 'pricing.missing',
   notNumber: 'pricing.notNumber',
@@ -55,20 +71,27 @@ export function PriceEditScreen() {
   const { tokens } = useTheme();
   const [item, setItem] = useState(start);
   const [form, setForm] = useState<PriceForm>(() => priceFormOf(start));
-  const [problems, setProblems] = useState<Partial<Record<PriceField, PriceProblem>>>({});
+  const errors = useFormErrors<PriceField>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const inFlight = useRef(false);
   const access = shopData.state.status === 'ready' ? shopData.state.data.access : null;
   const fields = editablePriceFields(access, item);
+  const style = shopData.state.status === 'ready' ? shopData.state.data.pricing : null;
 
   async function save() {
     const { update, problems: found } = priceChanges(item, form, fields);
-    setProblems(found);
     setSaved(null);
     setFailure(null);
-    if (Object.keys(found).length > 0) return;
+    const shown = errors.show({
+      priceToRetail: found.priceToRetail ? t(PROBLEM[found.priceToRetail]) : undefined,
+      maximumRetailPrice: found.maximumRetailPrice
+        ? t(PROBLEM[found.maximumRetailPrice])
+        : undefined,
+      costPrice: found.costPrice ? t(PROBLEM[found.costPrice]) : undefined,
+    });
+    if (!shown) return;
     if (Object.keys(update).length === 0) {
       setSaved(t('pricing.nothingChanged'));
       return;
@@ -101,10 +124,11 @@ export function PriceEditScreen() {
   const failureText = failure ? errorText(failure) : null;
   return (
     <Screen
-      title={item.name ?? t('pricing.title')}
+      title={t('pricing.editTitle')}
       onBack={() => navigation.goBack()}
       backTestID="price-edit-back"
       scroll
+      scrollRef={errors.scrollRef}
       testID="price-edit"
       footer={
         fields.length > 0 ? (
@@ -128,16 +152,18 @@ export function PriceEditScreen() {
         ) : null}
         {saved ? <Notice tone="success" title={saved} testID="price-edit-saved" /> : null}
         <Card testID="price-edit-head">
-          <AppText variant="heading">{rupees(sellPrice(item))}</AppText>
+          <AppText variant="heading" testID="price-edit-name">
+            {item.name ?? t('common.unnamed')}
+          </AppText>
           <AppText variant="secondary" color="textSecondary">
-            {[
-              t('pricing.billCharges'),
+            {dotJoin(
               item.companyName,
               item.batchNo ? t('sell.batch', { batch: item.batchNo }) : null,
               t('product.inStockLine', { count: count(item.currentCount) }),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+            )}
+          </AppText>
+          <AppText style={{ marginTop: tokens.space.sm }} testID="price-edit-now">
+            {t('pricing.billCharges', { price: rupees(sellPrice(item)) })}
           </AppText>
         </Card>
         {fields.length === 0 ? (
@@ -146,11 +172,14 @@ export function PriceEditScreen() {
           fields.map((field) => (
             <FormField
               key={field}
-              label={t(LABEL[field])}
+              label={priceLabel(field, style)}
               value={form[field] ?? ''}
-              onChangeText={(v) => setForm((f) => ({ ...f, [field]: v.replace(/[^0-9.]/g, '') }))}
-              keyboardType="decimal-pad"
-              error={problems[field] ? t(PROBLEM[problems[field] as PriceProblem]) : undefined}
+              onChangeText={errors.changing(field, (v: string) =>
+                setForm((f) => ({ ...f, [field]: v.replace(/[^0-9.]/g, '') })),
+              )}
+              numeric="decimal"
+              prefix={t('payment.rupeeSign')}
+              {...errors.field(field)}
               testID={`price-edit-${field}`}
             />
           ))

@@ -33,6 +33,7 @@ import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import {
   isOpen,
+  noteIsTitle,
   localDay,
   remindAgainAt,
   reminderDue,
@@ -173,7 +174,7 @@ export function ReminderDetailScreen() {
             { label: t('reminders.when'), value: whenText(row.reminderAt) },
             { label: t('reminders.ends'), value: row.endDate ? whenText(row.endDate) : null },
             { label: t('reminders.status'), value: statusLabel(row.status) },
-            { label: t('reminders.notes'), value: row.notes },
+            { label: t('reminders.notes'), value: noteIsTitle(row) ? null : row.notes },
             { label: t('product.company'), value: product?.companyName },
             { label: t('product.batch'), value: product?.batchNo },
             { label: t('product.location'), value: product?.location },

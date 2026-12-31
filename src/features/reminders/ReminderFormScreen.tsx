@@ -1,6 +1,6 @@
 /**
- * New reminder or edit one: the day (calendar) and time (half-hour list), an optional end, and a
- * note. Times are the phone's own, read and written in its time zone. A new reminder is always
+ * New reminder or edit one: what it is about (the note, first, and needed unless the reminder
+ * watches a product), the day (calendar) and time (half-hour list), and an optional end. Times are the phone's own, read and written in its time zone. A new reminder is always
  * CUSTOM (`POST /reminders`); an edit is `PUT /reminders/{id}` with the status (see
  * `updateReminderBody`). The server cannot remove an end date once set, so editing keeps it.
  */
@@ -12,6 +12,7 @@ import { useServices } from '../../app/services';
 import {
   AppText,
   DateSheet,
+  FieldRow,
   FormField,
   Notice,
   OptionSheet,
@@ -19,6 +20,7 @@ import {
   PrimaryButton,
   Screen,
   TextButton,
+  useFormErrors,
 } from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
@@ -35,7 +37,6 @@ import {
   timeLabel,
   updateReminderBody,
   type ReminderForm,
-  type ReminderFormErrors,
 } from './reminderView';
 
 type Sheet = 'day' | 'time' | 'endDay' | 'endTime' | null;
@@ -47,11 +48,19 @@ export function ReminderFormScreen() {
   const { tokens } = useTheme();
   const original = route.params?.reminder ?? null;
   const [form, setForm] = useState<ReminderForm>(() => reminderFormOf(original));
-  const [errors, setErrors] = useState<ReminderFormErrors>({});
+  const errors = useFormErrors<'day' | 'endDay' | 'notes'>();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const set = (patch: Partial<ReminderForm>) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<ReminderForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    if ('notes' in patch) errors.clear('notes');
+    if ('day' in patch) errors.clear('day');
+    // Any change to the day, time or end can put the end after the start again.
+    if (Object.keys(patch).some((key) => key !== 'notes')) errors.clear('endDay');
+  };
+  // A reminder for a product is titled by the product; any other is only its note.
+  const needsNote = !original?.inventory?.name?.trim();
   const today = localDay(new Date());
   // An end date the server already has cannot be taken off again.
   const endLocked = Boolean(original?.endDate);
@@ -59,9 +68,7 @@ export function ReminderFormScreen() {
 
   async function save() {
     if (saving) return;
-    const problems = reminderFormErrors(form);
-    setErrors(problems);
-    if (Object.keys(problems).length > 0) return;
+    if (!errors.show(reminderFormErrors(form, { needsNote }))) return;
     setSaving(true);
     setFailure(null);
     try {
@@ -83,6 +90,7 @@ export function ReminderFormScreen() {
       onBack={() => navigation.goBack()}
       backTestID="reminder-form-back"
       scroll
+      scrollRef={errors.scrollRef}
       testID="reminder-form"
       footer={
         <PrimaryButton
@@ -102,30 +110,41 @@ export function ReminderFormScreen() {
             testID="reminder-form-error"
           />
         ) : null}
-        <PickerField
-          label={t('reminders.day')}
-          value={form.day ? dayLabelShort(form.day) : ''}
-          placeholder={t('reminders.pickDay')}
-          icon="calendar"
-          error={errors.day}
-          onPress={() => setSheet('day')}
-          testID="reminder-form-day"
+        <FormField
+          label={needsNote ? t('reminders.about') : t('reminders.notesOptional')}
+          value={form.notes}
+          onChangeText={(v) => set({ notes: v })}
+          maxLength={NOTES_MAX}
+          helper={needsNote ? t('reminders.aboutHelper') : undefined}
+          {...errors.field('notes')}
+          testID="reminder-form-notes"
         />
-        <PickerField
-          label={t('reminders.time')}
-          value={timeLabel(form.time)}
-          placeholder={t('reminders.pickTime')}
-          onPress={() => setSheet('time')}
-          testID="reminder-form-time"
-        />
+        <FieldRow shares={[1.3, 1]}>
+          <PickerField
+            label={t('reminders.day')}
+            value={form.day ? dayLabelShort(form.day) : ''}
+            placeholder={t('reminders.pickDay')}
+            icon="calendar"
+            {...errors.field('day')}
+            onPress={() => setSheet('day')}
+            testID="reminder-form-day"
+          />
+          <PickerField
+            label={t('reminders.time')}
+            value={timeLabel(form.time)}
+            placeholder={t('reminders.pickTime')}
+            onPress={() => setSheet('time')}
+            testID="reminder-form-time"
+          />
+        </FieldRow>
         {form.hasEnd ? (
-          <>
+          <FieldRow shares={[1.3, 1]}>
             <PickerField
               label={t('reminders.endDay')}
               value={dayLabelShort(form.endDay)}
               placeholder={t('reminders.pickDay')}
               icon="calendar"
-              error={errors.endDay}
+              {...errors.field('endDay')}
               onPress={() => setSheet('endDay')}
               testID="reminder-form-end-day"
             />
@@ -136,7 +155,7 @@ export function ReminderFormScreen() {
               onPress={() => setSheet('endTime')}
               testID="reminder-form-end-time"
             />
-          </>
+          </FieldRow>
         ) : null}
         {endLocked ? null : (
           <TextButton
@@ -149,14 +168,6 @@ export function ReminderFormScreen() {
             testID="reminder-form-end"
           />
         )}
-        <FormField
-          label={t('reminders.notesOptional')}
-          value={form.notes}
-          onChangeText={(v) => set({ notes: v })}
-          maxLength={NOTES_MAX}
-          error={errors.notes}
-          testID="reminder-form-notes"
-        />
         <AppText variant="secondary" color="textSecondary">
           {t('reminders.ringsOnComputer')}
         </AppText>

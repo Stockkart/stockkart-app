@@ -1,8 +1,11 @@
 /**
  * Who the bill is for. Search the shop's saved customers (`GET /customers?q=`, by name or phone)
- * and tap one, or type a new name and phone: the server finds or creates that customer when the
- * bill is saved (the web's Scan & Sell does the same). Credit needs a saved customer, so a new
- * one is saved before the bill can go on credit.
+ * and tap one, or press "New customer" (pinned) and type a name and phone: the server finds or
+ * creates that customer when the bill is saved (the web's Scan & Sell does the same). Credit needs
+ * a saved customer, so a new one is saved before the bill can go on credit.
+ *
+ * The new-customer form is its own step with "Use this customer" pinned; what was typed in the
+ * search box starts it (digits as the phone, anything else as the name).
  */
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +14,6 @@ import { View } from 'react-native';
 import type { Customer } from '../../api/contracts';
 import { useBill, useServices } from '../../app/services';
 import {
-  AppText,
   EmptyState,
   FormField,
   ListCard,
@@ -21,6 +23,7 @@ import {
   Screen,
   SearchField,
   SkeletonList,
+  useFormErrors,
 } from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
@@ -46,8 +49,8 @@ export function CustomerScreen() {
   >({ status: 'loading' });
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [phoneError, setPhoneError] = useState<string | undefined>();
-  const [nameError, setNameError] = useState<string | undefined>();
+  const [adding, setAdding] = useState(false);
+  const form = useFormErrors<'name' | 'phone'>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const run = useRef(0);
@@ -85,13 +88,74 @@ export function CustomerScreen() {
   function saveNew() {
     const trimmed = name.trim();
     const ten = normalisePhone(phone);
-    setNameError(trimmed ? undefined : t('customer.nameMissing'));
-    setPhoneError(ten ? undefined : t('customer.phoneInvalid'));
-    if (!trimmed || !ten) return;
+    const ok = form.show({
+      name: trimmed ? undefined : t('customer.nameMissing'),
+      phone: ten ? undefined : t('customer.phoneInvalid'),
+    });
+    if (!ok || !ten) return;
     void save({ name: trimmed, phone: ten });
   }
 
+  function startNew() {
+    const start = newCustomerStart(query);
+    setName(start.name);
+    setPhone(start.phone);
+    form.clearAll();
+    setFailure(null);
+    setAdding(true);
+  }
+
   const failureText = failure ? errorText(failure) : null;
+
+  if (adding) {
+    return (
+      <Screen
+        title={t('customer.newTitle')}
+        onBack={() => setAdding(false)}
+        backTestID="customer-back"
+        scroll
+        scrollRef={form.scrollRef}
+        testID="customer"
+        footer={
+          <PrimaryButton
+            label={t('customer.useNew')}
+            onPress={saveNew}
+            loading={saving}
+            testID="customer-save"
+          />
+        }
+      >
+        <View style={{ gap: tokens.space.md }}>
+          {failureText ? (
+            <Notice
+              tone="danger"
+              title={failureText.title}
+              line={failureText.line}
+              testID="customer-error"
+            />
+          ) : null}
+          <FormField
+            label={t('customer.name')}
+            value={name}
+            onChangeText={form.changing('name', setName)}
+            autoCapitalize="words"
+            {...form.field('name')}
+            testID="customer-name"
+          />
+          <FormField
+            label={t('customer.phone')}
+            value={phone}
+            onChangeText={form.changing('phone', setPhone)}
+            keyboardType="phone-pad"
+            maxLength={14}
+            helper={t('customer.phoneHelper')}
+            {...form.field('phone')}
+            testID="customer-phone"
+          />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen
@@ -100,6 +164,15 @@ export function CustomerScreen() {
       backTestID="customer-back"
       scroll
       testID="customer"
+      footer={
+        <PrimaryButton
+          label={t('customer.newTitle')}
+          icon="plus"
+          onPress={startNew}
+          disabled={saving}
+          testID="customer-new"
+        />
+      }
     >
       <View style={{ gap: tokens.space.md }}>
         {failureText ? (
@@ -123,7 +196,11 @@ export function CustomerScreen() {
         ) : found.status === 'failed' ? (
           <Notice tone="danger" title={errorText(found.error).title} testID="customer-list-error" />
         ) : found.list.length === 0 ? (
-          <EmptyState sentence={t('customer.noneFound')} testID="customer-none" />
+          <EmptyState
+            icon="person"
+            sentence={query.trim() ? t('customer.noneFound') : t('customer.noneSaved')}
+            testID="customer-none"
+          />
         ) : (
           <ListCard testID="customer-list">
             {found.list.map((c, i) => (
@@ -140,39 +217,14 @@ export function CustomerScreen() {
             ))}
           </ListCard>
         )}
-
-        <AppText
-          variant="heading"
-          accessibilityRole="header"
-          style={{ marginTop: tokens.space.md }}
-        >
-          {t('customer.newTitle')}
-        </AppText>
-        <FormField
-          label={t('customer.name')}
-          value={name}
-          onChangeText={setName}
-          autoCapitalize="words"
-          error={nameError}
-          testID="customer-name"
-        />
-        <FormField
-          label={t('customer.phone')}
-          value={phone}
-          onChangeText={setPhone}
-          keyboardType="phone-pad"
-          maxLength={14}
-          error={phoneError}
-          helper={t('customer.phoneHelper')}
-          testID="customer-phone"
-        />
-        <PrimaryButton
-          label={t('customer.useNew')}
-          onPress={saveNew}
-          loading={saving}
-          testID="customer-save"
-        />
       </View>
     </Screen>
   );
+}
+
+/** What the new-customer form starts with: digits typed in the search are the phone, else the name. */
+export function newCustomerStart(query: string): { name: string; phone: string } {
+  const text = query.trim();
+  if (text === '') return { name: '', phone: '' };
+  return /^[+\d][\d\s-]*$/.test(text) ? { name: '', phone: text } : { name: text, phone: '' };
 }

@@ -1,22 +1,25 @@
 /**
  * One past sale: who, when, how it was paid, its lines and the server's totals. "Share invoice"
- * (paid bills only) sends the invoice PDF through the share sheet in the phone's layout. More →
- * Return items opens the customer return for this bill (when the shop allows returns).
+ * (paid bills only) sends the invoice PDF through the share sheet in the phone's layout. "Return
+ * items", a row under the totals, opens the customer return for this bill (when the shop allows
+ * returns).
+ *
+ * Sale and purchase detail read the same way: the top bar says what it is ("Sale bill"), the
+ * card on top says who and the bill number.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { SaleLine } from '../../api/contracts';
 import { useServices } from '../../app/services';
-import { AppText, Card, Notice, PrimaryButton, Screen } from '../../components';
+import { AppText, Card, ListCard, ListRow, Notice, PrimaryButton, Screen } from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { count, rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
-import { useTheme } from '../../theme';
+import { typeScale, useTheme } from '../../theme';
 import { TotalRow } from '../sell/SellScreen';
-import { ActionSheet, type SheetAction } from './ActionSheet';
 import { useReturnFlags } from './HistoryScreen';
 import { canShareInvoice, dateTimeIst, methodLabel, saleStatusLabel } from './salesView';
 import { useSharePdf } from './useSharePdf';
@@ -28,37 +31,15 @@ export function SaleDetailScreen() {
   const { tokens } = useTheme();
   const flags = useReturnFlags();
   const pdf = useSharePdf();
-  const [more, setMore] = useState(false);
   const paid = canShareInvoice(sale);
-  const actions: SheetAction[] =
-    flags.customer && sale.status === 'COMPLETED'
-      ? [
-          {
-            key: 'return',
-            icon: 'returns',
-            label: t('sale.returnItems'),
-            line: t('sale.returnItemsLine'),
-            onPress: () => navigation.navigate('CustomerReturn', { sale }),
-          },
-        ]
-      : [];
+  const canReturn = flags.customer && sale.status === 'COMPLETED';
   const failure = pdf.failure ? errorText(pdf.failure) : null;
 
   return (
     <Screen
-      title={sale.invoiceNo ?? t('history.noInvoiceNo')}
+      title={t('sale.title')}
       onBack={() => navigation.goBack()}
       backTestID="sale-back"
-      action={
-        actions.length > 0
-          ? {
-              icon: 'moreActions',
-              label: t('common.moreActions'),
-              onPress: () => setMore(true),
-              testID: 'sale-more',
-            }
-          : undefined
-      }
       scroll
       testID="sale"
       footer={
@@ -83,15 +64,16 @@ export function SaleDetailScreen() {
         {failure ? <Notice tone="danger" title={failure.title} testID="sale-error" /> : null}
         <Card testID="sale-head">
           <AppText variant="heading">{sale.customerName || t('history.walkIn')}</AppText>
-          <AppText variant="secondary" color="textSecondary">
-            {[
-              sale.customerPhone,
+          <AppText testID="sale-number">
+            {t('history.fromBill', { number: sale.invoiceNo ?? t('history.noInvoiceNo') })}
+          </AppText>
+          <AppText variant="secondary" color="textSecondary" style={{ marginTop: tokens.space.xs }}>
+            {dotJoin(
               dateTimeIst(sale.soldAt),
               methodLabel(sale.paymentMethod),
               saleStatusLabel(sale.status),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+              sale.customerPhone,
+            )}
           </AppText>
         </Card>
         <Card flush testID="sale-lines">
@@ -111,14 +93,19 @@ export function SaleDetailScreen() {
           ) : null}
           <TotalRow label={t('sell.total')} value={rupees(sale.grandTotal)} strong />
         </Card>
+        {canReturn ? (
+          <ListCard>
+            <ListRow
+              icon="returns"
+              label={t('sale.returnItems')}
+              line={t('sale.returnItemsLine')}
+              onPress={() => navigation.navigate('CustomerReturn', { sale })}
+              last
+              testID="sale-return"
+            />
+          </ListCard>
+        ) : null}
       </View>
-      <ActionSheet
-        visible={more}
-        title={t('common.moreActions')}
-        actions={actions}
-        onClose={() => setMore(false)}
-        testID="sale-sheet"
-      />
     </Screen>
   );
 }
@@ -128,14 +115,17 @@ export function SaleLineRow({ line, last }: { line: SaleLine; last: boolean }) {
   return (
     <View
       style={{
-        padding: tokens.space.md,
+        paddingHorizontal: tokens.space.md,
+        paddingVertical: tokens.space.sm + tokens.space.xs,
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: tokens.color.borderDefault,
       }}
     >
-      <View style={{ flexDirection: 'row', gap: tokens.space.sm }}>
+      <View style={{ flexDirection: 'row', gap: tokens.space.md }}>
         <AppText style={{ flex: 1 }}>{line.name}</AppText>
-        <AppText>{rupees(line.totalAmount)}</AppText>
+        <AppText align="right" style={{ fontFamily: typeScale.buttonPrimary.fontFamily }}>
+          {rupees(line.totalAmount)}
+        </AppText>
       </View>
       <AppText variant="secondary" color="textSecondary">
         {t('sale.lineQty', { count: count(line.quantity), price: rupees(line.priceToRetail) })}

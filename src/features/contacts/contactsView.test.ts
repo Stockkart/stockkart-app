@@ -176,7 +176,7 @@ describe('vendor money', () => {
       } as CreditEntry),
     ).toEqual({
       title: 'You paid them',
-      line: '12\u00a0Dec\u00a02026 · UPI',
+      line: '12\u00a0Dec\u00a02026\u00a0· UPI',
       amount: '₹\u00a03,000.00',
       tone: 'paid',
     });

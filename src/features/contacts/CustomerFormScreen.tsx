@@ -22,6 +22,7 @@ import {
   Screen,
   TextButton,
   type Choice,
+  useFormErrors,
 } from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
@@ -40,7 +41,6 @@ import {
   pincodeInput,
   stateName,
   type CustomerForm,
-  type CustomerFormErrors,
 } from './contactsView';
 
 const TYPES: readonly Choice<CustomerPartyType>[] = CUSTOMER_TYPES.map((value) => ({
@@ -56,19 +56,25 @@ export function CustomerFormScreen() {
   const original = route.params?.customer ?? null;
   const [form, setForm] = useState<CustomerForm>(() => customerFormOf(original));
   const [more, setMore] = useState(() => customerHasMore(form));
-  const [errors, setErrors] = useState<CustomerFormErrors>({});
+  const errors = useFormErrors<keyof CustomerForm>();
   const [stateOpen, setStateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const set = (patch: Partial<CustomerForm>) => setForm((f) => ({ ...f, ...patch }));
+  // A field's message goes as soon as the field changes; the "add a phone or ..." message also
+  // goes when one of the fields it names is typed.
+  const set = (patch: Partial<CustomerForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    for (const key of Object.keys(patch) as Array<keyof CustomerForm>) errors.clear(key);
+    if ((['email', 'gstin', 'pan', 'dlNo'] as const).some((key) => key in patch))
+      errors.clear('phone');
+  };
   const fromGstin = gstinState(form.gstin);
   const failureText = failure ? errorText(failure) : null;
 
   async function save() {
     if (saving) return;
     const problems = customerFormErrors(form);
-    setErrors(problems);
-    if (Object.keys(problems).length > 0) {
+    if (!errors.show(problems)) {
       const inMore = (['email', 'gstin', 'pincode'] as const).some((k) => problems[k]);
       if (inMore) setMore(true);
       return;
@@ -100,6 +106,7 @@ export function CustomerFormScreen() {
       onBack={() => navigation.goBack()}
       backTestID="customer-form-back"
       scroll
+      scrollRef={errors.scrollRef}
       testID="customer-form"
       footer={
         <PrimaryButton
@@ -124,7 +131,7 @@ export function CustomerFormScreen() {
           value={form.name}
           onChangeText={(v) => set({ name: v })}
           autoCapitalize="words"
-          error={errors.name}
+          {...errors.field('name')}
           testID="customer-form-name"
         />
         <FormField
@@ -133,7 +140,7 @@ export function CustomerFormScreen() {
           onChangeText={(v) => set({ phone: v })}
           keyboardType="phone-pad"
           maxLength={14}
-          error={errors.phone}
+          {...errors.field('phone')}
           helper={t('customer.phoneHelper')}
           testID="customer-form-phone"
         />
@@ -152,7 +159,7 @@ export function CustomerFormScreen() {
               onChangeText={(v) => set({ email: v })}
               keyboardType="email-address"
               autoCapitalize="none"
-              error={errors.email}
+              {...errors.field('email')}
               testID="customer-form-email"
             />
             <AppText variant="secondary" color="textSecondary">
@@ -171,7 +178,7 @@ export function CustomerFormScreen() {
               onChangeText={(v) => set({ gstin: v.toUpperCase() })}
               autoCapitalize="characters"
               maxLength={15}
-              error={errors.gstin}
+              {...errors.field('gstin')}
               testID="customer-form-gstin"
             />
             <FormField
@@ -203,7 +210,7 @@ export function CustomerFormScreen() {
               onChangeText={(v) => set({ pincode: pincodeInput(v) })}
               keyboardType="number-pad"
               maxLength={6}
-              error={errors.pincode}
+              {...errors.field('pincode')}
               testID="customer-form-pincode"
             />
             <FormField

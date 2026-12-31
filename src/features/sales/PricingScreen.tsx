@@ -11,9 +11,10 @@ import { View } from 'react-native';
 import type { InventoryItem } from '../../api/contracts';
 import { useServices } from '../../app/services';
 import { useShopData } from '../../app/shopData';
-import { AppText, ListCard, ListRow, Notice, Screen, SearchField } from '../../components';
+import { ListRow, Notice, Screen, SearchField } from '../../components';
 import { t } from '../../i18n';
 import { rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import { useFocusReload } from '../../lib/useFocusReload';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
@@ -72,29 +73,29 @@ export function PricingScreen() {
             </>
           }
           empty={t('products.none')}
-          renderRow={(item: InventoryItem) => {
+          emptyIcon="price"
+          renderRow={(item: InventoryItem, last) => {
             const fields = editablePriceFields(access, item);
             return (
-              <ListCard>
-                <ListRow
-                  icon="price"
-                  label={item.name ?? t('common.unnamed')}
-                  line={[
-                    item.companyName,
-                    item.batchNo ? t('sell.batch', { batch: item.batchNo }) : null,
-                    t('pricing.mrpLine', { price: rupees(item.maximumRetailPrice) }),
-                    !item.pricingId && mayEdit ? t('pricing.onComputer') : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  trailing={<AppText>{rupees(sellPrice(item))}</AppText>}
-                  onPress={
-                    fields.length > 0 ? () => navigation.navigate('PriceEdit', { item }) : undefined
-                  }
-                  last
-                  testID={`pricing-${item.id}`}
-                />
-              </ListCard>
+              <ListRow
+                label={item.name ?? t('common.unnamed')}
+                line={dotJoin(
+                  item.companyName,
+                  item.batchNo ? t('sell.batch', { batch: item.batchNo }) : null,
+                  !item.pricingId && mayEdit ? t('pricing.onComputer') : null,
+                )}
+                amount={rupees(sellPrice(item))}
+                amountLine={
+                  item.maximumRetailPrice != null
+                    ? t('pricing.mrpLine', { price: rupees(item.maximumRetailPrice) })
+                    : undefined
+                }
+                onPress={
+                  fields.length > 0 ? () => navigation.navigate('PriceEdit', { item }) : undefined
+                }
+                last={last}
+                testID={`pricing-${item.id}`}
+              />
             );
           }}
           testID="pricing-list"

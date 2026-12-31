@@ -1,6 +1,9 @@
 /**
  * Low stock (the web's Inventory Alert page): products at or below their alert level
- * (`GET /inventory/low-stock`), critical ones first (at or below half the level, the web's rule).
+ * (`GET /inventory/low-stock`), the lowest first (at or below half the level first, the web's
+ * rule). A count is red when a quarter of the level or less is left; a product with nothing left
+ * says "Out of stock". One row per
+ * product: tap the name for the product, "Set alert" at the end of the row for its level.
  * The server filters one page of all lots at a time, so the phone reads the pages one after
  * another (50 a page, up to 10) and says how many products it has checked. Stock and alert level
  * are shown as the web shows them. "Set alert" (only for who may edit products) changes the level
@@ -8,7 +11,7 @@
  */
 import { useNavigation } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import type { LowStockItem } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
@@ -19,12 +22,14 @@ import {
   Chip,
   EmptyState,
   FormField,
-  ListCard,
-  ListRow,
+  Icon,
   Notice,
   PrimaryButton,
   Screen,
+  ROW_CHEVRON_SIZE,
+  ROW_HEIGHT,
   SkeletonList,
+  talkbackLabel,
   TextButton,
 } from '../../components';
 import { t } from '../../i18n';
@@ -33,12 +38,13 @@ import { count } from '../../lib/money';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { webLink } from '../featureMap';
+import { GroupedList } from '../sales/GroupedList';
 import {
   afterThresholdSet,
   canSetThreshold,
-  lowStockLevel,
   scanLowStock,
   sortLowStock,
+  stockUrgent,
   thresholdValue,
   type LowStockScan,
 } from './reminderView';
@@ -148,19 +154,13 @@ export function LowStockScreen() {
       backTestID="low-stock-back"
       testID="low-stock"
     >
-      <FlatList
-        data={rows}
-        keyExtractor={(r) => r.id}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => start(true)}
-            colors={[tokens.color.brand]}
-          />
-        }
-        ItemSeparatorComponent={() => <View style={{ height: tokens.space.sm }} />}
-        ListHeaderComponent={
-          <View style={{ gap: tokens.space.md, marginBottom: tokens.space.md }}>
+      <GroupedList
+        rows={rows}
+        keyOf={(r) => r.id}
+        refreshing={refreshing}
+        onRefresh={() => start(true)}
+        header={
+          <>
             <AppText variant="secondary" color="textSecondary">
               {t('lowStock.intro')}
             </AppText>
@@ -180,16 +180,16 @@ export function LowStockScreen() {
             {load.status === 'loading' && rows.length === 0 ? (
               <SkeletonList rows={5} testID="low-stock-loading" />
             ) : null}
-          </View>
+          </>
         }
-        ListEmptyComponent={
+        empty={
           load.status === 'ready' ? (
-            <EmptyState sentence={t('lowStock.none')} testID="low-stock-none" />
+            <EmptyState icon="products" sentence={t('lowStock.none')} testID="low-stock-none" />
           ) : null
         }
-        ListFooterComponent={
+        footer={
           progress && !failure ? (
-            <View style={{ gap: tokens.space.sm, marginTop: tokens.space.md }}>
+            <View style={{ gap: tokens.space.sm }}>
               <AppText
                 variant="secondary"
                 color="textSecondary"
@@ -210,40 +210,14 @@ export function LowStockScreen() {
             </View>
           ) : null
         }
-        renderItem={({ item }) => {
-          const critical = lowStockLevel(item) === 'critical';
-          return (
-            <ListCard>
-              <ListRow
-                icon="products"
-                label={item.name ?? item.barcode ?? t('common.unnamed')}
-                line={t('home.lowStockLine', {
-                  left: count(item.currentCount),
-                  threshold: count(item.thresholdCount),
-                })}
-                trailing={
-                  <Chip
-                    label={critical ? t('lowStock.critical') : t('lowStock.low')}
-                    tone={critical ? 'danger' : 'warning'}
-                    testID={`low-stock-${item.id}-level`}
-                  />
-                }
-                onPress={() => navigation.navigate('ProductDetail', { id: item.id })}
-                last={!mayEdit}
-                testID={`low-stock-row-${item.id}`}
-              />
-              {mayEdit ? (
-                <ListRow
-                  icon="bell"
-                  label={t('lowStock.setAlert')}
-                  onPress={() => openSheet(item)}
-                  last
-                  testID={`low-stock-set-${item.id}`}
-                />
-              ) : null}
-            </ListCard>
-          );
-        }}
+        renderRow={(item, last) => (
+          <LowStockRow
+            item={item}
+            last={last}
+            onOpen={() => navigation.navigate('ProductDetail', { id: item.id })}
+            onSetAlert={mayEdit ? () => openSheet(item) : undefined}
+          />
+        )}
         testID="low-stock-list"
       />
       <BottomSheet
@@ -272,8 +246,11 @@ export function LowStockScreen() {
             <FormField
               label={t('lowStock.alertAt')}
               value={typed}
-              onChangeText={(v) => setTyped(v.replace(/\D/g, ''))}
-              keyboardType="number-pad"
+              onChangeText={(v) => {
+                setTyped(v.replace(/\D/g, ''));
+                setTypedError(undefined);
+              }}
+              numeric="whole"
               maxLength={7}
               error={typedError}
               helper={t('lowStock.alertHelper')}
@@ -285,14 +262,94 @@ export function LowStockScreen() {
               loading={saving}
               testID="low-stock-sheet-save"
             />
-            <TextButton
-              label={t('common.cancel')}
-              onPress={() => setEditing(null)}
-              testID="low-stock-sheet-cancel"
-            />
           </View>
         ) : null}
       </BottomSheet>
     </Screen>
+  );
+}
+
+/**
+ * One low-stock product: its name and "3 left · alert at 10" open the product; "Set alert" at the
+ * end of the same row opens the alert sheet (two separate buttons side by side, never one inside
+ * the other).
+ */
+function LowStockRow({
+  item,
+  last,
+  onOpen,
+  onSetAlert,
+}: {
+  item: LowStockItem;
+  last: boolean;
+  onOpen: () => void;
+  onSetAlert?: () => void;
+}) {
+  const { tokens } = useTheme();
+  const name = item.name ?? item.barcode ?? t('common.unnamed');
+  const line = t('home.lowStockLine', {
+    left: count(item.currentCount),
+    threshold: count(item.thresholdCount),
+  });
+  const out = (item.currentCount ?? 0) <= 0;
+  const urgent = stockUrgent(item);
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        minHeight: ROW_HEIGHT,
+        paddingLeft: tokens.space.md,
+        paddingRight: onSetAlert ? tokens.space.xs : tokens.space.md,
+        ...(last ? {} : { borderBottomWidth: 1, borderBottomColor: tokens.color.borderDefault }),
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={talkbackLabel(name, out ? t('lowStock.out') : undefined, line)}
+        onPress={onOpen}
+        style={({ pressed }) => ({
+          flex: 1,
+          minWidth: 0,
+          paddingVertical: tokens.space.sm,
+          opacity: pressed ? 0.85 : 1,
+        })}
+        testID={`low-stock-row-${item.id}`}
+      >
+        <AppText>{name}</AppText>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: tokens.space.sm,
+            marginTop: tokens.space.xs,
+          }}
+        >
+          {out ? (
+            <Chip label={t('lowStock.out')} tone="danger" testID={`low-stock-${item.id}-level`} />
+          ) : null}
+          <AppText
+            variant="secondary"
+            color={urgent ? 'danger' : 'textSecondary'}
+            testID={`low-stock-${item.id}-line`}
+          >
+            {line}
+          </AppText>
+        </View>
+      </Pressable>
+      {onSetAlert ? (
+        <TextButton
+          label={t('lowStock.setAlert')}
+          link
+          onPress={onSetAlert}
+          accessibilityLabel={t('lowStock.setAlertFor', { name })}
+          style={{ width: 'auto', paddingHorizontal: tokens.space.sm + tokens.space.xs }}
+          testID={`low-stock-set-${item.id}`}
+        />
+      ) : (
+        <Icon name="chevron" size={ROW_CHEVRON_SIZE} color="textSecondary" />
+      )}
+    </View>
   );
 }

@@ -21,6 +21,7 @@ import {
   PrimaryButton,
   Screen,
   TextButton,
+  useFormErrors,
 } from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
@@ -37,7 +38,6 @@ import {
   vendorHasMore,
   vendorUpdateBody,
   type VendorForm,
-  type VendorFormErrors,
 } from './contactsView';
 
 export function VendorFormScreen() {
@@ -48,19 +48,26 @@ export function VendorFormScreen() {
   const original = route.params?.vendor ?? null;
   const [form, setForm] = useState<VendorForm>(() => vendorFormOf(original));
   const [more, setMore] = useState(() => vendorHasMore(form));
-  const [errors, setErrors] = useState<VendorFormErrors>({});
+  const errors = useFormErrors<keyof VendorForm>();
   const [stateOpen, setStateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const set = (patch: Partial<VendorForm>) => setForm((f) => ({ ...f, ...patch }));
+  // A field's message goes as soon as the field changes; the "add a phone or ..." message also
+  // goes when one of the fields it names is typed.
+  const set = (patch: Partial<VendorForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    for (const key of Object.keys(patch) as Array<keyof VendorForm>) errors.clear(key);
+    if ((['email'] as const).some((key) => key in patch)) errors.clear('phone');
+    // A GSTIN names the state, so a typed GSTIN answers "choose the state" too.
+    if ('gstin' in patch) errors.clear('stateCode');
+  };
   const fromGstin = gstinState(form.gstin);
   const failureText = failure ? errorText(failure) : null;
 
   async function save() {
     if (saving) return;
     const problems = vendorFormErrors(form);
-    setErrors(problems);
-    if (Object.keys(problems).length > 0) {
+    if (!errors.show(problems)) {
       if (problems.email || problems.pincode) setMore(true);
       return;
     }
@@ -92,6 +99,7 @@ export function VendorFormScreen() {
       onBack={() => navigation.goBack()}
       backTestID="vendor-form-back"
       scroll
+      scrollRef={errors.scrollRef}
       testID="vendor-form"
       footer={
         <PrimaryButton
@@ -116,7 +124,7 @@ export function VendorFormScreen() {
           value={form.name}
           onChangeText={(v) => set({ name: v })}
           autoCapitalize="words"
-          error={errors.name}
+          {...errors.field('name')}
           testID="vendor-form-name"
         />
         <FormField
@@ -125,7 +133,7 @@ export function VendorFormScreen() {
           onChangeText={(v) => set({ phone: v })}
           keyboardType="phone-pad"
           maxLength={14}
-          error={errors.phone}
+          {...errors.field('phone')}
           helper={t('vendors.phoneHelper')}
           testID="vendor-form-phone"
         />
@@ -135,7 +143,7 @@ export function VendorFormScreen() {
           onChangeText={(v) => set({ gstin: v.toUpperCase() })}
           autoCapitalize="characters"
           maxLength={15}
-          error={errors.gstin}
+          {...errors.field('gstin')}
           helper={t('vendor.gstinHelper')}
           testID="vendor-form-gstin"
         />
@@ -144,7 +152,7 @@ export function VendorFormScreen() {
           value={stateName(fromGstin ?? form.stateCode)}
           placeholder={t('vendor.pickState')}
           helper={fromGstin ? t('contacts.stateFromGstin') : undefined}
-          error={errors.stateCode}
+          {...errors.field('stateCode')}
           onPress={() => {
             if (!fromGstin) setStateOpen(true);
           }}
@@ -172,7 +180,7 @@ export function VendorFormScreen() {
               onChangeText={(v) => set({ email: v })}
               keyboardType="email-address"
               autoCapitalize="none"
-              error={errors.email}
+              {...errors.field('email')}
               testID="vendor-form-email"
             />
             <FormField
@@ -194,7 +202,7 @@ export function VendorFormScreen() {
               onChangeText={(v) => set({ pincode: pincodeInput(v) })}
               keyboardType="number-pad"
               maxLength={6}
-              error={errors.pincode}
+              {...errors.field('pincode')}
               testID="vendor-form-pincode"
             />
             <FormField

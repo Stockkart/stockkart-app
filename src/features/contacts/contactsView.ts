@@ -25,7 +25,8 @@ import { t } from '../../i18n';
 import { GST_STATES, gstinShapeOk } from '../../lib/gstStates';
 import { rupees } from '../../lib/money';
 import { normalisePhone } from '../../lib/phone';
-import { BALANCE_EPS, methodLabel } from '../credit/creditView';
+import { dotJoin } from '../../lib/text';
+import { BALANCE_EPS, methodLabel, plainNote } from '../credit/creditView';
 import { shortDate } from '../products/productView';
 
 // --- shared ---
@@ -408,7 +409,7 @@ export function vendorEntryView(entry: CreditEntry): {
   const method = entry.paymentMethod ? methodLabel(entry.paymentMethod) : null;
   return {
     title,
-    line: [shortDate(entry.createdAt), method, entry.note].filter(Boolean).join(' · '),
+    line: dotJoin(shortDate(entry.createdAt), method, plainNote(entry.note)),
     amount: rupees(entry.amount),
     tone: paid ? 'paid' : 'owes',
   };

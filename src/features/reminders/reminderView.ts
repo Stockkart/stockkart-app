@@ -98,10 +98,26 @@ export function filterReminders(
   return rows.filter((r) => isOpen(r.status));
 }
 
-export function reminderTitle(row: Pick<ReminderRow, 'inventory' | 'type'>): string {
+/**
+ * What a reminder is about, as its title: the product it watches, else the note the shopkeeper
+ * wrote (its first line), else the plain word for its kind.
+ */
+export function reminderTitle(row: Pick<ReminderRow, 'inventory' | 'type' | 'notes'>): string {
   const name = row.inventory?.name?.trim();
   if (name) return name;
+  const note = firstLine(row.notes);
+  if (note) return note;
   return row.type === 'CUSTOM' ? t('reminders.custom') : t('reminders.expiry');
+}
+
+/** True when the note is already the title, so a row or a card does not print it twice. */
+export function noteIsTitle(row: Pick<ReminderRow, 'inventory' | 'notes'>): boolean {
+  const note = (row.notes ?? '').trim();
+  return !row.inventory?.name?.trim() && note !== '' && firstLine(note) === note;
+}
+
+function firstLine(text: string | null | undefined): string {
+  return (text ?? '').trim().split(/\r?\n/)[0].trim();
 }
 
 export function statusLabel(status: ReminderStatus): string {
@@ -192,8 +208,16 @@ export function reminderFormOf(row: ReminderRow | null, now: Date = new Date()):
 
 export const NOTES_MAX = 500;
 
-export function reminderFormErrors(form: ReminderForm): ReminderFormErrors {
+/**
+ * `needsNote`: a reminder with no product behind it is only its note, so an empty one cannot be
+ * saved (it would be a row that says "Reminder" and nothing else).
+ */
+export function reminderFormErrors(
+  form: ReminderForm,
+  options: { needsNote?: boolean } = {},
+): ReminderFormErrors {
   const errors: ReminderFormErrors = {};
+  if (options.needsNote && form.notes.trim() === '') errors.notes = t('reminders.notesMissing');
   if (!form.day) errors.day = t('reminders.dayMissing');
   if (
     form.hasEnd &&
@@ -240,6 +264,16 @@ export function lowStockLevel(
 ): StockLevel {
   const current = item.currentCount ?? 0;
   return current <= item.thresholdCount / 2 ? 'critical' : 'low';
+}
+
+/**
+ * The rows the phone prints in red: nothing left, or a quarter of the alert level or less. Half
+ * the level (the web's "critical") is most of the list in a shop that never set its own levels,
+ * so on a small screen it would mark everything and say nothing.
+ */
+export function stockUrgent(item: Pick<LowStockItem, 'currentCount' | 'thresholdCount'>): boolean {
+  const current = item.currentCount ?? 0;
+  return current <= 0 || current <= item.thresholdCount / 4;
 }
 
 /** Critical rows first, each group in the server's order. */

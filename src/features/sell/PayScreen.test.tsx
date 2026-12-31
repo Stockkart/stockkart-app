@@ -60,9 +60,13 @@ describe('PayScreen', () => {
     await waitFor(() => expect(screen.getByTestId('pay-amount').textContent).toBe('₹\u00a054.00'));
     fireEvent.click(screen.getByTestId('pay-method-CREDIT'));
     expect(screen.getByTestId('pay-credit-customer')).toBeTruthy();
-    expect(screen.getByTestId('pay-confirm').getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(screen.getByTestId('pay-credit-customer-action'));
+    // Never a dead button: the main button goes to choosing the customer, and nothing is paid.
+    expect(screen.getByTestId('pay-confirm').textContent).toContain('Choose the customer');
+    fireEvent.click(screen.getByTestId('pay-confirm'));
     expect(navigation.navigate).toHaveBeenCalledWith('Customer');
+    expect(client.setBillStatus).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('pay-credit-customer-action'));
+    expect(navigation.navigate).toHaveBeenCalledTimes(2);
   });
 
   it('credit with a customer names them on the button', async () => {

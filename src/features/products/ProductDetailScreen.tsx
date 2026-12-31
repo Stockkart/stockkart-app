@@ -1,13 +1,14 @@
 /**
  * One batch of a product: stock, prices, barcode, batch and expiry, HSN and GST. Opened from a
  * search row (drawn at once from the row's data, then refreshed) or a Home low-stock row (loaded).
- * Editing stays on the computer.
+ * The name heads the card (the top bar says "Product"); under the facts, the two things a
+ * shopkeeper does next from here: add stock and change the price.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { View } from 'react-native';
 
 import { useServices } from '../../app/services';
-import { AppText, Card, Notice, Screen, SkeletonList } from '../../components';
+import { AppText, Card, ListCard, ListRow, Notice, Screen, SkeletonList } from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { useLoad } from '../../lib/useLoad';
@@ -28,7 +29,7 @@ export function ProductDetailScreen() {
 
   return (
     <Screen
-      title={item?.name ?? t('product.title')}
+      title={t('product.title')}
       onBack={() => navigation.goBack()}
       backTestID="product-back"
       scroll
@@ -46,6 +47,11 @@ export function ProductDetailScreen() {
             }
             testID="product-error"
           />
+        ) : null}
+        {item ? (
+          <AppText variant="heading" accessibilityRole="header" testID="product-name">
+            {item.name ?? t('common.unnamed')}
+          </AppText>
         ) : null}
         {item ? (
           <Card flush testID="product-card">
@@ -71,9 +77,24 @@ export function ProductDetailScreen() {
         ) : state.status === 'loading' ? (
           <SkeletonList rows={6} testID="product-loading" />
         ) : null}
-        <AppText variant="secondary" color="textMuted">
-          {t('product.editOnComputer')}
-        </AppText>
+        {item ? (
+          <ListCard testID="product-actions">
+            <ListRow
+              icon="addStock"
+              label={t('product.addStock')}
+              line={t('product.addStockLine')}
+              onPress={() => navigation.navigate('StockEntry')}
+              testID="product-add-stock"
+            />
+            <ListRow
+              icon="price"
+              label={t('product.changePrice')}
+              onPress={() => navigation.navigate('PriceEdit', { item })}
+              last
+              testID="product-change-price"
+            />
+          </ListCard>
+        ) : null}
       </View>
     </Screen>
   );

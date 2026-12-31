@@ -80,6 +80,11 @@ export function PayScreen({ onPaid, onCustomer }: PayScreenProps = {}) {
     }
   }
 
+  function chooseCustomer() {
+    if (onCustomer) onCustomer();
+    else navigation.navigate('Customer');
+  }
+
   const failureText = failure ? errorText(failure) : null;
 
   return (
@@ -90,13 +95,23 @@ export function PayScreen({ onPaid, onCustomer }: PayScreenProps = {}) {
       scroll
       testID="pay"
       footer={
-        <PrimaryButton
-          label={confirmLabel(method, total, customer)}
-          onPress={() => void pay()}
-          loading={paying}
-          disabled={!current || creditBlocked || state.busy}
-          testID="pay-confirm"
-        />
+        creditBlocked ? (
+          // Never a dead button: credit without a customer goes to choosing the customer.
+          <PrimaryButton
+            label={t('pay.chooseCustomer')}
+            icon="person"
+            onPress={chooseCustomer}
+            testID="pay-confirm"
+          />
+        ) : (
+          <PrimaryButton
+            label={confirmLabel(method, total, customer)}
+            onPress={() => void pay()}
+            loading={paying}
+            disabled={!current || state.busy}
+            testID="pay-confirm"
+          />
+        )
       }
     >
       <View style={{ gap: tokens.space.md }}>
@@ -119,6 +134,7 @@ export function PayScreen({ onPaid, onCustomer }: PayScreenProps = {}) {
           value={method}
           onChange={setMethod}
           label={t('pay.how')}
+          layout="fill"
           testID="pay-method"
         />
         {creditBlocked ? (
@@ -128,7 +144,7 @@ export function PayScreen({ onPaid, onCustomer }: PayScreenProps = {}) {
             action={{
               label: t('sell.addCustomer'),
               icon: 'person',
-              onPress: () => (onCustomer ? onCustomer() : navigation.navigate('Customer')),
+              onPress: chooseCustomer,
             }}
             testID="pay-credit-customer"
           />

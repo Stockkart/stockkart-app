@@ -7,6 +7,7 @@
 import type { CreditAccount, CreditEntry } from '../../api/contracts';
 import { t } from '../../i18n';
 import { rupees } from '../../lib/money';
+import { dotJoin, nb } from '../../lib/text';
 import { shortDate } from '../products/productView';
 
 /** Amounts closer to zero than this are settled (the web's `BALANCE_EPS`). */
@@ -46,6 +47,41 @@ export function customerAccounts(accounts: readonly CreditAccount[]): CreditAcco
     });
 }
 
+export interface CreditGroups {
+  /** Owe the shop money, the biggest amount first. */
+  owing: CreditAccount[];
+  /** Paid more than they owed. */
+  ahead: CreditAccount[];
+  /** Nothing either way: kept out of "owe you". */
+  settled: CreditAccount[];
+}
+
+/** The Credit list in its three groups (customers only). */
+export function creditGroups(accounts: readonly CreditAccount[]): CreditGroups {
+  const sorted = customerAccounts(accounts);
+  return {
+    owing: sorted.filter((a) => a.currentBalance >= BALANCE_EPS),
+    ahead: sorted.filter((a) => a.currentBalance <= -BALANCE_EPS),
+    settled: sorted.filter((a) => Math.abs(a.currentBalance) < BALANCE_EPS),
+  };
+}
+
+/**
+ * A ledger note in the shopkeeper's words. The server writes "Sale due · Inv INV-00038" on a
+ * credit bill and "Vendor payable · Inv GT/26/1303" on a purchase: both become "Bill <number>".
+ * A note a person typed is shown as it is.
+ */
+export function plainNote(note: string | null | undefined): string | null {
+  const text = (note ?? '').trim();
+  if (text === '') return null;
+  const system = /^(?:sale due|vendor payable)\s*[·:-]?\s*inv(?:oice)?\.?\s*(.*)$/i.exec(text);
+  if (system) {
+    const number = system[1].trim();
+    return number ? nb(t('credit.noteBill', { number })) : null;
+  }
+  return text;
+}
+
 /** The total customers owe the shop (positive balances only). */
 export function totalOwed(accounts: readonly CreditAccount[]): number {
   return accounts
@@ -68,7 +104,7 @@ export function entryView(entry: CreditEntry): {
   const method = entry.paymentMethod ? methodLabel(entry.paymentMethod) : null;
   return {
     title: entryTitle(entry.entryType, paid),
-    line: [when, method, entry.note].filter(Boolean).join(' · '),
+    line: dotJoin(when, method, plainNote(entry.note)),
     amount: rupees(entry.amount),
     tone: paid ? 'paid' : 'owes',
   };

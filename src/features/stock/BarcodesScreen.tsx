@@ -1,7 +1,9 @@
 /**
- * Barcodes (the web's Barcodes page, without printing): make new shop barcodes, see them by status,
- * stick an unused one on a product, and remove unused ones (the owner removes; anyone else asks
- * the owner). Printing labels and the label layout stay on the computer.
+ * Barcodes (the web's Barcodes page, without printing): the shop's barcodes by status (one row of
+ * filter chips that scrolls sideways, then the search, then the list right away), "Make new
+ * barcodes" pinned at the bottom (how many and a batch name in a sheet), and a tap on an unused
+ * one for what can be done with it: put it on a product, or remove it (the owner removes; anyone
+ * else asks the owner). Printing labels and the label layout stay on the computer.
  */
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
@@ -13,7 +15,6 @@ import { useShopData } from '../../app/shopData';
 import {
   AppText,
   BottomSheet,
-  Card,
   ChoiceChips,
   EmptyState,
   FormField,
@@ -23,16 +24,16 @@ import {
   PrimaryButton,
   Screen,
   SearchField,
-  SecondaryButton,
   SkeletonList,
-  TextButton,
   type Choice,
 } from '../../components';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
+import { dotJoin } from '../../lib/text';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
+import { ActionSheet, type SheetAction } from '../sales/ActionSheet';
 import { SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
 
 type Filter = 'UNUSED' | 'ATTACHED' | 'DELETE_REQUESTED' | 'ALL' | 'EXISTING';
@@ -59,11 +60,14 @@ export function BarcodesScreen() {
   const { tokens } = useTheme();
   const [filter, setFilter] = useState<Filter>('UNUSED');
   const [query, setQuery] = useState('');
+  const [making, setMaking] = useState(false);
   const [howMany, setHowMany] = useState('10');
+  const [howManyError, setHowManyError] = useState<string | undefined>();
   const [batch, setBatch] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<BarcodeItem | null>(null);
   const [attaching, setAttaching] = useState<BarcodeItem | null>(null);
   const owner = shopData.state.status === 'ready' && shopData.state.data.access.owner;
 
@@ -89,8 +93,43 @@ export function BarcodesScreen() {
     }
   }
 
+  function make() {
+    const n = generateCount(howMany);
+    if (n === null) {
+      setHowManyError(t('barcodes.howManyInvalid'));
+      return;
+    }
+    if (busy !== null) return;
+    setMaking(false);
+    void run('generate', async () => {
+      const made = await client.generateBarcodes(n, batch);
+      setFilter('UNUSED');
+      return tn('barcodes.made', made.length);
+    });
+  }
+
   const n = generateCount(howMany);
   const list = state.data ?? [];
+  const actions: SheetAction[] = chosen ? rowActions(chosen, owner) : [];
+
+  function act(key: string, item: BarcodeItem) {
+    if (key === 'attach') setAttaching(item);
+    else if (key === 'keep')
+      void run(
+        item.code,
+        async () => (await client.rejectBarcodeDelete([item.code]), t('barcodes.kept')),
+      );
+    else if (key === 'remove')
+      void run(item.code, async () => {
+        const r = await client.deleteBarcodes([item.code]);
+        return t('barcodes.removed', { count: r.deleted });
+      });
+    else if (key === 'ask')
+      void run(
+        item.code,
+        async () => (await client.requestBarcodeDelete([item.code]), t('barcodes.asked')),
+      );
+  }
 
   return (
     <Screen
@@ -99,62 +138,26 @@ export function BarcodesScreen() {
       backTestID="barcodes-back"
       scroll
       testID="barcodes"
+      footer={
+        <PrimaryButton
+          label={t('barcodes.make')}
+          icon="plus"
+          loading={busy === 'generate'}
+          onPress={() => {
+            setHowManyError(undefined);
+            setMaking(true);
+          }}
+          testID="barcodes-make-open"
+        />
+      }
     >
       <View style={{ gap: tokens.space.md }}>
-        {failure ? (
-          <Notice
-            tone="danger"
-            title={errorText(failure).title}
-            line={errorText(failure).line}
-            testID="barcodes-error"
-          />
-        ) : null}
-        {message ? <Notice tone="success" title={message} testID="barcodes-message" /> : null}
-        <Card testID="barcodes-generate">
-          <AppText variant="heading">{t('barcodes.make')}</AppText>
-          <View style={{ flexDirection: 'row', gap: tokens.space.sm, marginTop: tokens.space.sm }}>
-            <View style={{ flex: 1 }}>
-              <FormField
-                label={t('barcodes.howMany')}
-                value={howMany}
-                onChangeText={(v) => setHowMany(v.replace(/\D/g, ''))}
-                keyboardType="number-pad"
-                error={n === null ? t('barcodes.howManyInvalid') : undefined}
-                testID="barcodes-count"
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <FormField
-                label={t('barcodes.batch')}
-                value={batch}
-                onChangeText={setBatch}
-                testID="barcodes-batch"
-              />
-            </View>
-          </View>
-          <PrimaryButton
-            label={t('barcodes.makeButton', { count: n ?? 0 })}
-            disabled={n === null || busy !== null}
-            loading={busy === 'generate'}
-            onPress={() =>
-              void run('generate', async () => {
-                const made = await client.generateBarcodes(n ?? 1, batch);
-                setFilter('UNUSED');
-                return t('barcodes.made', { count: made.length });
-              })
-            }
-            testID="barcodes-make"
-          />
-          <AppText variant="secondary" color="textSecondary" style={{ marginTop: tokens.space.sm }}>
-            {t('barcodes.printOnComputer')}
-          </AppText>
-        </Card>
-
         <ChoiceChips
           choices={FILTERS}
           value={filter}
           onChange={setFilter}
           label={t('barcodes.show')}
+          layout="scroll"
           testID="barcodes-filter"
         />
         <SearchField
@@ -165,6 +168,15 @@ export function BarcodesScreen() {
           clearLabel={t('common.clear')}
           testID="barcodes-search"
         />
+        {failure ? (
+          <Notice
+            tone="danger"
+            title={errorText(failure).title}
+            line={errorText(failure).line}
+            testID="barcodes-error"
+          />
+        ) : null}
+        {message ? <Notice tone="success" title={message} testID="barcodes-message" /> : null}
 
         {state.status === 'loading' && list.length === 0 ? (
           <SkeletonList rows={4} testID="barcodes-loading" />
@@ -177,87 +189,83 @@ export function BarcodesScreen() {
             testID="barcodes-load-error"
           />
         ) : list.length === 0 ? (
-          <EmptyState sentence={t('barcodes.none')} testID="barcodes-none" />
+          <EmptyState
+            icon="barcode"
+            sentence={
+              filter === 'UNUSED' && !query.trim() ? t('barcodes.noneUnused') : t('barcodes.none')
+            }
+            testID="barcodes-none"
+          />
         ) : (
-          list.map((item) => (
-            <Card key={`${item.source}-${item.code}`} testID={`barcode-${item.code}`}>
-              <AppText variant="heading">{item.code}</AppText>
-              <AppText variant="secondary" color="textSecondary">
-                {[
-                  item.deleteRequestedAt
-                    ? t('barcodes.askedToRemove', { name: item.deleteRequestedByName ?? '' })
-                    : item.status === 'UNUSED'
-                    ? t('barcodes.unused')
-                    : t('barcodes.attached'),
-                  item.labelName,
-                  item.labelCompany,
-                  item.batchId ? t('barcodes.batchLine', { batch: item.batchId }) : null,
-                  item.productCount ? t('barcodes.stickers', { count: item.productCount }) : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </AppText>
-              {item.source !== 'EXISTING' && item.status === 'UNUSED' ? (
-                <View
-                  style={{ flexDirection: 'row', gap: tokens.space.sm, marginTop: tokens.space.sm }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <SecondaryButton
-                      label={t('barcodes.attach')}
-                      disabled={busy !== null}
-                      onPress={() => setAttaching(item)}
-                      testID={`barcode-${item.code}-attach`}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    {owner ? (
-                      item.deleteRequestedAt ? (
-                        <TextButton
-                          label={t('barcodes.keep')}
-                          onPress={() =>
-                            void run(
-                              item.code,
-                              async () => (
-                                await client.rejectBarcodeDelete([item.code]), t('barcodes.kept')
-                              ),
-                            )
-                          }
-                          testID={`barcode-${item.code}-keep`}
-                        />
-                      ) : null
-                    ) : null}
-                    {owner ? (
-                      <TextButton
-                        label={t('barcodes.remove')}
-                        onPress={() =>
-                          void run(item.code, async () => {
-                            const r = await client.deleteBarcodes([item.code]);
-                            return t('barcodes.removed', { count: r.deleted });
-                          })
-                        }
-                        testID={`barcode-${item.code}-remove`}
-                      />
-                    ) : !item.deleteRequestedAt ? (
-                      <TextButton
-                        label={t('barcodes.askRemove')}
-                        onPress={() =>
-                          void run(
-                            item.code,
-                            async () => (
-                              await client.requestBarcodeDelete([item.code]), t('barcodes.asked')
-                            ),
-                          )
-                        }
-                        testID={`barcode-${item.code}-ask`}
-                      />
-                    ) : null}
-                  </View>
-                </View>
-              ) : null}
-            </Card>
-          ))
+          <ListCard testID="barcodes-list">
+            {list.map((item, i) => {
+              const tappable = rowActions(item, owner).length > 0;
+              return (
+                <ListRow
+                  key={`${item.source}-${item.code}`}
+                  label={item.code}
+                  line={barcodeLine(item)}
+                  onPress={tappable ? () => setChosen(item) : undefined}
+                  loading={busy === item.code}
+                  disabled={busy !== null}
+                  last={i === list.length - 1}
+                  testID={`barcode-${item.code}`}
+                />
+              );
+            })}
+          </ListCard>
         )}
       </View>
+      <ActionSheet
+        visible={chosen !== null}
+        title={chosen?.code ?? ''}
+        actions={actions.map((a) => ({
+          ...a,
+          onPress: () => {
+            if (chosen) act(a.key, chosen);
+          },
+        }))}
+        onClose={() => setChosen(null)}
+        testID="barcode-sheet"
+      />
+      <BottomSheet
+        visible={making}
+        closeLabel={t('common.cancel')}
+        onClose={() => setMaking(false)}
+        title={t('barcodes.make')}
+        testID="barcodes-generate"
+      >
+        <View style={{ gap: tokens.space.md }}>
+          <FormField
+            label={t('barcodes.howMany')}
+            value={howMany}
+            onChangeText={(v) => {
+              setHowMany(v.replace(/\D/g, ''));
+              setHowManyError(undefined);
+            }}
+            numeric="whole"
+            maxLength={3}
+            helper={t('barcodes.howManyHelper')}
+            error={howManyError}
+            testID="barcodes-count"
+          />
+          <FormField
+            label={t('barcodes.batch')}
+            value={batch}
+            onChangeText={setBatch}
+            helper={t('barcodes.batchHelper')}
+            testID="barcodes-batch"
+          />
+          <PrimaryButton
+            label={n === null ? t('barcodes.make') : tn('barcodes.makeButton', n)}
+            onPress={make}
+            testID="barcodes-make"
+          />
+          <AppText variant="secondary" color="textSecondary">
+            {t('barcodes.printOnComputer')}
+          </AppText>
+        </View>
+      </BottomSheet>
       <AttachSheet
         code={attaching}
         onCancel={() => setAttaching(null)}
@@ -276,6 +284,44 @@ export function BarcodesScreen() {
       />
     </Screen>
   );
+}
+
+/** A barcode row's second line: where it is, then what it is on. */
+export function barcodeLine(item: BarcodeItem): string {
+  return dotJoin(
+    item.deleteRequestedAt
+      ? item.deleteRequestedByName
+        ? t('barcodes.askedToRemove', { name: item.deleteRequestedByName })
+        : t('barcodes.deleteRequested')
+      : item.status === 'UNUSED'
+      ? t('barcodes.unused')
+      : t('barcodes.attached'),
+    item.labelName,
+    item.labelCompany,
+    item.batchId ? t('barcodes.batchLine', { batch: item.batchId }) : null,
+    item.productCount ? tn('barcodes.stickers', item.productCount) : null,
+  );
+}
+
+/**
+ * What a tap on a barcode offers: an unused shop barcode can go on a product; the owner removes
+ * it (or keeps one somebody asked to remove), anyone else asks the owner. A barcode already on a
+ * product, or a product's own, has nothing to do.
+ */
+export function rowActions(item: BarcodeItem, owner: boolean): SheetAction[] {
+  if (item.source === 'EXISTING' || item.status !== 'UNUSED') return [];
+  const none = () => undefined;
+  const actions: SheetAction[] = [
+    { key: 'attach', icon: 'products', label: t('barcodes.attach'), onPress: none },
+  ];
+  if (owner) {
+    if (item.deleteRequestedAt)
+      actions.push({ key: 'keep', icon: 'check', label: t('barcodes.keep'), onPress: none });
+    actions.push({ key: 'remove', icon: 'trash', label: t('barcodes.remove'), onPress: none });
+  } else if (!item.deleteRequestedAt) {
+    actions.push({ key: 'ask', icon: 'trash', label: t('barcodes.askRemove'), onPress: none });
+  }
+  return actions;
 }
 
 function AttachSheet({
@@ -333,7 +379,7 @@ function AttachSheet({
                 key={p.id}
                 icon="products"
                 label={p.name}
-                line={[p.companyName, p.barcode].filter(Boolean).join(' · ') || undefined}
+                line={dotJoin(p.companyName, p.barcode) || undefined}
                 onPress={() => onPick(p)}
                 last={i === found.length - 1}
                 testID={`barcode-attach-${p.id}`}
@@ -344,11 +390,6 @@ function AttachSheet({
           <AppText color="textSecondary">{t('barcodes.attachHint')}</AppText>
         )}
       </View>
-      <TextButton
-        label={t('common.cancel')}
-        onPress={onCancel}
-        style={{ marginTop: tokens.space.sm }}
-      />
     </BottomSheet>
   );
 }

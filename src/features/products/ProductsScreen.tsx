@@ -1,11 +1,12 @@
 /**
- * Products: look a product up by name, company or barcode (`surface: product-search`, sold-out
- * batches included) and see its stock and price. Each row is one batch; tap for all its details.
- * More results load as the list scrolls to the end.
+ * Products: the shop's products with their stock and price, a page at a time, as soon as the tab
+ * opens (`surface: product-search` with no text lists every batch, sold-out ones included, the
+ * way Pricing does). Typing a name, company or barcode narrows the list. Each row is one batch;
+ * tap for all its details. More rows load as the list nears its end.
  */
 import { useNavigation } from '@react-navigation/native';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { InventoryItem } from '../../api/contracts';
@@ -13,7 +14,6 @@ import { useServices } from '../../app/services';
 import {
   AppText,
   EmptyState,
-  ListCard,
   ListRow,
   Notice,
   SCREEN_PADDING,
@@ -24,80 +24,40 @@ import {
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
+import { useFocusReload } from '../../lib/useFocusReload';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
+import { GroupedList } from '../sales/GroupedList';
+import { useDebounced } from '../sales/useDebounced';
+import { usePaged } from '../sales/usePaged';
 import { SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
 import { stockLine } from './productView';
-
-type Found =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'ready'; items: InventoryItem[]; page: number; totalPages: number; more: boolean }
-  | { status: 'failed'; error: unknown };
 
 export function ProductsScreen() {
   const { client } = useServices();
   const navigation = useNavigation<RootNavigation>();
   const { tokens } = useTheme();
   const insets = useSafeAreaInsets();
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState<Found>({ status: 'idle' });
-  const run = useRef(0);
-
-  useEffect(() => {
-    const text = query.trim();
-    const id = ++run.current;
-    if (text === '') {
-      setFound({ status: 'idle' });
-      return;
-    }
-    setFound({ status: 'loading' });
-    const timer = setTimeout(() => {
-      client.search(text, 'product-search').then(
-        (answer) => {
-          if (id !== run.current) return;
-          setFound({
-            status: 'ready',
-            items: answer.data ?? [],
-            page: answer.page?.page ?? 0,
-            totalPages: answer.page?.totalPages ?? 1,
-            more: false,
-          });
-        },
-        (error: unknown) => {
-          if (id === run.current) setFound({ status: 'failed', error });
-        },
-      );
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [query, client]);
-
-  function loadMore() {
-    if (found.status !== 'ready' || found.more || found.page + 1 >= found.totalPages) return;
-    const id = run.current;
-    const next = found.page + 1;
-    setFound({ ...found, more: true });
-    client.search(query.trim(), 'product-search', next).then(
-      (answer) => {
-        if (id !== run.current) return;
-        setFound((prev) => {
-          if (prev.status !== 'ready') return prev;
-          const seen = new Set(prev.items.map((i) => i.id));
-          return {
-            status: 'ready',
-            items: [...prev.items, ...(answer.data ?? []).filter((i) => !seen.has(i.id))],
-            page: answer.page?.page ?? next,
-            totalPages: answer.page?.totalPages ?? prev.totalPages,
-            more: false,
-          };
-        });
-      },
-      () => {
-        if (id === run.current)
-          setFound((prev) => (prev.status === 'ready' ? { ...prev, more: false } : prev));
-      },
-    );
-  }
+  const [text, setText] = useState('');
+  const query = useDebounced(text.trim(), SEARCH_DEBOUNCE_MS);
+  const paged = usePaged(
+    async (n) => {
+      const page = await client.search(query, 'product-search', n);
+      return {
+        rows: page.data ?? [],
+        more: (page.page?.page ?? n) + 1 < (page.page?.totalPages ?? 0),
+      };
+    },
+    (item: InventoryItem) => item.id,
+    [client, query],
+  );
+  // Back from Add stock or a sale: the counts on screen are the server's again.
+  useFocusReload(paged.refresh);
+  const failure = paged.error ? errorText(paged.error) : null;
+  const firstLoad = paged.status === 'loading' && paged.rows.length === 0;
+  // A keystroke not yet searched: the old rows stay until the answer comes.
+  const waiting = text.trim() !== query;
 
   return (
     <View style={{ flex: 1, backgroundColor: tokens.color.bgCanvas }} testID="products">
@@ -106,13 +66,18 @@ export function ProductsScreen() {
           paddingTop: insets.top + SCREEN_PADDING,
           paddingHorizontal: SCREEN_PADDING,
           gap: tokens.space.md,
-          paddingBottom: tokens.space.sm,
+          paddingBottom: tokens.space.md,
         }}
       >
         <View
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: tokens.space.md,
+          }}
         >
-          <AppText variant="title" accessibilityRole="header">
+          <AppText variant="title" accessibilityRole="header" style={{ flexShrink: 1 }}>
             {t('products.title')}
           </AppText>
           <SecondaryButton
@@ -124,59 +89,78 @@ export function ProductsScreen() {
           />
         </View>
         <SearchField
-          value={query}
-          onChangeText={setQuery}
+          value={text}
+          onChangeText={setText}
           placeholder={t('products.searchPlaceholder')}
           label={t('products.searchLabel')}
           clearLabel={t('common.clear')}
           testID="products-search"
         />
       </View>
-      {found.status === 'idle' ? (
-        <EmptyState sentence={t('products.hint')} testID="products-hint" />
-      ) : found.status === 'loading' ? (
+      {firstLoad || (waiting && paged.rows.length === 0) ? (
         <View style={{ paddingHorizontal: SCREEN_PADDING }}>
-          <SkeletonList rows={5} testID="products-loading" />
+          <SkeletonList rows={6} testID="products-loading" />
         </View>
-      ) : found.status === 'failed' ? (
-        <View style={{ paddingHorizontal: SCREEN_PADDING }}>
-          <Notice tone="danger" title={errorText(found.error).title} testID="products-error" />
-        </View>
-      ) : found.items.length === 0 ? (
-        <EmptyState sentence={t('products.none')} testID="products-none" />
       ) : (
-        <FlatList
-          data={found.items}
-          keyExtractor={(item) => item.id}
-          keyboardShouldPersistTaps="handled"
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.5}
-          contentContainerStyle={{
-            paddingHorizontal: SCREEN_PADDING,
-            paddingBottom: SCREEN_PADDING,
-          }}
-          ItemSeparatorComponent={() => <View style={{ height: tokens.space.sm }} />}
-          ListFooterComponent={
-            found.more ? (
+        <GroupedList
+          rows={paged.rows}
+          keyOf={(item) => item.id}
+          contentPadding={{ horizontal: SCREEN_PADDING, bottom: SCREEN_PADDING }}
+          header={
+            failure ? (
+              <Notice
+                tone="danger"
+                title={failure.title}
+                line={failure.line}
+                action={{ label: t('common.retry'), icon: 'refresh', onPress: paged.refresh }}
+                testID="products-error"
+              />
+            ) : null
+          }
+          empty={
+            paged.status !== 'ready' ? null : query === '' ? (
+              <EmptyState
+                icon="products"
+                title={t('products.emptyTitle')}
+                sentence={t('products.empty')}
+                action={{
+                  label: t('products.addStock'),
+                  icon: 'addStock',
+                  onPress: () => navigation.navigate('StockEntry'),
+                  testID: 'products-empty-add',
+                }}
+                testID="products-empty"
+              />
+            ) : (
+              <EmptyState icon="search" sentence={t('products.none')} testID="products-none" />
+            )
+          }
+          footer={
+            paged.loadingMore ? (
               <ActivityIndicator color={tokens.color.brand} style={{ margin: tokens.space.md }} />
             ) : null
           }
-          renderItem={({ item }) => (
-            <ListCard>
-              <ListRow
-                icon="products"
-                label={item.name ?? t('common.unnamed')}
-                line={[item.companyName, stockLine(item)].filter(Boolean).join(' · ')}
-                trailing={<AppText>{rupees(item.priceToRetail)}</AppText>}
-                onPress={() => navigation.navigate('ProductDetail', { item })}
-                last
-                testID={`products-row-${item.id}`}
-              />
-            </ListCard>
+          onEndReached={paged.loadMore}
+          refreshing={paged.refreshing}
+          onRefresh={paged.refresh}
+          renderRow={(item, last) => (
+            <ListRow
+              label={item.name ?? t('common.unnamed')}
+              line={dotJoin(item.companyName, stockLine(item))}
+              lineTone={outOfStock(item) ? 'danger' : 'secondary'}
+              amount={rupees(item.priceToRetail)}
+              onPress={() => navigation.navigate('ProductDetail', { item })}
+              last={last}
+              testID={`products-row-${item.id}`}
+            />
           )}
           testID="products-list"
         />
       )}
     </View>
   );
+}
+
+function outOfStock(item: Pick<InventoryItem, 'availableCount' | 'currentCount'>): boolean {
+  return (item.availableCount ?? item.currentCount ?? 0) <= 0;
 }

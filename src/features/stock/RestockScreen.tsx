@@ -3,7 +3,8 @@
  * inventory-api from the last 90 days of sales (`GET /inventory/purchase-suggestions`). To buy and
  * Out of stock are grouped by vendor, each group with "Send order" (the share sheet: WhatsApp the
  * order to the vendor, no prices, like the web's Copy); New products have too little history.
- * Quantities are in packs when the product has packs.
+ * Quantities are in packs when the product has packs. The three lists are one row of chips that
+ * scrolls sideways, the days one row of four, and the list starts right under them.
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
@@ -13,25 +14,28 @@ import type { RestockItem } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
 import {
   AppText,
-  Card,
   ChoiceChips,
   EmptyState,
+  ListCard,
+  ListRow,
   Notice,
   Screen,
   SecondaryButton,
   SkeletonList,
   type Choice,
 } from '../../components';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { count, rupees } from '../../lib/money';
+import { dotJoin, nb } from '../../lib/text';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 
+/** The chips are the number alone ("30"); the line above them says they are days. */
 const PERIODS: readonly Choice<string>[] = ['7', '15', '30', '60'].map((d) => ({
   value: d,
-  label: t('restock.days', { days: d }),
+  label: d,
 }));
 
 type Tab = 'buy' | 'out' | 'new';
@@ -43,6 +47,20 @@ export function buyText(item: RestockItem): string {
     return `${count(item.suggestedPacks)} ${item.packUnitLabel ?? t('restock.packs')} (${base})`;
   }
   return base;
+}
+
+/**
+ * The same for a list row, in everyday lower case: "3 box" with "36 pieces" under it, or
+ * "12 pieces" with "to buy" under it.
+ */
+export function buyShort(item: RestockItem): { amount: string; line: string } {
+  const unit = (label: string | null | undefined) => (label ?? '').toLowerCase();
+  const base = nb(`${count(item.suggestedQuantity)} ${unit(item.baseUnitLabel)}`.trim());
+  if (item.packSize && item.packSize > 1 && item.suggestedPacks) {
+    const pack = unit(item.packUnitLabel) || t('restock.packs');
+    return { amount: nb(`${count(item.suggestedPacks)} ${pack}`), line: base };
+  }
+  return { amount: base, line: t('restock.buy') };
 }
 
 export interface VendorGroup {
@@ -114,23 +132,29 @@ export function RestockScreen() {
       testID="restock"
     >
       <View style={{ gap: tokens.space.md }}>
-        <AppText variant="secondary" color="textSecondary">
-          {t('restock.lastFor')}
-        </AppText>
-        <ChoiceChips
-          choices={PERIODS}
-          value={days}
-          onChange={setDays}
-          label={t('restock.lastFor')}
-          testID="restock-days"
-        />
         <ChoiceChips
           choices={tabs}
           value={tab}
           onChange={setTab}
           label={t('restock.title')}
+          layout="scroll"
           testID="restock-tabs"
         />
+        {tab === 'new' ? null : (
+          <View style={{ gap: tokens.space.xs }}>
+            <AppText variant="secondary" color="textSecondary">
+              {t('restock.lastFor')}
+            </AppText>
+            <ChoiceChips
+              choices={PERIODS}
+              value={days}
+              onChange={setDays}
+              label={t('restock.lastFor')}
+              layout="fill"
+              testID="restock-days"
+            />
+          </View>
+        )}
         {state.status === 'failed' ? (
           <Notice
             tone="danger"
@@ -142,20 +166,36 @@ export function RestockScreen() {
           <SkeletonList rows={4} testID="restock-loading" />
         ) : items.length === 0 ? (
           <EmptyState
-            sentence={tab === 'new' ? t('restock.noneNew') : t('restock.none')}
+            icon={tab === 'new' ? 'products' : 'approved'}
+            sentence={
+              tab === 'new'
+                ? t('restock.noneNew')
+                : tab === 'out'
+                ? t('restock.noneOut')
+                : t('restock.none')
+            }
             testID="restock-none"
           />
         ) : tab === 'new' ? (
-          items.map((item) => (
-            <Card key={item.productId}>
-              <AppText>{item.name}</AppText>
-              <AppText variant="secondary" color="textSecondary">
-                {[item.companyName, t('restock.inStock', { count: count(item.stock) })]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </AppText>
-            </Card>
-          ))
+          <>
+            <AppText variant="secondary" color="textSecondary">
+              {t('restock.newHint')}
+            </AppText>
+            <ListCard testID="restock-new-list">
+              {items.map((item, i) => (
+                <ListRow
+                  key={item.productId}
+                  label={item.name ?? t('common.unnamed')}
+                  line={dotJoin(
+                    item.companyName,
+                    nb(t('restock.inStock', { count: count(item.stock) })),
+                  )}
+                  last={i === items.length - 1}
+                  testID={`restock-item-${item.productId}`}
+                />
+              ))}
+            </ListCard>
+          </>
         ) : (
           byVendor(items).map((group) => (
             <View
@@ -163,40 +203,48 @@ export function RestockScreen() {
               style={{ gap: tokens.space.sm }}
               testID={`restock-vendor-${group.vendor}`}
             >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <AppText variant="heading">{group.vendor}</AppText>
-                <AppText color="textSecondary">{rupees(group.cost)}</AppText>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'baseline',
+                  justifyContent: 'space-between',
+                  columnGap: tokens.space.md,
+                }}
+              >
+                <AppText variant="heading" accessibilityRole="header" style={{ flexShrink: 1 }}>
+                  {group.vendor}
+                </AppText>
+                <AppText color="textSecondary" style={{ marginLeft: 'auto' }}>
+                  {t('restock.about', { amount: rupees(group.cost) })}
+                </AppText>
               </View>
-              {group.items.map((item) => (
-                <Card key={item.productId} testID={`restock-item-${item.productId}`}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      gap: tokens.space.sm,
-                    }}
-                  >
-                    <AppText style={{ flex: 1 }}>{item.name}</AppText>
-                    <AppText>{buyText(item)}</AppText>
-                  </View>
-                  <AppText
-                    variant="secondary"
-                    color={
+              <ListCard>
+                {group.items.map((item, i) => (
+                  <ListRow
+                    key={item.productId}
+                    label={item.name ?? t('common.unnamed')}
+                    line={dotJoin(
+                      nb(
+                        item.status === 'OUT_OF_STOCK'
+                          ? t('restock.outNow')
+                          : tn('restock.lasts', item.daysLeft ?? 0),
+                      ),
+                      nb(t('restock.sells', { perDay: count(item.dailySale) })),
+                      nb(t('restock.inStock', { count: count(item.stock) })),
+                    )}
+                    lineTone={
                       item.status === 'OUT_OF_STOCK' || (item.daysLeft ?? 99) <= 3
                         ? 'danger'
-                        : 'textSecondary'
+                        : 'secondary'
                     }
-                  >
-                    {[
-                      item.status === 'OUT_OF_STOCK'
-                        ? t('restock.outNow')
-                        : t('restock.lasts', { days: item.daysLeft ?? 0 }),
-                      t('restock.sells', { perDay: count(item.dailySale) }),
-                      t('restock.inStock', { count: count(item.stock) }),
-                    ].join(' · ')}
-                  </AppText>
-                </Card>
-              ))}
+                    amount={buyShort(item).amount}
+                    amountLine={buyShort(item).line}
+                    last={i === group.items.length - 1}
+                    testID={`restock-item-${item.productId}`}
+                  />
+                ))}
+              </ListCard>
               <SecondaryButton
                 label={t('restock.sendOrder')}
                 icon="share"

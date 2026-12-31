@@ -6,13 +6,16 @@
  *   with a number show (`shownSales`). A row opens the bill.
  * - Purchases: the vendor bills (`GET /vendor-purchase-invoices`, the server has no date filter);
  *   a row opens the bill, with Return to vendor and Count this bill.
- * - Returns (when the shop's capabilities allow them): Customer / Supplier, newest first; a row
- *   shares its credit note or debit note.
+ * - Returns (when the shop's capabilities allow them): Customer / Supplier, newest first; a tap
+ *   on a row shares its credit note or debit note (a line above the list says so).
+ *
+ * Rows are one name line and one detail line with the amount at the right (`ListRow amount`),
+ * all in one card.
  *
  * The same screen opens from More → Return to customer (Sales, paid bills, a row opens the return)
  * and More → Return to vendor (Purchases): the returns start from the bill, as on the web.
  */
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -27,27 +30,27 @@ import { useShopData } from '../../app/shopData';
 import {
   AppText,
   ChoiceChips,
-  ListCard,
   ListRow,
   Notice,
   Screen,
   SearchField,
+  talkbackLabel,
   type Choice,
 } from '../../components';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import { todayIst } from '../../lib/today';
 import { useFocusReload } from '../../lib/useFocusReload';
-import type { RootNavigation } from '../../navigation/routes';
+import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
-import { shortDate } from '../products/productView';
 import { SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
-import { ActionSheet } from './ActionSheet';
 import { PagedList } from './PagedList';
 import {
   dateTimeIst,
   methodLabel,
+  rowDay,
   saleSearchOf,
   saleStatusLabel,
   shownSales,
@@ -73,7 +76,9 @@ export function HistoryScreen() {
 }
 
 export function ReturnToCustomerScreen() {
-  return <History mode="pickSale" />;
+  // From a customer's page the search starts with that customer.
+  const search = useRoute<RouteProp<RootParams, 'ReturnToCustomer'>>().params?.search;
+  return <History mode="pickSale" search={search} />;
 }
 
 export function ReturnToVendorScreen() {
@@ -92,7 +97,7 @@ export function useReturnFlags(): { customer: boolean; vendor: boolean; ready: b
   };
 }
 
-function History({ mode }: { mode: Mode }) {
+function History({ mode, search }: { mode: Mode; search?: string }) {
   const navigation = useNavigation<RootNavigation>();
   const { tokens } = useTheme();
   const flags = useReturnFlags();
@@ -128,6 +133,7 @@ function History({ mode }: { mode: Mode }) {
             value={tab}
             onChange={setTab}
             label={t('history.title')}
+            layout="fill"
             testID="history-tabs"
           />
         ) : off ? null : (
@@ -140,7 +146,7 @@ function History({ mode }: { mode: Mode }) {
         {off ? (
           <Notice tone="info" title={t('history.returnsOff')} testID="history-returns-off" />
         ) : tab === 'sales' ? (
-          <SalesList pickForReturn={mode === 'pickSale'} />
+          <SalesList pickForReturn={mode === 'pickSale'} search={search} />
         ) : tab === 'purchases' ? (
           <PurchasesList />
         ) : (
@@ -151,11 +157,12 @@ function History({ mode }: { mode: Mode }) {
   );
 }
 
-function SalesList({ pickForReturn }: { pickForReturn: boolean }) {
+function SalesList({ pickForReturn, search }: { pickForReturn: boolean; search?: string }) {
   const { client } = useServices();
   const navigation = useNavigation<RootNavigation>();
-  const [text, setText] = useState('');
-  const [range, setRange] = useState<DateRange>(pickForReturn ? 'month' : 'week');
+  const [text, setText] = useState(search ?? '');
+  // A customer's bills can be older than a month: start on All when the search is given.
+  const [range, setRange] = useState<DateRange>(search ? 'all' : pickForReturn ? 'month' : 'week');
   const query = useDebounced(text, SEARCH_DEBOUNCE_MS);
   const paged = usePaged(
     async (n) => {
@@ -190,35 +197,28 @@ function SalesList({ pickForReturn }: { pickForReturn: boolean }) {
             value={range}
             onChange={setRange}
             label={t('history.when')}
+            layout="scroll"
             testID="sales-range"
           />
         </>
       }
       empty={t('history.noSales')}
-      renderRow={(sale: SaleSummary) => (
-        <ListCard>
-          <ListRow
-            icon="receipt"
-            label={sale.invoiceNo ?? t('history.noInvoiceNo')}
-            line={[
-              sale.customerName || t('history.walkIn'),
-              dateTimeIst(sale.soldAt),
-              methodLabel(sale.paymentMethod),
-              sale.status !== 'COMPLETED' ? saleStatusLabel(sale.status) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-            lineTone={sale.status === 'CANCELLED' ? 'danger' : 'secondary'}
-            trailing={<AppText>{rupees(sale.grandTotal)}</AppText>}
-            onPress={() =>
-              pickForReturn
-                ? navigation.navigate('CustomerReturn', { sale })
-                : navigation.navigate('SaleDetail', { sale })
-            }
-            last
-            testID={`sale-${sale.purchaseId}`}
-          />
-        </ListCard>
+      emptyIcon="receipt"
+      renderRow={(sale: SaleSummary, last) => (
+        <ListRow
+          label={sale.customerName || t('history.walkIn')}
+          line={saleLine(sale)}
+          lineTone={sale.status === 'CANCELLED' ? 'danger' : 'secondary'}
+          amount={rupees(sale.grandTotal)}
+          amountLine={methodLabel(sale.paymentMethod) ?? undefined}
+          onPress={() =>
+            pickForReturn
+              ? navigation.navigate('CustomerReturn', { sale })
+              : navigation.navigate('SaleDetail', { sale })
+          }
+          last={last}
+          testID={`sale-${sale.purchaseId}`}
+        />
       )}
       testID="sales-list"
     />
@@ -258,40 +258,46 @@ function PurchasesList() {
         />
       }
       empty={t('history.noBills')}
-      renderRow={(bill: VendorBillSummary) => (
-        <ListCard>
-          <ListRow
-            icon="vendor"
-            label={bill.vendorName || t('history.noVendor')}
-            line={[
-              bill.synthetic ? t('history.autoBill') : bill.invoiceNo,
-              shortDate(bill.invoiceDate ?? bill.createdAt ?? ''),
-              bill.lineCount != null ? t('history.lines', { count: bill.lineCount }) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-            trailing={<AppText>{rupees(bill.invoiceTotal)}</AppText>}
-            onPress={() => navigation.navigate('VendorBill', { id: bill.id, summary: bill })}
-            last
-            testID={`bill-${bill.id}`}
-          />
-        </ListCard>
+      emptyIcon="vendor"
+      renderRow={(bill: VendorBillSummary, last) => (
+        <ListRow
+          label={bill.vendorName || t('history.noVendor')}
+          line={purchaseLine(bill)}
+          amount={rupees(bill.invoiceTotal)}
+          amountLine={bill.lineCount != null ? tn('history.lines', bill.lineCount) : undefined}
+          onPress={() => navigation.navigate('VendorBill', { id: bill.id, summary: bill })}
+          last={last}
+          testID={`bill-${bill.id}`}
+        />
       )}
       testID="bills-list"
     />
   );
 }
 
-type Note =
-  | { kind: 'customer'; row: CustomerReturn }
-  | { kind: 'supplier'; row: VendorReturn }
-  | null;
+/** A sale row's detail line: bill number, when, and its status when it is not a plain paid bill. */
+export function saleLine(sale: SaleSummary): string {
+  return dotJoin(
+    sale.invoiceNo ?? t('history.noInvoiceNo'),
+    dateTimeIst(sale.soldAt),
+    sale.status !== 'COMPLETED' ? saleStatusLabel(sale.status) : null,
+  );
+}
+
+/** A purchase row's detail line: the vendor's bill number (or that there was none) and the day. */
+export function purchaseLine(bill: VendorBillSummary): string {
+  return dotJoin(
+    bill.synthetic ? t('history.autoBill') : bill.invoiceNo,
+    rowDay(bill.invoiceDate ?? bill.createdAt),
+  );
+}
+
+type Note = { kind: 'customer'; row: CustomerReturn } | { kind: 'supplier'; row: VendorReturn };
 
 function ReturnsList({ customer, supplier }: { customer: boolean; supplier: boolean }) {
   const { client } = useServices();
   const { tokens } = useTheme();
   const [side, setSide] = useState<ReturnSide>(customer ? 'customer' : 'supplier');
-  const [note, setNote] = useState<Note>(null);
   const pdf = useSharePdf();
   const sides: Choice<ReturnSide>[] = [
     ...(customer ? [{ value: 'customer' as const, label: t('history.fromCustomers') }] : []),
@@ -312,7 +318,7 @@ function ReturnsList({ customer, supplier }: { customer: boolean; supplier: bool
   const shareFailure = pdf.failure ? errorText(pdf.failure) : null;
 
   function share(chosen: Note) {
-    if (!chosen) return;
+    if (pdf.sharing) return;
     if (chosen.kind === 'customer') {
       void pdf.share(
         (p) => client.creditNotePdf(chosen.row.refundId, p),
@@ -341,80 +347,64 @@ function ReturnsList({ customer, supplier }: { customer: boolean; supplier: bool
                 value={side}
                 onChange={setSide}
                 label={t('history.returns')}
+                layout="fill"
                 testID="returns-side"
               />
             ) : null}
             {shareFailure ? (
               <Notice tone="danger" title={shareFailure.title} testID="returns-share-error" />
             ) : null}
+            <AppText variant="secondary" color="textSecondary" testID="returns-hint">
+              {side === 'customer' ? t('history.tapShareCredit') : t('history.tapShareDebit')}
+            </AppText>
           </View>
         }
         empty={t('history.noReturns')}
-        renderRow={(r) =>
+        emptyIcon="returns"
+        renderRow={(r, last) =>
           'refundId' in r ? (
-            <ListCard>
-              <ListRow
-                icon="returns"
-                label={r.creditNoteNo ?? t('history.creditNote')}
-                line={[
-                  r.customerName || t('history.walkIn'),
-                  r.invoiceNo ? t('history.fromBill', { number: r.invoiceNo }) : null,
-                  dateTimeIst(r.createdAt),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                trailing={<AppText>{rupees(r.refundAmount)}</AppText>}
-                onPress={() => setNote({ kind: 'customer', row: r })}
-                loading={pdf.sharing}
-                last
-                testID={`refund-${r.refundId}`}
-              />
-            </ListCard>
+            <ListRow
+              label={r.customerName || t('history.walkIn')}
+              line={dotJoin(
+                r.creditNoteNo ?? t('history.creditNote'),
+                r.invoiceNo ? t('history.fromBill', { number: r.invoiceNo }) : null,
+              )}
+              amount={rupees(r.refundAmount)}
+              amountLine={rowDay(r.createdAt) || undefined}
+              accessibilityLabel={talkbackLabel(
+                t('history.shareCreditNote'),
+                r.creditNoteNo ?? undefined,
+                r.customerName ?? undefined,
+                rupees(r.refundAmount),
+              )}
+              onPress={() => share({ kind: 'customer', row: r })}
+              loading={pdf.sharing}
+              last={last}
+              testID={`refund-${r.refundId}`}
+            />
           ) : (
-            <ListCard>
-              <ListRow
-                icon="returns"
-                label={r.supplierCreditNoteNo ?? t('history.debitNote')}
-                line={[
-                  r.vendorName || t('history.noVendor'),
-                  r.invoiceNo ? t('history.fromBill', { number: r.invoiceNo }) : null,
-                  dateTimeIst(r.createdAt),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                trailing={<AppText>{rupees(r.returnAmount)}</AppText>}
-                onPress={() => setNote({ kind: 'supplier', row: r })}
-                loading={pdf.sharing}
-                last
-                testID={`vendor-return-${r.returnId}`}
-              />
-            </ListCard>
+            <ListRow
+              label={r.vendorName || t('history.noVendor')}
+              line={dotJoin(
+                r.supplierCreditNoteNo ?? t('history.debitNote'),
+                r.invoiceNo ? t('history.fromBill', { number: r.invoiceNo }) : null,
+              )}
+              amount={rupees(r.returnAmount)}
+              amountLine={rowDay(r.createdAt) || undefined}
+              accessibilityLabel={talkbackLabel(
+                t('history.shareDebitNote'),
+                r.supplierCreditNoteNo ?? undefined,
+                r.vendorName ?? undefined,
+                rupees(r.returnAmount),
+              )}
+              onPress={() => share({ kind: 'supplier', row: r })}
+              loading={pdf.sharing}
+              last={last}
+              testID={`vendor-return-${r.returnId}`}
+            />
           )
         }
         testID="returns-list"
-      />
-      <ActionSheet
-        visible={note !== null && !pdf.sharing}
-        title={
-          note?.kind === 'customer'
-            ? note.row.creditNoteNo ?? t('history.creditNote')
-            : note?.kind === 'supplier'
-            ? note.row.supplierCreditNoteNo ?? t('history.debitNote')
-            : ''
-        }
-        actions={[
-          {
-            key: 'share',
-            icon: 'share',
-            label:
-              note?.kind === 'supplier'
-                ? t('history.shareDebitNote')
-                : t('history.shareCreditNote'),
-            onPress: () => share(note),
-          },
-        ]}
-        onClose={() => setNote(null)}
-        testID="return-sheet"
       />
     </View>
   );

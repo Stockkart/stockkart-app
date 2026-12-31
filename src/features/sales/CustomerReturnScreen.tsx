@@ -2,7 +2,8 @@
  * Return to customer: choose how many of each line come back (whole units, at most what was sold
  * minus earlier returns of this bill), how the customer is paid back (Cash, UPI, or Credit for a
  * named customer), an optional reason, then "Return N items" (`POST /refund`). The server values
- * the return; its amount and credit note number show on the next screen.
+ * the return; its amount and credit note number show on the next screen. The button is always
+ * live: pressed with nothing chosen it says to choose an item first.
  *
  * `POST /refund` has no idempotency key, so the button sends once and is never retried for the
  * user: a second tap while it runs does nothing.
@@ -25,9 +26,10 @@ import {
   SkeletonList,
   type Choice,
 } from '../../components';
-import { t, type StringId } from '../../i18n';
+import { t, tn, type StringId } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { count, rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
@@ -67,6 +69,7 @@ export function CustomerReturnScreen() {
   const [reason, setReason] = useState('');
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  const [nothing, setNothing] = useState(false);
   const inFlight = useRef(false);
 
   const lines = state.data ? returnableLines(sale, state.data) : [];
@@ -77,8 +80,13 @@ export function CustomerReturnScreen() {
   const chosen = totalChosen(quantities);
 
   async function send() {
+    if (state.status === 'loading') return;
     const request = customerReturnRequest(sale, lines, quantities, method, reason);
-    if (!request || inFlight.current) return;
+    if (!request) {
+      setNothing(true);
+      return;
+    }
+    if (inFlight.current) return;
     inFlight.current = true;
     setSending(true);
     setFailure(null);
@@ -101,19 +109,30 @@ export function CustomerReturnScreen() {
   const failureText = failure ? errorText(failure) : null;
   return (
     <Screen
-      title={t('returns.customerTitle', { number: sale.invoiceNo ?? '' })}
+      title={t('returns.customerTitle')}
       onBack={() => navigation.goBack()}
       backTestID="customer-return-back"
       scroll
       testID="customer-return"
       footer={
-        <PrimaryButton
-          label={t('returns.send', { count: count(chosen) })}
-          onPress={() => void send()}
-          loading={sending}
-          disabled={chosen <= 0 || state.status === 'loading'}
-          testID="customer-return-send"
-        />
+        <View style={{ gap: tokens.space.sm }}>
+          {nothing && chosen <= 0 ? (
+            <AppText
+              variant="secondary"
+              color="danger"
+              accessibilityLiveRegion="polite"
+              testID="customer-return-nothing"
+            >
+              {t('returns.chooseFirst')}
+            </AppText>
+          ) : null}
+          <PrimaryButton
+            label={chosen > 0 ? tn('returns.send', chosen) : t('returns.sendNone')}
+            onPress={() => void send()}
+            loading={sending}
+            testID="customer-return-send"
+          />
+        </View>
       }
     >
       <View style={{ gap: tokens.space.md }}>
@@ -126,7 +145,11 @@ export function CustomerReturnScreen() {
           />
         ) : null}
         <AppText color="textSecondary">
-          {[sale.customerName || t('history.walkIn'), rupees(sale.grandTotal)].join(' · ')}
+          {dotJoin(
+            sale.customerName || t('history.walkIn'),
+            sale.invoiceNo ? t('history.fromBill', { number: sale.invoiceNo }) : null,
+            rupees(sale.grandTotal),
+          )}
         </AppText>
         {state.status === 'loading' && !state.data ? (
           <SkeletonList rows={3} testID="customer-return-loading" />
@@ -136,8 +159,9 @@ export function CustomerReturnScreen() {
               <View
                 key={row.key}
                 style={{
-                  padding: tokens.space.md,
-                  gap: tokens.space.sm,
+                  paddingHorizontal: tokens.space.md,
+                  paddingTop: tokens.space.sm,
+                  paddingBottom: row.max > 0 ? tokens.space.xs : tokens.space.sm,
                   borderBottomWidth: i === lines.length - 1 ? 0 : 1,
                   borderBottomColor: tokens.color.borderDefault,
                 }}
@@ -195,6 +219,7 @@ export function CustomerReturnScreen() {
           value={method}
           onChange={setMethod}
           label={t('returns.payBack')}
+          layout="fill"
           testID="customer-return-method"
         />
         <FormField

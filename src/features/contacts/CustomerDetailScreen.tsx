@@ -1,13 +1,15 @@
 /**
  * One customer: what they owe (their credit account, when the plan has credit), phone, type,
  * GSTIN, address, DL and PAN, with "Sell to this customer" (puts them on the open bill and goes to
- * Sell), Call, Edit, and their credit entries. Returns to a customer stay on the computer.
+ * Sell), Call, Edit, their credit entries, and "Return items from this customer" (the phone's
+ * Return to customer screen, searching this customer's bills). The top bar says "Customer"; the
+ * name heads the first card.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import { useBill, useServices, useShop } from '../../app/services';
+import { useBill, useShop } from '../../app/services';
 import {
   AppText,
   Card,
@@ -26,14 +28,13 @@ import { useFocusReload } from '../../lib/useFocusReload';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { balanceView } from '../credit/creditView';
-import { canSellOnPhone, webLink } from '../featureMap';
+import { canSellOnPhone } from '../featureMap';
 import { billCustomerOf } from '../sell/billController';
 import { addressLine, partyTypeLabel } from './contactsView';
 import { InfoRows } from './InfoRows';
 import { useCreditAccounts } from './useCreditAccounts';
 
 export function CustomerDetailScreen() {
-  const { openUrl, webUrl } = useServices();
   const shop = useShop();
   const { bill, state: billState } = useBill();
   const navigation = useNavigation<RootNavigation>();
@@ -68,7 +69,7 @@ export function CustomerDetailScreen() {
 
   return (
     <Screen
-      title={name}
+      title={t('customers.detailTitle')}
       onBack={() => navigation.goBack()}
       backTestID="customer-detail-back"
       action={
@@ -104,13 +105,20 @@ export function CustomerDetailScreen() {
             testID="customer-detail-error"
           />
         ) : null}
-        {credit.allowed ? (
-          <Card testID="customer-detail-balance">
-            {credit.settled ? (
-              <>
-                <AppText variant="secondary" color="textSecondary">
-                  {balance.headline}
-                </AppText>
+        <Card testID="customer-detail-balance">
+          <AppText variant="heading" testID="customer-detail-name">
+            {name}
+          </AppText>
+          {!credit.allowed ? null : credit.settled ? (
+            <>
+              <AppText
+                variant="secondary"
+                color="textSecondary"
+                style={{ marginTop: tokens.space.sm }}
+              >
+                {balance.headline}
+              </AppText>
+              {balance.tone === 'settled' ? null : (
                 <AppText
                   variant="display"
                   color={balance.tone === 'owes' ? 'danger' : 'textPrimary'}
@@ -118,14 +126,16 @@ export function CustomerDetailScreen() {
                 >
                   {balance.amount}
                 </AppText>
-              </>
-            ) : (
+              )}
+            </>
+          ) : (
+            <View style={{ marginTop: tokens.space.sm }}>
               <Skeleton testID="customer-detail-balance-loading">
                 <SkeletonBlock width="60%" height={40} />
               </Skeleton>
-            )}
-          </Card>
-        ) : null}
+            </View>
+          )}
+        </Card>
         {customer.phone ? (
           <SecondaryButton
             label={t('credit.call', { phone: customer.phone })}
@@ -159,10 +169,14 @@ export function CustomerDetailScreen() {
             />
           ) : null}
           <ListRow
-            icon="computer"
-            label={t('customers.returnOnComputer')}
-            line={t('more.opensWebsite')}
-            onPress={() => openUrl(webLink(webUrl, { path: '/dashboard/refund' }))}
+            icon="returns"
+            label={t('customers.returnItems')}
+            line={t('customers.returnItemsLine')}
+            onPress={() =>
+              navigation.navigate('ReturnToCustomer', {
+                search: customer.phone || customer.name || undefined,
+              })
+            }
             last
             testID="customer-detail-return"
           />

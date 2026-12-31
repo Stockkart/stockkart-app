@@ -55,7 +55,8 @@ describe('customers', () => {
     renderScreen(<CustomersScreen />, { client });
     expect(await screen.findByTestId('customers-row-c1')).toBeTruthy();
     expect(screen.queryByTestId('customers-row-g')).toBeNull();
-    expect((await screen.findByTestId('customer-c1-owes')).textContent).toContain('450.00');
+    expect((await screen.findByTestId('customers-row-c1-amount')).textContent).toContain('450.00');
+    expect(screen.getByTestId('customers-row-c1-amount-line').textContent).toBe('Owes you');
     expect(screen.getByTestId('customers-row-c1').textContent).toContain('Retailer');
     fireEvent.change(screen.getByTestId('customers-search'), { target: { value: 'mee(' } });
     await waitFor(() => expect(client.customerList).toHaveBeenCalledWith('mee(', 0, 30));
@@ -72,7 +73,7 @@ describe('customers', () => {
     });
     renderScreen(<CustomersScreen />, { client });
     expect(await screen.findByTestId('customers-row-c1')).toBeTruthy();
-    expect(screen.queryByTestId('customer-c1-owes')).toBeNull();
+    expect(screen.queryByTestId('customers-row-c1-amount')).toBeNull();
   });
 
   it('detail: balance, and Sell to this customer puts them on the bill and opens Sell', async () => {
@@ -170,7 +171,8 @@ describe('vendors', () => {
       ],
     });
     renderScreen(<VendorsScreen />, { client });
-    expect((await screen.findByTestId('vendor-v1-owed')).textContent).toContain('12,400.00');
+    expect((await screen.findByTestId('vendors-row-v1-amount')).textContent).toContain('12,400.00');
+    expect(screen.queryByTestId('vendors-row-v2-amount')).toBeNull();
     expect(screen.getByTestId('vendors-row-v2')).toBeTruthy();
     fireEvent.click(screen.getByTestId('vendors-view-owe'));
     expect(screen.queryByTestId('vendors-row-v2')).toBeNull();
@@ -214,6 +216,8 @@ describe('vendors', () => {
     );
     fireEvent.click(screen.getByTestId('vendor-detail-pay'));
     expect(navigation.navigate).toHaveBeenCalledWith('RecordPayment', { account: owed });
+    fireEvent.click(screen.getByTestId('vendor-detail-money'));
+    expect(navigation.navigate).toHaveBeenCalledWith('VendorMoney');
   });
 
   it('detail without credit in the plan: contact parts only, no Pay vendor', async () => {
@@ -226,7 +230,11 @@ describe('vendors', () => {
     });
     renderScreen(<VendorDetailScreen />, { client });
     expect(await screen.findByTestId('vendor-detail-info')).toBeTruthy();
-    expect(screen.queryByTestId('vendor-detail-balance')).toBeNull();
+    expect(screen.getByTestId('vendor-detail-name').textContent).toBe(VENDOR.name);
+    expect(screen.queryByTestId('vendor-detail-balance-amount')).toBeNull();
+    // The phone has these screens now: no "on the computer" rows.
+    fireEvent.click(screen.getByTestId('vendor-detail-return'));
+    expect(navigation.navigate).toHaveBeenCalledWith('ReturnToVendor');
     expect(screen.queryByTestId('vendor-detail-pay')).toBeNull();
   });
 

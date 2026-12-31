@@ -9,6 +9,7 @@ import {
   localDay,
   localTime,
   lowStockLevel,
+  noteIsTitle,
   reminderDue,
   reminderFormErrors,
   reminderFormOf,
@@ -16,6 +17,7 @@ import {
   remindAgainAt,
   scanLowStock,
   sortLowStock,
+  stockUrgent,
   thresholdValue,
   timeChoices,
   timeLabel,
@@ -92,10 +94,27 @@ describe('reminders', () => {
     expect(filterReminders(rows, 'all')).toHaveLength(5);
   });
 
-  it('titles a reminder by its product, else by its kind', () => {
+  it('titles a reminder by its product, else by its note, else by its kind', () => {
     expect(reminderTitle(row({ inventory: { name: 'Crocin 500' } }))).toBe('Crocin 500');
+    expect(reminderTitle(row({ notes: ' Pay the shop rent ' }))).toBe('Pay the shop rent');
+    expect(reminderTitle(row({ notes: 'Call Karnataka Traders\nabout the short box' }))).toBe(
+      'Call Karnataka Traders',
+    );
     expect(reminderTitle(row({ type: 'EXPIRY' }))).toBe('Expiry reminder');
-    expect(reminderTitle(row())).toBe('Reminder');
+    expect(reminderTitle(row({ notes: '  ' }))).toBe('Reminder');
+    // The note is not printed again under a title that already is the note.
+    expect(noteIsTitle(row({ notes: 'Pay the shop rent' }))).toBe(true);
+    expect(noteIsTitle(row({ notes: 'Check\nthe shelf' }))).toBe(false);
+    expect(noteIsTitle(row({ notes: 'x', inventory: { name: 'Crocin 500' } }))).toBe(false);
+  });
+
+  it('a reminder with no product behind it needs a note', () => {
+    const form = reminderFormOf(null, now);
+    expect(reminderFormErrors(form, { needsNote: true }).notes).toBe(
+      'Write what this reminder is about.',
+    );
+    expect(reminderFormErrors({ ...form, notes: 'Pay rent' }, { needsNote: true })).toEqual({});
+    expect(reminderFormErrors(form)).toEqual({});
   });
 
   it('remind me again: that many days from today, at the reminder time', () => {
@@ -136,6 +155,10 @@ describe('low stock', () => {
   it('critical at or below half the alert level (the web rule), and first', () => {
     expect(lowStockLevel(lot({ currentCount: 25 }))).toBe('critical');
     expect(lowStockLevel(lot({ currentCount: 26 }))).toBe('low');
+    // Red on the phone: nothing left, or a quarter of the level or less.
+    expect(stockUrgent(lot({ currentCount: 24 }))).toBe(false);
+    expect(stockUrgent(lot({ currentCount: 12 }))).toBe(true);
+    expect(stockUrgent(lot({ currentCount: 0, thresholdCount: 1 }))).toBe(true);
     expect(
       sortLowStock([lot({ id: 'a', currentCount: 40 }), lot({ id: 'b', currentCount: 2 })]).map(
         (r) => r.id,

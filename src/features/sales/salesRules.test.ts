@@ -38,6 +38,7 @@ import {
   methodLabel,
   phonePrinterType,
   rangeDays,
+  rowDay,
   saleSearchOf,
   saleStatusLabel,
   shownSales,
@@ -78,6 +79,16 @@ const sale = (over: Partial<SaleSummary> = {}): SaleSummary => ({
     },
   ],
   ...over,
+});
+
+describe('a day on a list row', () => {
+  it('drops the year in the current year only, for a day or an instant', () => {
+    expect(rowDay('2026-12-31', '2026-12-31')).toBe('31\u00a0Dec');
+    expect(rowDay('2025-12-31', '2026-12-31')).toBe('31\u00a0Dec\u00a02025');
+    expect(rowDay('2026-12-31T05:00:00Z', '2026-12-31')).toBe('31\u00a0Dec');
+    expect(rowDay(null)).toBe('');
+    expect(rowDay('soon')).toBe('soon');
+  });
 });
 
 describe('history', () => {
