@@ -287,11 +287,9 @@ export function StaffSalaryLineScreen() {
               closeLabel={t('common.cancel')}
               onClose={() => setPaying(false)}
               testID="line-pay-sheet"
+              title={t('staffLine.payQuestion', { amount: rupees(line.net), name: lineName(line) })}
             >
               <View style={{ gap: tokens.space.sm }}>
-                <AppText variant="heading" accessibilityRole="header">
-                  {t('staffLine.payQuestion', { amount: rupees(line.net), name: lineName(line) })}
-                </AppText>
                 <ChoiceChips
                   choices={METHODS}
                   value={method}
@@ -370,11 +368,9 @@ export function StaffSalaryLineScreen() {
               closeLabel={t('common.cancel')}
               onClose={() => setMore(false)}
               testID="line-more-sheet"
+              title={lineName(line)}
             >
               <View style={{ gap: tokens.space.sm }}>
-                <AppText variant="heading" accessibilityRole="header">
-                  {lineName(line)}
-                </AppText>
                 <ListCard>
                   {actions.payslip ? (
                     <ListRow

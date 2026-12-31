@@ -7,6 +7,13 @@
  * element (a `Chip` badge) and, when it is pressable, a chevron in `textSecondary`. Rows are
  * separated by a `borderDefault` divider (decorative, exempt from the gate).
  *
+ * The label never gets squeezed by what is at the end of the row: the text block keeps at least
+ * half of the row, and a trailing badge, button or amount that does not fit in the other half
+ * drops under the text instead (`trailingBelow` puts it there always). `amount` is the standard
+ * right-aligned money of a list row, with an optional small `amountLine` under it; build the
+ * second line with `dotJoin()` and the shared date / money helpers so it wraps between parts,
+ * never inside a date or an amount.
+ *
  * A destructive row (`tone="danger"`) always takes a `confirm` and opens a `ConfirmSheet` before
  * `onPress` runs, the way `DangerButton` does; the sheet's test id is `${testID}-sheet`.
  * A pressable row is a `button` to TalkBack and announces "label. line"; a plain row is one `text`
@@ -15,7 +22,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, View, type PressableStateCallbackType } from 'react-native';
 
-import { useTheme, type ColorToken } from '../theme';
+import { typeScale, useTheme, type ColorToken } from '../theme';
 import { talkbackLabel } from './a11y';
 import { AppText } from './AppText';
 import { ConfirmSheet } from './ConfirmSheet';
@@ -42,6 +49,14 @@ interface ListRowBaseProps {
   icon?: IconName;
   /** A badge or value at the end of the row, before the chevron. */
   trailing?: ReactNode;
+  /** The trailing element always sits under the text, full width (a wide button or control). */
+  trailingBelow?: boolean;
+  /** A right-aligned amount at the end of the row, already formatted (`rupees(total)`). */
+  amount?: string;
+  /** A small line under the amount ("Due", "Cash"). */
+  amountLine?: string;
+  /** The amount's colour: `default` (`textPrimary`), `danger` (money owed) or `success`. */
+  amountTone?: 'default' | 'danger' | 'success';
   /** No divider under this row (the last of its card). */
   last?: boolean;
   /** Taps are ignored and the row dims. */
@@ -76,6 +91,15 @@ const TONE_CIRCLE: Record<ListRowTone, ColorToken> = {
   danger: 'dangerSoft',
 };
 
+const AMOUNT_INK: Record<'default' | 'danger' | 'success', ColorToken> = {
+  default: 'textPrimary',
+  danger: 'danger',
+  success: 'success',
+};
+
+/** The share of the row the label and its line always keep; the rest is for the trailing part. */
+export const LABEL_MIN_SHARE = '50%';
+
 const PRESSED_OPACITY = 0.85;
 const INACTIVE_OPACITY = 0.5;
 
@@ -86,6 +110,10 @@ export function ListRow(props: ListRowProps) {
     lineTone = 'secondary',
     icon,
     trailing,
+    trailingBelow = false,
+    amount,
+    amountLine,
+    amountTone = 'default',
     last = false,
     disabled = false,
     loading = false,
@@ -135,23 +163,66 @@ export function ListRow(props: ListRowProps) {
           />
         </View>
       ) : null}
-      <View style={{ flex: 1 }}>
-        <AppText color={TONE_INK[tone]} testID={testID ? `${testID}-label` : undefined}>
-          {label}
-        </AppText>
-        {line ? (
-          <AppText
-            variant="secondary"
-            color={lineTone === 'danger' ? 'danger' : 'textSecondary'}
-            accessibilityLiveRegion={lineTone === 'danger' ? 'polite' : undefined}
-            style={{ marginTop: tokens.space.xs }}
-            testID={testID ? `${testID}-line` : undefined}
-          >
-            {line}
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: amount ? 'flex-start' : 'center',
+          columnGap: tokens.space.sm,
+          rowGap: tokens.space.xs,
+        }}
+        testID={testID ? `${testID}-main` : undefined}
+      >
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: LABEL_MIN_SHARE, minWidth: 0 }}>
+          <AppText color={TONE_INK[tone]} testID={testID ? `${testID}-label` : undefined}>
+            {label}
           </AppText>
+          {line ? (
+            <AppText
+              variant="secondary"
+              color={lineTone === 'danger' ? 'danger' : 'textSecondary'}
+              accessibilityLiveRegion={lineTone === 'danger' ? 'polite' : undefined}
+              style={{ marginTop: tokens.space.xs }}
+              testID={testID ? `${testID}-line` : undefined}
+            >
+              {line}
+            </AppText>
+          ) : null}
+        </View>
+        {amount ? (
+          <View style={{ marginLeft: 'auto', alignItems: 'flex-end', maxWidth: '100%' }}>
+            <AppText
+              color={AMOUNT_INK[amountTone]}
+              align="right"
+              style={{ fontFamily: typeScale.buttonPrimary.fontFamily }}
+              testID={testID ? `${testID}-amount` : undefined}
+            >
+              {amount}
+            </AppText>
+            {amountLine ? (
+              <AppText
+                variant="secondary"
+                color="textSecondary"
+                align="right"
+                style={{ marginTop: tokens.space.xs }}
+                testID={testID ? `${testID}-amount-line` : undefined}
+              >
+                {amountLine}
+              </AppText>
+            ) : null}
+          </View>
+        ) : null}
+        {trailing ? (
+          <View
+            style={trailingBelow ? { flexBasis: '100%' } : { maxWidth: '100%' }}
+            testID={testID ? `${testID}-trailing` : undefined}
+          >
+            {trailing}
+          </View>
         ) : null}
       </View>
-      {trailing ? <View style={{ marginLeft: tokens.space.sm }}>{trailing}</View> : null}
       {loading ? (
         <View style={{ marginLeft: tokens.space.sm }}>
           <ActivityIndicator color={tokens.color[TONE_INK[tone]]} />
@@ -177,7 +248,7 @@ export function ListRow(props: ListRowProps) {
     paddingVertical: tokens.space.sm,
     ...(last ? {} : { borderBottomWidth: 1, borderBottomColor: tokens.color.borderDefault }),
   };
-  const name = accessibilityLabel ?? talkbackLabel(label, line);
+  const name = accessibilityLabel ?? talkbackLabel(label, line, amount, amountLine);
 
   if (!onPress) {
     return (

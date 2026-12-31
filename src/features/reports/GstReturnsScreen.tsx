@@ -212,11 +212,9 @@ export function GstReturnsScreen() {
         closeLabel={t('common.done')}
         onClose={() => setShowIssues(false)}
         testID="gst-hsn-sheet"
+        title={t('gst.hsnTitle')}
       >
         <View style={{ gap: tokens.space.sm }}>
-          <AppText variant="heading" accessibilityRole="header">
-            {t('gst.hsnTitle')}
-          </AppText>
           {issues.map((issue, i) => (
             <AppText key={`${issue.documentNo}-${i}`} testID={`gst-hsn-${i}`}>
               {[

@@ -2,7 +2,8 @@
 /**
  * Cross-checks `src/i18n/strings.en.ts` against the code: every string id must be
  * referenced somewhere under `src/` (outside the strings file and its tests), and every
- * `t('...')` id used in `src/` must exist. Plain Node, no dependency; run from the repository root:
+ * `t('...')` / `tn('...')` id used in `src/` must exist. A plural text (`one || other`) must have
+ * two non-empty forms with the same placeholders. Plain Node, no dependency; run from the repository root:
  *
  *   node scripts/check-strings.mjs
  *
@@ -41,7 +42,7 @@ for (const file of [...walk(join(root, 'src')), ...walk(join(root, 'test-support
   }
   const text = readFileSync(file, 'utf8');
   const isTest = /\.test\.tsx?$/.test(file) || file.includes(`${join('test-support')}`);
-  for (const m of text.matchAll(/\bt\(\s*'([a-zA-Z0-9.]+)'/g)) {
+  for (const m of text.matchAll(/\btn?\(\s*'([a-zA-Z0-9.]+)'/g)) {
     mentioned.add(m[1]);
     if (!isTest && !calledInCode.has(m[1])) calledInCode.set(m[1], relative(root, file));
   }
@@ -51,13 +52,31 @@ for (const file of [...walk(join(root, 'src')), ...walk(join(root, 'test-support
   }
 }
 
+/** Plural texts: exactly two forms, both non-empty, the same `{placeholders}` in each. */
+const badPlurals = [];
+for (const m of readFileSync(stringsFile, 'utf8').matchAll(
+  /^\s*'([a-zA-Z0-9.]+)':\s*\n?\s*(['"`])(.*)\2,?\s*$/gm,
+)) {
+  const [, id, , text] = m;
+  if (!text.includes('||')) continue;
+  const forms = text.split(' || ');
+  const names = (form) => [...new Set([...form.matchAll(/\{([A-Za-z]+)\}/g)].map((x) => x[1]))];
+  const same =
+    forms.length === 2 && names(forms[0]).sort().join() === names(forms[1]).sort().join();
+  if (!same || forms.some((form) => form.trim() === '')) badPlurals.push(id);
+}
+
 const unused = [...declared].filter((id) => !mentioned.has(id));
 const unknown = [...calledInCode].filter(([id]) => !declared.has(id));
 
 for (const id of unused) console.error(`unused string id: ${id}`);
 for (const [id, file] of unknown) console.error(`unknown string id ${id} in ${file}`);
 
-if (unused.length > 0 || unknown.length > 0) {
+for (const id of badPlurals) {
+  console.error(`bad plural text ${id}: write 'one form || other form' with the same placeholders`);
+}
+
+if (unused.length > 0 || unknown.length > 0 || badPlurals.length > 0) {
   process.exit(1);
 }
 console.log(`strings ok: ${declared.size} ids declared, all referenced and all known`);

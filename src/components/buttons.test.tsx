@@ -37,7 +37,7 @@ describe('PrimaryButton', () => {
   );
 
   it.each(SCHEMES)(
-    'in %s: disabled is a bgMuted fill with a textSecondary label, announced disabled, no taps',
+    'in %s: disabled is an outlined bgMuted fill with a dimmed textPrimary label, announced disabled, no taps',
     (scheme) => {
       const tokens = TOKENS[scheme];
       const onPress = vi.fn();
@@ -47,9 +47,9 @@ describe('PrimaryButton', () => {
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(tokenNameOf(tokens, styleOf(button).backgroundColor)).toContain('bgMuted');
       expect(styleOf(button).opacity).toBe(1);
-      expect(tokenNameOf(tokens, styleOf(screen.getByText('Save')).color)).toContain(
-        'textSecondary',
-      );
+      expect(tokenNameOf(tokens, styleOf(button).borderColor)).toContain('borderStrong');
+      expect(tokenNameOf(tokens, styleOf(screen.getByText('Save')).color)).toContain('textPrimary');
+      expect(styleOf(screen.getByText('Save')).opacity).toBe(0.7);
       fireEvent.click(button);
       expect(onPress).not.toHaveBeenCalled();
     },

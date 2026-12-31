@@ -38,11 +38,11 @@ describe('Referrals & Wallet', () => {
     expect((await screen.findByTestId('referrals-code')).textContent).toBe('SHARMA42');
     expect(screen.getByTestId('referrals-counts').textContent).toContain('3');
     expect((await screen.findByTestId('referrals-wallet')).textContent).toContain(
-      '₹ 1,500.00 available',
+      '₹\u00a01,500.00 available',
     );
     expect((await screen.findByTestId('referrals-row-w1')).textContent).toContain('Credited');
     fireEvent.click(screen.getByTestId('referrals-tabs-wallet'));
-    expect(screen.getByTestId('referrals-list').textContent).toContain('+ ₹ 500.00');
+    expect(screen.getByTestId('referrals-list').textContent).toContain('+ ₹\u00a0500.00');
     fireEvent.click(screen.getByTestId('referrals-share'));
     const shared = (Share as unknown as { shared: Array<{ message: string }> }).shared;
     expect(shared[shared.length - 1].message).toContain(

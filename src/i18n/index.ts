@@ -1,9 +1,19 @@
 /**
- * The strings layer: `t(id, params)` is the only way text reaches a screen;
+ * The strings layer: `t(id, params)` (and `tn(id, count)` for counted texts) is the only way text
+ * reaches a screen;
  * `strings.en.ts` holds every text keyed by id; `pseudo.ts` is the 40 %-longer pseudo-locale a
  * build can be made with to find layouts that truncate.
  */
-export { interpolate, placeholdersOf, t, type TParams } from './t';
+export {
+  interpolate,
+  pickPlural,
+  placeholdersOf,
+  PLURAL_SEPARATOR,
+  pluralForms,
+  t,
+  tn,
+  type TParams,
+} from './t';
 export { STRING_IDS, STRINGS_EN, type StringId } from './strings.en';
 export {
   isPseudoLocale,

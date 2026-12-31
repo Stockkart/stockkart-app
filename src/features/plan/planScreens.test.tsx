@@ -61,7 +61,7 @@ describe('My Plan', () => {
     }));
     act(() => emitAppState('active'));
     expect((await screen.findByTestId('plan-changed')).textContent).toBe(
-      'Payment received. Your plan is now Pro until 31 Dec 2027.',
+      'Payment received. Your plan is now Pro until 31\u00a0Dec\u00a02027.',
     );
     expect(client.planStatus).toHaveBeenCalledTimes(2);
   });

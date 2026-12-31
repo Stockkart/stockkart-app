@@ -151,7 +151,7 @@ describe('phone orders', () => {
   });
 
   it('times read in India time', () => {
-    expect(istTime('2026-12-31T05:00:00Z')).toBe('10:30 am');
+    expect(istTime('2026-12-31T05:00:00Z')).toBe('10:30\u00a0am');
     expect(istTime(null)).toBe('');
     expect(istTime('nope')).toBe('');
   });

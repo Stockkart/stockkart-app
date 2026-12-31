@@ -315,10 +315,8 @@ function AttachSheet({
       closeLabel={t('common.cancel')}
       onClose={onCancel}
       testID="barcode-attach-sheet"
+      title={t('barcodes.attachTitle', { code: code?.code ?? '' })}
     >
-      <AppText variant="heading" style={{ marginBottom: tokens.space.sm }}>
-        {t('barcodes.attachTitle', { code: code?.code ?? '' })}
-      </AppText>
       <SearchField
         value={query}
         onChangeText={setQuery}

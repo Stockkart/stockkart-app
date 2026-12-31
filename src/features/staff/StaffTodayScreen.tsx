@@ -265,13 +265,11 @@ export function StaffTodayScreen() {
               visible={opened !== null}
               closeLabel={t('common.cancel')}
               onClose={() => setOpened(null)}
+              title={opened?.name}
               testID="today-person"
             >
               {opened ? (
                 <View style={{ gap: tokens.space.sm }}>
-                  <AppText variant="heading" accessibilityRole="header">
-                    {opened.name}
-                  </AppText>
                   <AppText color="textSecondary">{rowLine(opened)}</AppText>
                   <ListCard>
                     {opened.source === 'MARK' ? (

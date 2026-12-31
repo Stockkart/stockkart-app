@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { t, type StringId } from '../i18n';
+import { dayText } from '../lib/dateText';
 import { useTheme } from '../theme';
 import { AppText } from './AppText';
 import { BottomSheet } from './BottomSheet';
@@ -44,8 +45,7 @@ const WEEKDAYS: readonly StringId[] = [
 
 /** `2027-03-31` → `31 Mar 2027`. */
 export function dayLabel(day: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}/.test(day)) return day;
-  return `${Number(day.slice(8, 10))} ${t(MONTHS[monthNumber(day) - 1])} ${day.slice(0, 4)}`;
+  return dayText(day) || day;
 }
 
 export interface DateSheetProps {
@@ -96,12 +96,10 @@ export function DateSheet({
       visible={visible}
       closeLabel={t('common.cancel')}
       onClose={onCancel}
+      title={title}
       testID={testID}
     >
-      <AppText variant="heading" accessibilityRole="header">
-        {title}
-      </AppText>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: tokens.space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <IconButton
           icon="yearBack"
           size={NAV_ICON}

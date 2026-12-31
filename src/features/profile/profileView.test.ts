@@ -36,7 +36,7 @@ describe('shop profile', () => {
     expect(shopKindLine(SHOP)).toBe('Retailer · Grocery · Active');
     expect(addressLine(SHOP.location)).toBe('12 MG Road, Bengaluru, Karnataka 560001');
     expect(detailRows(SHOP).map((r) => [r.key, r.value])).toEqual([
-      ['opened', '4 Mar 2025'],
+      ['opened', '4\u00a0Mar\u00a02025'],
       ['phone', '9876543210'],
       ['gstin', '29ABCDE1234F1ZW'],
       ['address', '12 MG Road, Bengaluru, Karnataka 560001'],

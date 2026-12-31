@@ -2,7 +2,8 @@
  * The confirmation every destructive action goes through: a `BottomSheet` (`bgElevated`,
  * 20 dp top radius) with the question, an optional explanation, a `danger` filled pill confirm
  * button (`textInverse` label) and a secondary cancel button. Tapping the dimmed backdrop or
- * pressing hardware back cancels.
+ * pressing hardware back cancels. It is the one sheet without the X: its Cancel button is the
+ * visible way out.
  */
 import { View } from 'react-native';
 
@@ -34,15 +35,15 @@ export function ConfirmSheet({
 }: ConfirmSheetProps) {
   const { tokens } = useTheme();
   return (
-    <BottomSheet visible={visible} closeLabel={cancelLabel} onClose={onCancel} testID={testID}>
-      <AppText variant="heading" accessibilityRole="header">
-        {question}
-      </AppText>
-      {explanation ? (
-        <AppText color="textSecondary" style={{ marginTop: tokens.space.sm }}>
-          {explanation}
-        </AppText>
-      ) : null}
+    <BottomSheet
+      visible={visible}
+      closeLabel={cancelLabel}
+      onClose={onCancel}
+      title={question}
+      closeButton={false}
+      testID={testID}
+    >
+      {explanation ? <AppText color="textSecondary">{explanation}</AppText> : null}
       <View style={{ marginTop: tokens.space.lg }}>
         <BaseButton
           variant="dangerFilled"

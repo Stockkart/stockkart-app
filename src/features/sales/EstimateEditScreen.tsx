@@ -332,11 +332,9 @@ function CustomerSheet({
       closeLabel={t('common.cancel')}
       onClose={onCancel}
       testID="estimate-customer"
+      title={t('customer.title')}
     >
       <View style={{ gap: tokens.space.md }}>
-        <AppText variant="heading" accessibilityRole="header">
-          {t('customer.title')}
-        </AppText>
         <FormField
           label={t('customer.name')}
           value={name}

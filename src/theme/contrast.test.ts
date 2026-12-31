@@ -145,9 +145,10 @@ const REQUIRED: readonly Pair[] = [
 
 /**
  * Tokens the scan does not demand a pair for: decorative card edges and dividers drawn with the
- * border token are not control outlines and are exempt.
+ * border token are not control outlines and are exempt; `scrim` is the dim behind a bottom sheet,
+ * never text and never a surface text sits on.
  */
-const DECORATIVE: ReadonlySet<ColorToken> = new Set<ColorToken>(['borderDefault']);
+const DECORATIVE: ReadonlySet<ColorToken> = new Set<ColorToken>(['borderDefault', 'scrim']);
 
 function ratioOf(tokens: ThemeTokens, p: Pair): number {
   const surface = parse(tokens.color[p.bg]);

@@ -27,10 +27,12 @@ import {
   AppText,
   BottomSheet,
   Card,
+  type Choice,
   ChoiceChips,
   ConfirmSheet,
   ListCard,
   ListRow,
+  MORE_ACTIONS_ICON,
   Notice,
   PrimaryButton,
   QuantityStepper,
@@ -38,7 +40,6 @@ import {
   SecondaryButton,
   SkeletonList,
   TextButton,
-  type Choice,
 } from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
@@ -335,7 +336,7 @@ function OrderBody({
       onBack={() => navigation.goBack()}
       backTestID="order-back"
       action={{
-        icon: 'ellipsis',
+        icon: MORE_ACTIONS_ICON,
         label: t('cafe.more'),
         onPress: () => setMore(true),
         testID: 'order-more-open',
@@ -543,6 +544,7 @@ function OrderBody({
         visible={orderMore != null}
         closeLabel={t('common.cancel')}
         onClose={() => setOrderMore(null)}
+        title={t('common.moreActions')}
         testID="order-phone-more"
       >
         <ListCard>
@@ -587,6 +589,7 @@ function OrderBody({
         visible={more}
         closeLabel={t('common.cancel')}
         onClose={() => setMore(false)}
+        title={t('common.moreActions')}
         testID="order-more"
       >
         <ListCard>
@@ -655,10 +658,8 @@ function OrderBody({
         closeLabel={t('common.cancel')}
         onClose={() => setTickets(null)}
         testID="order-tickets"
+        title={t('cafe.kitchenTickets')}
       >
-        <AppText variant="heading" accessibilityRole="header">
-          {t('cafe.kitchenTickets')}
-        </AppText>
         {tickets && tickets.length === 0 ? (
           <AppText color="textSecondary">{t('cafe.noTickets')}</AppText>
         ) : (

@@ -14,14 +14,15 @@ import { useServices } from '../../app/services';
 import {
   AppText,
   Card,
+  type Choice,
   ChoiceChips,
   ConfirmSheet,
   DateSheet,
+  MORE_ACTIONS_ICON,
   Notice,
   OptionSheet,
   PrimaryButton,
   Screen,
-  type Choice,
 } from '../../components';
 import { InfoRows } from '../contacts/InfoRows';
 import { t } from '../../i18n';
@@ -129,7 +130,7 @@ export function ReminderDetailScreen() {
       onBack={() => navigation.goBack()}
       backTestID="reminder-back"
       action={{
-        icon: 'more',
+        icon: MORE_ACTIONS_ICON,
         label: t('reminders.moreActions'),
         onPress: () => setMoreOpen(true),
         testID: 'reminder-more',

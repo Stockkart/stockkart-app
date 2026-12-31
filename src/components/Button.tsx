@@ -12,8 +12,9 @@
  *   `text`. `TextButton link`: the links of the account screens ("Forgot password?", "Create
  *   account", "Sign in instead").
  *
- * Pressed: the fill or outline dims. Disabled: a filled face turns `bgMuted` with a `textSecondary`
- * label (the design's disabled state); an outlined or text face goes to half opacity; either way
+ * Pressed: the fill or outline dims. Disabled: a filled face turns `bgMuted` with a `textPrimary`
+ * label at 70 % and a 1 dp `borderStrong` outline, so it still reads as a button with a label in
+ * both themes (the design's disabled state); an outlined or text face goes to half opacity; either way
  * `accessibilityState.disabled` and no taps. Loading: a spinner next to the label, half opacity,
  * no taps, `accessibilityState.busy`. Every face is a `button` to TalkBack and announces its label.
  */
@@ -61,6 +62,9 @@ const PRESSED_OPACITY = 0.85;
 /** Loading, and disabled outlined / text faces. */
 const INACTIVE_OPACITY = 0.5;
 
+/** The label of a disabled filled face: dimmed, still well above 4.5:1 on `bgMuted`. */
+const DISABLED_LABEL_OPACITY = 0.7;
+
 const FILLED: readonly ButtonVariant[] = ['primary', 'dangerFilled'];
 
 export function BaseButton({
@@ -77,10 +81,10 @@ export function BaseButton({
   const { tokens } = useTheme();
   const inactive = disabled || loading;
   const filled = FILLED.includes(variant);
-  /** The design's disabled face: `bgMuted` fill, `textSecondary` label (filled faces only). */
+  /** The design's disabled face: `bgMuted` fill, outlined, `textPrimary` label (filled faces only). */
   const mutedFace = filled && disabled && !loading;
   const labelColor: ColorToken = mutedFace
-    ? 'textSecondary'
+    ? 'textPrimary'
     : filled
     ? 'textInverse'
     : variant === 'dangerText'
@@ -104,7 +108,11 @@ export function BaseButton({
       borderRadius: tokens.radius.pill,
       opacity: mutedFace ? 1 : inactive ? INACTIVE_OPACITY : pressed ? PRESSED_OPACITY : 1,
     },
-    mutedFace && { backgroundColor: tokens.color.bgMuted },
+    mutedFace && {
+      backgroundColor: tokens.color.bgMuted,
+      borderWidth: 1,
+      borderColor: tokens.color.borderStrong,
+    },
     !mutedFace && variant === 'primary' && { backgroundColor: tokens.color.brand },
     !mutedFace && variant === 'dangerFilled' && { backgroundColor: tokens.color.danger },
     variant === 'secondary' && {
@@ -140,7 +148,12 @@ export function BaseButton({
           />
         </View>
       ) : null}
-      <AppText variant={filled ? 'buttonPrimary' : 'body'} color={labelColor} align="center">
+      <AppText
+        variant={filled ? 'buttonPrimary' : 'body'}
+        color={labelColor}
+        align="center"
+        style={{ flexShrink: 1, opacity: mutedFace ? DISABLED_LABEL_OPACITY : 1 }}
+      >
         {label}
       </AppText>
     </Pressable>

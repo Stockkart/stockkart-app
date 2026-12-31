@@ -231,11 +231,9 @@ export function StaffSalaryMonthScreen() {
               closeLabel={t('common.cancel')}
               onClose={() => setMore(false)}
               testID="month-more-sheet"
+              title={periodLabel(run.period)}
             >
               <View style={{ gap: tokens.space.sm }}>
-                <AppText variant="heading" accessibilityRole="header">
-                  {periodLabel(run.period)}
-                </AppText>
                 <ListCard>
                   {run.status === 'DRAFT' && gate.can('RUN_PAYROLL') ? (
                     <ListRow

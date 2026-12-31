@@ -58,9 +58,13 @@ describe('StockEntryScreen', () => {
       addStock: async () => ({ items: [{ id: 'i1' }], createdCount: 1 }),
     });
     renderScreen(<StockEntryScreen />, { client, drafts: storedDraft(READY) });
-    await waitFor(() => expect(screen.getByTestId('stock-total').textContent).toBe('₹ 210.00'));
+    await waitFor(() =>
+      expect(screen.getByTestId('stock-total').textContent).toBe('₹\u00a0210.00'),
+    );
     fireEvent.click(screen.getByTestId('stock-payment-ONLINE'));
-    await waitFor(() => expect(screen.getByTestId('stock-save').textContent).toContain('₹ 210.00'));
+    await waitFor(() =>
+      expect(screen.getByTestId('stock-save').textContent).toContain('₹\u00a0210.00'),
+    );
     fireEvent.click(screen.getByTestId('stock-save'));
     expect(await screen.findByTestId('stock-saved')).toBeTruthy();
     const sent = client.addStock.mock.calls[0][0] as BulkStockRequest;
@@ -85,7 +89,9 @@ describe('StockEntryScreen', () => {
   it('lists what to fix instead of saving an incomplete entry', async () => {
     const client = fakeClient({ previewPurchase: async () => PREVIEW });
     renderScreen(<StockEntryScreen />, { client, drafts: storedDraft({ ...READY, vendor: null }) });
-    await waitFor(() => expect(screen.getByTestId('stock-total').textContent).toBe('₹ 210.00'));
+    await waitFor(() =>
+      expect(screen.getByTestId('stock-total').textContent).toBe('₹\u00a0210.00'),
+    );
     fireEvent.click(screen.getByTestId('stock-save'));
     expect((await screen.findByTestId('stock-problems')).textContent).toContain(
       'Choose the vendor.',

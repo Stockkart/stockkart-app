@@ -34,15 +34,9 @@ export function ScanCodeSheet({ visible, title, onCode, onCancel, testID }: Scan
       visible={visible}
       closeLabel={t('common.cancel')}
       onClose={onCancel}
+      title={title}
       testID={testID}
     >
-      <AppText
-        variant="heading"
-        accessibilityRole="header"
-        style={{ marginBottom: tokens.space.sm }}
-      >
-        {title}
-      </AppText>
       {permission?.granted ? (
         <View
           style={{

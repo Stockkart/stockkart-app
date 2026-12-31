@@ -11,6 +11,7 @@
  */
 import type { CartLine, CartResponse } from '../../api/contracts';
 import type { CafeTableOrder } from '../../api/cafeContracts';
+import { dateShortText, timeText } from '../../lib/dateText';
 
 /** A dish line (kitchen tickets apply); stock lots and retail lines are not. */
 export function isDishLine(line: CartLine): boolean {
@@ -127,30 +128,12 @@ export function plateCount(order: Pick<CafeTableOrder, 'lines'>): number {
   return order.lines.reduce((n, line) => n + (line.quantity || 0), 0);
 }
 
-const IST_TIME = new Intl.DateTimeFormat('en-IN', {
-  hour: 'numeric',
-  minute: '2-digit',
-  hour12: true,
-  timeZone: 'Asia/Kolkata',
-});
-
 /** "10:30 am" in India time; empty for a missing or broken instant. */
 export function istTime(instant: string | null | undefined): string {
-  if (!instant) return '';
-  const date = new Date(instant);
-  if (Number.isNaN(date.getTime())) return '';
-  return IST_TIME.format(date).replace(/\s?(AM|PM)$/i, (m) => m.toLowerCase());
+  return timeText(instant);
 }
-
-const IST_DAY = new Intl.DateTimeFormat('en-IN', {
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'Asia/Kolkata',
-});
 
 /** "31 Dec" in India time; empty for a missing or broken instant. */
 export function istDay(instant: string | null | undefined): string {
-  if (!instant) return '';
-  const date = new Date(instant);
-  return Number.isNaN(date.getTime()) ? '' : IST_DAY.format(date);
+  return dateShortText(instant);
 }

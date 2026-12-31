@@ -14,8 +14,10 @@ import {
   Calendar,
   Camera,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ChevronsLeft,
   ChevronsRight,
   CircleCheck,
@@ -88,6 +90,9 @@ const GLYPHS = {
   more: Menu,
   back: ArrowLeft,
   chevron: ChevronRight,
+  /** A disclosure that is closed (opens downwards) and one that is open: `Collapsible`. */
+  chevronDown: ChevronDown,
+  chevronUp: ChevronUp,
   search: Search,
   scan: ScanBarcode,
   camera: Camera,
@@ -140,6 +145,7 @@ const GLYPHS = {
   history: History,
   returns: Undo2,
   price: Tag,
+  /** The one "more actions" glyph of a top bar (vertical dots); use `moreAction()` from `TopBar`. */
   moreActions: EllipsisVertical,
   // wave 5: staff
   staff: Users,

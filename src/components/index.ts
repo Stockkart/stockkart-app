@@ -13,11 +13,27 @@ export { BottomSheet, type BottomSheetProps } from './BottomSheet';
 export type { ButtonProps, ButtonVariant } from './Button';
 export { Card, type CardProps } from './Card';
 export { Chip, type ChipProps, type ChipTone } from './Chip';
-export { ChoiceChips, type Choice, type ChoiceChipsProps } from './ChoiceChips';
+export {
+  ChoiceChips,
+  type Choice,
+  type ChoiceChipsLayout,
+  type ChoiceChipsProps,
+} from './ChoiceChips';
 export { ConfirmSheet, type ConfirmSheetProps } from './ConfirmSheet';
 export { DangerButton, type DangerButtonProps } from './DangerButton';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
-export { FormField, labelFloats, type FormFieldProps } from './FormField';
+export { FormField, labelFloats, numericKeyboard, type FormFieldProps } from './FormField';
+export {
+  FieldRow,
+  FieldShell,
+  fieldBox,
+  type FieldRowProps,
+  type FieldShellProps,
+} from './fieldParts';
+export { useFieldChain, nextInChain, type FieldChain, type FieldChainProps } from './useFieldChain';
+export { useFormErrors, messagesOf, type FormErrors, type FormProblems } from './useFormErrors';
+export { Collapsible, type CollapsibleProps } from './Collapsible';
+export { SummaryBar, type SummaryBarProps } from './SummaryBar';
 export { Icon, ICON_NAMES, type IconName, type IconProps } from './Icon';
 export { IconButton, type IconButtonProps } from './IconButton';
 export {
@@ -63,7 +79,14 @@ export {
 } from './Skeleton';
 export { cardFrame, elevatedCard } from './surfaces';
 export { TextButton, type TextButtonProps } from './TextButton';
-export { TopBar, TOP_BAR_ICON_SIZE, type TopBarAction, type TopBarProps } from './TopBar';
+export {
+  moreAction,
+  MORE_ACTIONS_ICON,
+  TopBar,
+  TOP_BAR_ICON_SIZE,
+  type TopBarAction,
+  type TopBarProps,
+} from './TopBar';
 export { addMonths, monthGrid, monthOf } from './calendarGrid';
 export { DateSheet, dayLabel, type DateSheetProps } from './DateSheet';
 export { OptionSheet, type Option, type OptionSheetProps } from './OptionSheet';

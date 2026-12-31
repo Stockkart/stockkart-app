@@ -138,7 +138,7 @@ describe('analytics', () => {
     renderScreen(<AnalyticsScreen />, { client });
     expect(screen.getByTestId('analytics-loading')).toBeTruthy();
     expect((await screen.findByTestId('analytics-headline-revenue-value')).textContent).toBe(
-      '₹ 6,961.00',
+      '₹\u00a06,961.00',
     );
     expect(client.analyticsSales).toHaveBeenCalledTimes(1);
     expect(client.analyticsProfit).not.toHaveBeenCalled();
@@ -307,13 +307,15 @@ describe('MIS', () => {
       }),
     });
     renderScreen(<CustomerMoneyScreen />, { client });
-    expect((await screen.findByTestId('money-figures-now-value')).textContent).toBe('₹ 547.00');
+    expect((await screen.findByTestId('money-figures-now-value')).textContent).toBe(
+      '₹\u00a0547.00',
+    );
     fireEvent.click(screen.getByTestId('money-more'));
     expect(await screen.findByTestId('money-row-1')).toBeTruthy();
     expect(screen.queryByTestId('money-more')).toBeNull();
     fireEvent.click(screen.getByTestId('money-tabs-sales'));
     expect(await screen.findByTestId('money-day-2026-12-31')).toBeTruthy();
-    expect(screen.getByTestId('money-figures-net-value').textContent).toBe('₹ 686.00');
+    expect(screen.getByTestId('money-figures-net-value').textContent).toBe('₹\u00a0686.00');
   });
 
   it('stock value: filter chips, tap a batch to open it', async () => {
@@ -363,14 +365,16 @@ describe('books', () => {
       accountingJournals: async () => JOURNALS,
     });
     const { services } = renderScreen(<BooksScreen />, { client });
-    expect((await screen.findByTestId('books-balance-1100')).textContent).toBe('₹ 3,009.00 Dr');
+    expect((await screen.findByTestId('books-balance-1100')).textContent).toBe(
+      '₹\u00a03,009.00 Dr',
+    );
     expect(client.accountingJournals).toHaveBeenCalledWith({ page: 0, size: 10 });
     fireEvent.click(screen.getByTestId('books-entry-j1'));
     expect(navigation.navigate).toHaveBeenCalledWith('JournalEntry', { id: 'j1' });
     fireEvent.click(screen.getByTestId('books-account-1100'));
     expect(navigation.navigate).toHaveBeenCalledWith(
       'AccountLedger',
-      expect.objectContaining({ accountId: 'cash', balance: '₹ 3,009.00 Dr' }),
+      expect.objectContaining({ accountId: 'cash', balance: '₹\u00a03,009.00 Dr' }),
     );
     fireEvent.click(screen.getByTestId('books-computer-5'));
     expect(services.openUrl).toHaveBeenCalledWith('https://stockkart.co.in/dashboard/accounting');
@@ -406,9 +410,9 @@ describe('books', () => {
     route.params = { id: 'j1' };
     const client = fakeClient({ accountingJournal: async () => ENTRY });
     renderScreen(<JournalEntryScreen />, { client });
-    expect((await screen.findByTestId('journal-line-0')).textContent).toContain('₹ 140.00 Dr');
-    expect(screen.getByTestId('journal-line-1').textContent).toContain('₹ 140.00 Cr');
-    expect(screen.getByTestId('journal-entry-totals').textContent).toContain('₹ 140.00');
+    expect((await screen.findByTestId('journal-line-0')).textContent).toContain('₹\u00a0140.00 Dr');
+    expect(screen.getByTestId('journal-line-1').textContent).toContain('₹\u00a0140.00 Cr');
+    expect(screen.getByTestId('journal-entry-totals').textContent).toContain('₹\u00a0140.00');
     expect(screen.getByTestId('journal-entry-computer').textContent).toContain(
       'Reverse this entry',
     );
@@ -448,17 +452,17 @@ describe('books', () => {
     fireEvent.click(await screen.findByTestId('ledger-account-4100'));
     expect(navigation.navigate).toHaveBeenCalledWith(
       'AccountLedger',
-      expect.objectContaining({ accountId: 'sales', balance: '₹ 3,009.00 Cr' }),
+      expect.objectContaining({ accountId: 'sales', balance: '₹\u00a03,009.00 Cr' }),
     );
     route.params = {
       accountId: 'cash',
       name: 'Cash in Hand',
       code: '1100',
-      balance: '₹ 3,009.00 Dr',
+      balance: '₹\u00a03,009.00 Dr',
     };
     renderScreen(<AccountLedgerScreen />, { client });
     expect((await screen.findByTestId('account-ledger-row-l1')).textContent).toContain(
-      'Balance after: ₹ 3,009.00',
+      'Balance after: ₹\u00a03,009.00',
     );
     expect(client.accountingLedger).toHaveBeenCalledWith(
       'cash',
@@ -469,9 +473,9 @@ describe('books', () => {
   it('trial balance: the two server totals and accounts by type, no subtotals', async () => {
     const client = fakeClient({ accountingTrialBalance: async () => TB });
     renderScreen(<TrialBalanceScreen />, { client });
-    expect((await screen.findByTestId('trial-total-dr')).textContent).toBe('₹ 3,009.00');
+    expect((await screen.findByTestId('trial-total-dr')).textContent).toBe('₹\u00a03,009.00');
     expect(client.accountingTrialBalance).toHaveBeenCalledWith(undefined);
-    expect(screen.getByTestId('trial-account-4100').textContent).toContain('₹ 3,009.00 Cr');
+    expect(screen.getByTestId('trial-account-4100').textContent).toContain('₹\u00a03,009.00 Cr');
     fireEvent.click(screen.getByTestId('trial-as-of-day'));
     expect(await screen.findByTestId('trial-day')).toBeTruthy();
   });
@@ -491,7 +495,7 @@ describe('GST returns', () => {
       }),
     });
     const { services } = renderScreen(<GstReturnsScreen />, { client });
-    expect((await screen.findByTestId('gst-b2cs')).textContent).toContain('₹ 6,122.44');
+    expect((await screen.findByTestId('gst-b2cs')).textContent).toContain('₹\u00a06,122.44');
     expect(client.gstr3b).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('See the lines'));
     expect(screen.getByTestId('gst-hsn-0').textContent).toBe('INV-1 · Maggi · no HSN');
@@ -522,6 +526,6 @@ describe('GST returns', () => {
   });
 
   it('month labels', () => {
-    expect(monthLabel('2026-12')).toBe('Dec 2026');
+    expect(monthLabel('2026-12')).toBe('Dec\u00a02026');
   });
 });

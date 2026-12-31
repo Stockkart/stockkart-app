@@ -250,13 +250,11 @@ export function LowStockScreen() {
         visible={editing !== null}
         closeLabel={t('common.cancel')}
         onClose={() => setEditing(null)}
+        title={editing ? editing.name ?? t('common.unnamed') : undefined}
         testID="low-stock-sheet"
       >
         {editing ? (
           <View style={{ gap: tokens.space.md }}>
-            <AppText variant="heading" accessibilityRole="header">
-              {editing.name ?? t('common.unnamed')}
-            </AppText>
             <AppText color="textSecondary">
               {t('lowStock.sheetNow', {
                 left: count(editing.currentCount),

@@ -25,7 +25,6 @@ import {
   PickerField,
   PrimaryButton,
   SearchField,
-  SecondaryButton,
   SkeletonList,
   type Choice,
 } from '../../components';
@@ -253,11 +252,9 @@ export function StaffNewNoticeScreen() {
               closeLabel={t('common.done')}
               onClose={() => setChoosing(false)}
               testID="new-notice-choose"
+              title={t('staffNotices.choosePeople')}
             >
               <View style={{ gap: tokens.space.sm }}>
-                <AppText variant="heading" accessibilityRole="header">
-                  {t('staffNotices.choosePeople')}
-                </AppText>
                 <SearchField
                   value={query}
                   onChangeText={setQuery}
@@ -303,7 +300,7 @@ export function StaffNewNoticeScreen() {
                     );
                   })}
                 </ScrollView>
-                <SecondaryButton
+                <PrimaryButton
                   label={t('common.done')}
                   onPress={() => setChoosing(false)}
                   testID="new-notice-choose-done"

@@ -48,13 +48,13 @@ describe('current plan', () => {
       name: 'Basic',
       state: 'active',
       stateLabel: 'Active',
-      dateLine: 'Renews 31 Dec 2026',
+      dateLine: 'Renews 31\u00a0Dec\u00a02026',
       ended: false,
     });
     expect(currentPlan({ ...STATUS, trial: true, trialDays: 14 })).toMatchObject({
       name: '14-day trial',
       stateLabel: 'Trial',
-      dateLine: 'Expires 31 Dec 2026',
+      dateLine: 'Expires 31\u00a0Dec\u00a02026',
     });
     expect(currentPlan({ ...STATUS, trial: true, trialExpired: true })).toMatchObject({
       name: 'Free trial',
@@ -64,7 +64,7 @@ describe('current plan', () => {
     expect(currentPlan({ ...STATUS, planExpired: true, plan: null })).toMatchObject({
       name: 'No active plan',
       stateLabel: 'Expired',
-      dateLine: 'Expires 31 Dec 2026',
+      dateLine: 'Expires 31\u00a0Dec\u00a02026',
     });
   });
 });
@@ -81,7 +81,7 @@ describe('usage', () => {
     });
     expect(rows.map((r) => [r.key, r.value, r.reached])).toEqual([
       ['bills', '420', true],
-      ['billing', '₹ 1,20,000.00', false],
+      ['billing', '₹\u00a01,20,000.00', false],
       ['users', '3 of 5', false],
       ['scans', '12 (no limit) · 40 bought left', false],
     ]);
@@ -111,7 +111,7 @@ describe('plan cards', () => {
       ['basic', 'CURRENT', null, null],
       ['pro', 'UPGRADE', 'Upgrade', null],
     ]);
-    expect(cards[2]).toMatchObject({ price: '₹ 9,999.00 a year', line: '10 users' });
+    expect(cards[2]).toMatchObject({ price: '₹\u00a09,999.00 a year', line: '10 users' });
     expect(planCards([{ id: 'base', planName: 'Base', arcPrice: null }], STATUS)[0].price).toBe('');
   });
 
@@ -144,6 +144,6 @@ describe('plan cards', () => {
           planExpiryDate: '2027-12-31T10:00:00Z',
         },
       ),
-    ).toBe('Payment received. Your plan is now Pro until 31 Dec 2027.');
+    ).toBe('Payment received. Your plan is now Pro until 31\u00a0Dec\u00a02027.');
   });
 });

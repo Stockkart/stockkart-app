@@ -48,31 +48,32 @@ describe('misView', () => {
     expect(figures[0]).toEqual({
       key: 'now',
       label: 'Customers owe you now',
-      value: '₹ 547.00',
+      value: '₹\u00a0547.00',
       line: "Today's balance, whatever the dates",
     });
     expect(figures.map((f) => f.value)).toEqual([
-      '₹ 547.00',
-      '₹ 0.00',
-      '₹ 686.00',
-      '₹ 139.00',
-      '₹ 0.00',
-      '₹ 547.00',
+      '₹\u00a0547.00',
+      '₹\u00a00.00',
+      '₹\u00a0686.00',
+      '₹\u00a0139.00',
+      '₹\u00a00.00',
+      '₹\u00a0547.00',
     ]);
   });
 
   it('a row shows the split and the party balance after it; opening rows are quiet', () => {
     expect(moneyItem(ROW, 0)).toMatchObject({
       title: 'Meena Iyer',
-      line: 'Sale · INV-00039 · 31 Dec 2026',
-      detail: 'Cash ₹ 0.00 · Online ₹ 0.00 · Credit ₹ 140.00\nMeena Iyer after this: ₹ 407.00',
-      value: '₹ 140.00',
+      line: 'Sale · INV-00039 · 31\u00a0Dec\u00a02026',
+      detail:
+        'Cash ₹\u00a00.00 · Online ₹\u00a00.00 · Credit ₹\u00a0140.00\nMeena Iyer after this: ₹\u00a0407.00',
+      value: '₹\u00a0140.00',
     });
     expect(
       moneyItem({ ...ROW, opening: true, txnType: 'OPENING', balanceAfter: 12 }, 1),
     ).toMatchObject({
-      line: 'Brought forward on 31 Dec 2026',
-      value: '₹ 12.00',
+      line: 'Brought forward on 31\u00a0Dec\u00a02026',
+      value: '₹\u00a012.00',
       muted: true,
     });
   });
@@ -92,9 +93,9 @@ describe('misView', () => {
       netSales: 686,
     });
     expect(day).toMatchObject({
-      title: '31 Dec 2026',
-      line: '4 bills · total ₹ 686.00',
-      value: '₹ 686.00',
+      title: '31\u00a0Dec\u00a02026',
+      line: '4 bills · total ₹\u00a0686.00',
+      value: '₹\u00a0686.00',
     });
     expect(
       stockItem({
@@ -108,7 +109,7 @@ describe('misView', () => {
         lowStock: true,
         deadStock: false,
       }),
-    ).toMatchObject({ line: '3 on hand · LOT-1', value: '₹ 765.00', flag: 'Low stock' });
+    ).toMatchObject({ line: '3 on hand · LOT-1', value: '₹\u00a0765.00', flag: 'Low stock' });
     expect(stockFlags('dead')).toEqual({ deadStockOnly: true });
     expect(stockFlags('all')).toEqual({});
     expect(hasMore(50, 51)).toBe(true);

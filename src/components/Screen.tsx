@@ -13,8 +13,14 @@
  * `onBack` gives the screen the top bar: a back arrow and the title, fixed above
  * the body (outside the scroll view) and carrying the top inset, so the title is not repeated in
  * the body. Every screen below Home sets it; Home and the sign-in / join steps do not.
+ *
+ * The pinned footer has a hairline (`borderDefault`) on top and the page colour behind it, so
+ * content scrolling under it reads as "continues below", not as a row cut in half; the scrolling
+ * content ends with extra room so its last row clears the footer. `footerFlush` drops the
+ * hairline for a screen whose content never scrolls under the footer. `scrollRef` hands the
+ * scroll view to `useFormErrors`, which scrolls to the first field with a message.
  */
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,6 +37,10 @@ export interface ScreenProps {
   header?: ReactNode;
   /** The primary button slot, pinned to the bottom above the safe area. */
   footer?: ReactNode;
+  /** No hairline above the footer (content that never scrolls under it). */
+  footerFlush?: boolean;
+  /** The scroll view (needs `scroll`): `useFormErrors().scrollRef` goes here. */
+  scrollRef?: Ref<ScrollView>;
   /** Draws the top bar with a back arrow and the title. */
   onBack?: () => void;
   /** The back arrow's test id. */
@@ -46,6 +56,8 @@ export function Screen({
   scroll = false,
   header,
   footer,
+  footerFlush = false,
+  scrollRef,
   onBack,
   backTestID,
   action,
@@ -95,11 +107,12 @@ export function Screen({
       {bar}
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           style={styles.body}
           contentContainerStyle={[
             styles.grow,
             header ? null : padding,
-            { paddingBottom: SCREEN_PADDING },
+            { paddingBottom: footer ? tokens.space.lg : SCREEN_PADDING },
           ]}
           keyboardShouldPersistTaps="handled"
         >
@@ -113,8 +126,11 @@ export function Screen({
           style={{
             paddingLeft: insets.left + SCREEN_PADDING,
             paddingRight: insets.right + SCREEN_PADDING,
-            paddingTop: tokens.space.sm,
+            paddingTop: tokens.space.sm + tokens.space.xs,
             paddingBottom: insets.bottom + SCREEN_PADDING,
+            backgroundColor: tokens.color.bgCanvas,
+            borderTopWidth: footerFlush ? 0 : 1,
+            borderTopColor: tokens.color.borderDefault,
           }}
           testID={testID ? `${testID}-footer` : undefined}
         >

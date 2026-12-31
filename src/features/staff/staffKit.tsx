@@ -195,11 +195,9 @@ export function NoteSheet({
       closeLabel={t('common.cancel')}
       onClose={onCancel}
       testID={testID}
+      title={title}
     >
       <View style={{ gap: tokens.space.sm }}>
-        <AppText variant="heading" accessibilityRole="header">
-          {title}
-        </AppText>
         {explanation ? <AppText color="textSecondary">{explanation}</AppText> : null}
         {children}
         {noteLabel ? (

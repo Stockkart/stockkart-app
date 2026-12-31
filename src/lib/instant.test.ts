@@ -11,7 +11,7 @@ describe('instant', () => {
   });
 
   it('reads as "3 Dec 2026"', () => {
-    expect(instantLabel('2026-12-03T05:00:00Z')).toBe('3 Dec 2026');
+    expect(instantLabel('2026-12-03T05:00:00Z')).toBe('3\u00a0Dec\u00a02026');
     expect(instantLabel(undefined)).toBe('');
   });
 

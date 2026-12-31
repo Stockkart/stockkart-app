@@ -14,7 +14,7 @@
  * (JSON) and `hitSlop` as `data-hitslop`, so a component test can assert a minimum height or a
  * touch-area extension without a layout engine (`styleOf`, `hitSlopOf` below).
  */
-import type { CSSProperties, PropsWithChildren, ReactNode } from 'react';
+import type { CSSProperties, PropsWithChildren, ReactNode, Ref } from 'react';
 
 type AnyProps = PropsWithChildren<Record<string, unknown>>;
 
@@ -61,6 +61,9 @@ function domProps(props: AnyProps, pressed = false): Record<string, unknown> {
     }
     if (typeof state.selected === 'boolean') {
       out['aria-selected'] = state.selected;
+    }
+    if (typeof state.expanded === 'boolean') {
+      out['aria-expanded'] = state.expanded;
     }
   }
   if (typeof props.allowFontScaling === 'boolean') {
@@ -269,6 +272,7 @@ export function TextInput(props: AnyProps) {
   };
   return (
     <input
+      ref={(props as { ref?: Ref<HTMLInputElement> }).ref}
       type={secureTextEntry ? 'password' : 'text'}
       {...domProps(props)}
       value={value ?? ''}
@@ -286,6 +290,12 @@ export function TextInput(props: AnyProps) {
     />
   );
 }
+
+/** The phone's font-size setting: 1 (the default) in tests. */
+export const PixelRatio = {
+  get: () => 2,
+  getFontScale: () => 1,
+};
 
 export const StyleSheet = {
   create<T extends Record<string, CSSProperties | Record<string, unknown>>>(styles: T): T {

@@ -1,7 +1,7 @@
 /** The "More" sheet of a detail screen: its rarer actions as rows. */
 import { View } from 'react-native';
 
-import { AppText, BottomSheet, ListCard, ListRow, type IconName } from '../../components';
+import { BottomSheet, ListCard, ListRow, type IconName } from '../../components';
 import { t } from '../../i18n';
 import { useTheme } from '../../theme';
 
@@ -33,11 +33,9 @@ export function ActionSheet({
       closeLabel={t('common.cancel')}
       onClose={onClose}
       testID={testID}
+      title={title}
     >
       <View style={{ gap: tokens.space.sm }}>
-        <AppText variant="heading" accessibilityRole="header">
-          {title}
-        </AppText>
         <ListCard>
           {actions.map((a, i) => (
             <ListRow

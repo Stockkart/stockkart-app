@@ -36,10 +36,8 @@ export function PlanExpiredSheet({ signal = planExpirySignal }: { signal?: PlanE
       closeLabel={t('planExpired.notNow')}
       onClose={() => setVisible(false)}
       testID="plan-expired-sheet"
+      title={t('planExpired.title')}
     >
-      <AppText variant="heading" accessibilityRole="header">
-        {t('planExpired.title')}
-      </AppText>
       <AppText color="textSecondary" style={{ marginTop: tokens.space.sm }}>
         {t('planExpired.line')}
       </AppText>

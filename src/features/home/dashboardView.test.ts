@@ -40,9 +40,9 @@ const DASHBOARD: DashboardResponse = {
 describe('dashboardView', () => {
   it('draws the server numbers', () => {
     const view = dashboardView(DASHBOARD);
-    expect(view.salesToday).toBe('₹ 686.00');
+    expect(view.salesToday).toBe('₹\u00a0686.00');
     expect(view.billsToday).toBe('4');
-    expect(view.averageBill).toBe('₹ 171.50');
+    expect(view.averageBill).toBe('₹\u00a0171.50');
     expect(view.change).toEqual({ text: '↑ 2441% from yesterday', tone: 'success' });
     expect(view.lowStockCount).toBe(4);
     expect(view.lowStock).toEqual([
@@ -71,7 +71,7 @@ describe('dashboardView', () => {
       false,
       true,
     ]);
-    expect(view.weekSummary.startsWith('Fri ₹ 844.00, Sat ₹ 1,175.00')).toBe(true);
+    expect(view.weekSummary.startsWith('Fri ₹\u00a0844.00, Sat ₹\u00a01,175.00')).toBe(true);
   });
 
   it('copes with a shop that has sold nothing yet', () => {
@@ -82,7 +82,7 @@ describe('dashboardView', () => {
       salesTrend: null,
     });
     expect(view).toMatchObject({
-      salesToday: '₹ 0.00',
+      salesToday: '₹\u00a00.00',
       billsToday: '0',
       change: null,
       week: [],

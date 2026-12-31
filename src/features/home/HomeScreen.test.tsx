@@ -32,7 +32,7 @@ describe('HomeScreen', () => {
       }),
     });
     renderScreen(<HomeScreen />, { client, bill: false });
-    expect((await screen.findByTestId('home-sales-value')).textContent).toBe('₹ 686.00');
+    expect((await screen.findByTestId('home-sales-value')).textContent).toBe('₹\u00a0686.00');
     expect(screen.getByTestId('home-bills').textContent).toBe('4');
     expect(screen.getByTestId('home-change').textContent).toBe('↑ 14% from yesterday');
     fireEvent.click(screen.getByTestId('home-low-i1'));

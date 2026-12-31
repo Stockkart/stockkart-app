@@ -26,7 +26,6 @@ import {
   Notice,
   PickerField,
   PrimaryButton,
-  SecondaryButton,
   SkeletonList,
   TextButton,
   type Choice,
@@ -350,15 +349,15 @@ export function StaffSettingsScreen() {
             visible={holidayEdit !== null}
             closeLabel={t('common.cancel')}
             onClose={() => setHolidayEdit(null)}
+            title={
+              holidayEdit?.holiday
+                ? t('staffSettings.changeHoliday')
+                : t('staffSettings.addHoliday')
+            }
             testID="holiday-sheet"
           >
             {holidayEdit ? (
               <View style={{ gap: tokens.space.sm }}>
-                <AppText variant="heading" accessibilityRole="header">
-                  {holidayEdit.holiday
-                    ? t('staffSettings.changeHoliday')
-                    : t('staffSettings.addHoliday')}
-                </AppText>
                 <FormField
                   label={t('staffSettings.holidayName')}
                   value={holidayEdit.name}
@@ -375,9 +374,8 @@ export function StaffSettingsScreen() {
                   testID="holiday-sheet-date"
                 />
                 <ActionFailed error={sheetError} testID="holiday-sheet-error" />
-                <SecondaryButton
+                <PrimaryButton
                   label={t('staffSettings.saveHoliday')}
-                  icon="check"
                   onPress={saveHoliday}
                   loading={busy}
                   disabled={busy || !holidayEdit.name.trim()}
@@ -417,13 +415,11 @@ export function StaffSettingsScreen() {
             visible={typeEdit !== null}
             closeLabel={t('common.cancel')}
             onClose={() => setTypeEdit(null)}
+            title={typeEdit?.type.name}
             testID="type-sheet"
           >
             {typeEdit ? (
               <View style={{ gap: tokens.space.sm }}>
-                <AppText variant="heading" accessibilityRole="header">
-                  {typeEdit.type.name}
-                </AppText>
                 <ChoiceChips
                   choices={[
                     { value: 'ON', label: t('staffSettings.on') },
@@ -465,9 +461,8 @@ export function StaffSettingsScreen() {
                   testID="type-sheet-quota"
                 />
                 <ActionFailed error={sheetError} testID="type-sheet-error" />
-                <SecondaryButton
+                <PrimaryButton
                   label={t('staffSettings.saveType')}
-                  icon="check"
                   onPress={saveType}
                   loading={busy}
                   disabled={busy || !typeEdit.name.trim() || quotaOf(typeEdit.quota) === undefined}

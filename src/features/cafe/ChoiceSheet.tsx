@@ -40,11 +40,14 @@ export function ChoiceSheet({ dish, groups, onAdd, onClose }: ChoiceSheetProps) 
   const rates = dish.rates ?? [];
 
   return (
-    <BottomSheet visible closeLabel={t('common.cancel')} onClose={onClose} testID="choice">
+    <BottomSheet
+      visible
+      closeLabel={t('common.cancel')}
+      onClose={onClose}
+      testID="choice"
+      title={dish.name}
+    >
       <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: tokens.space.md }}>
-        <AppText variant="heading" accessibilityRole="header">
-          {dish.name}
-        </AppText>
         {rates.length > 0 ? (
           <View style={{ gap: tokens.space.xs }} accessibilityRole="radiogroup">
             <AppText variant="secondary" color="textSecondary">

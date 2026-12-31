@@ -29,7 +29,7 @@ describe('CreditScreen', () => {
     const client = fakeClient({ creditAccounts: async () => [ARJUN, MEENA] });
     renderScreen(<CreditScreen />, { client, bill: false });
     await waitFor(() =>
-      expect(screen.getByTestId('credit-total-value').textContent).toBe('₹ 547.00'),
+      expect(screen.getByTestId('credit-total-value').textContent).toBe('₹\u00a0547.00'),
     );
     const rows = screen
       .getAllByTestId(/^credit-row-acc-[a-z]+$/)
@@ -79,7 +79,7 @@ describe('RecordPaymentScreen', () => {
     const { client } = renderScreen(<RecordPaymentScreen />, { bill: false });
     fireEvent.change(screen.getByTestId('payment-amount-input'), { target: { value: '500' } });
     expect(screen.getByTestId('payment-amount-helper').textContent).toContain(
-      '₹ 93.00 more than they owe',
+      '₹\u00a093.00 more than they owe',
     );
     fireEvent.change(screen.getByTestId('payment-amount-input'), { target: { value: '0' } });
     fireEvent.click(screen.getByTestId('payment-save'));

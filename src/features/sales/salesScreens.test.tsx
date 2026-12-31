@@ -197,7 +197,7 @@ describe('a past sale', () => {
   it('shares the invoice in the shop layout and offers Return items', async () => {
     route.params = { sale: SALE };
     const { client, services } = renderScreen(<SaleDetailScreen />);
-    expect(screen.getByTestId('sale-lines').textContent).toContain('3 × ₹ 14.00');
+    expect(screen.getByTestId('sale-lines').textContent).toContain('3 × ₹\u00a014.00');
     fireEvent.click(screen.getByTestId('sale-share'));
     await waitFor(() => expect(services.invoices.share).toHaveBeenCalled());
     expect(client.invoicePdf).toHaveBeenCalledWith('p1', 'NORMAL');
@@ -283,7 +283,7 @@ describe('return to customer', () => {
   it('the done screen shares the credit note', async () => {
     route.params = { kind: 'customer', id: 'r2', number: 'CN-2', amount: 28 };
     const { services } = renderScreen(<ReturnDoneScreen />);
-    expect(screen.getByTestId('return-done-amount').textContent).toBe('₹ 28.00');
+    expect(screen.getByTestId('return-done-amount').textContent).toBe('₹\u00a028.00');
     fireEvent.click(screen.getByTestId('return-done-share'));
     await waitFor(() =>
       expect(services.invoices.share).toHaveBeenCalledWith(expect.anything(), 'CN-2', 'CreditNote'),
@@ -507,7 +507,7 @@ describe('pricing', () => {
     await waitFor(() =>
       expect(client.updatePrices).toHaveBeenCalledWith('l1', { priceToRetail: 13 }),
     );
-    expect((await screen.findByTestId('price-edit-saved')).textContent).toContain('₹ 13.00');
+    expect((await screen.findByTestId('price-edit-saved')).textContent).toContain('₹\u00a013.00');
   });
 
   it('a cashier allowed only the selling price sees only that box', async () => {

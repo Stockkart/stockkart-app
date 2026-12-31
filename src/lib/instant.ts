@@ -2,22 +2,7 @@
  * Server instants (`"2026-12-31T18:30:00Z"`) as the day they fall on in India, the way the web
  * shows them. Pure: no Expo or React Native import.
  */
-import { t, type StringId } from '../i18n';
-
-const MONTHS: readonly StringId[] = [
-  'month.jan',
-  'month.feb',
-  'month.mar',
-  'month.apr',
-  'month.may',
-  'month.jun',
-  'month.jul',
-  'month.aug',
-  'month.sep',
-  'month.oct',
-  'month.nov',
-  'month.dec',
-];
+import { dateText } from './dateText';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
@@ -31,9 +16,7 @@ export function istDay(instant: string | null | undefined): string | null {
 
 /** "3 Dec 2026" for an instant; empty when there is none. */
 export function instantLabel(instant: string | null | undefined): string {
-  const day = istDay(instant);
-  if (!day) return '';
-  return `${Number(day.slice(8, 10))} ${t(MONTHS[Number(day.slice(5, 7)) - 1])} ${day.slice(0, 4)}`;
+  return dateText(instant);
 }
 
 /** The instant is in the past at `now`. */

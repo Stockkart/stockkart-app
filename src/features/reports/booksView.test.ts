@@ -56,19 +56,19 @@ const TB: TrialBalance = {
 
 describe('booksView', () => {
   it('a balance is the side the server filled, never a subtraction', () => {
-    expect(balanceText({ debitBalance: 3009, creditBalance: 0 })).toBe('₹ 3,009.00 Dr');
-    expect(balanceText({ debitBalance: 0, creditBalance: 12 })).toBe('₹ 12.00 Cr');
-    expect(balanceText({ debitBalance: 0, creditBalance: 0 })).toBe('₹ 0.00');
+    expect(balanceText({ debitBalance: 3009, creditBalance: 0 })).toBe('₹\u00a03,009.00 Dr');
+    expect(balanceText({ debitBalance: 0, creditBalance: 12 })).toBe('₹\u00a012.00 Cr');
+    expect(balanceText({ debitBalance: 0, creditBalance: 0 })).toBe('₹\u00a00.00');
   });
 
   it('the overview finds its five accounts by code', () => {
     const keys = keyBalances(TB);
     expect(keys.map((k) => [k.code, k.text])).toEqual([
-      ['1100', '₹ 3,009.00 Dr'],
-      ['1110', '₹ 0.00'],
-      ['1300', '₹ 0.00'],
-      ['1200', '₹ 0.00'],
-      ['2100', '₹ 0.00'],
+      ['1100', '₹\u00a03,009.00 Dr'],
+      ['1110', '₹\u00a00.00'],
+      ['1300', '₹\u00a00.00'],
+      ['1200', '₹\u00a00.00'],
+      ['2100', '₹\u00a00.00'],
     ]);
     expect(keys[1].row).toBeNull();
   });
@@ -90,8 +90,8 @@ describe('booksView', () => {
   it('entries, lines and ledger rows read server fields', () => {
     expect(sourceLabel('SALE')).toBe('Sales');
     expect(sourceLabel('NEW_THING')).toBe('NEW_THING');
-    expect(lineAmount({ debit: 140, credit: 0 })).toBe('₹ 140.00 Dr');
-    expect(lineAmount({ debit: 0, credit: 118.64 })).toBe('₹ 118.64 Cr');
+    expect(lineAmount({ debit: 140, credit: 0 })).toBe('₹\u00a0140.00 Dr');
+    expect(lineAmount({ debit: 0, credit: 118.64 })).toBe('₹\u00a0118.64 Cr');
     expect(
       journalItem({
         id: 'j1',
@@ -107,8 +107,8 @@ describe('booksView', () => {
       }),
     ).toMatchObject({
       title: 'Sale · INV-00039',
-      line: 'JE-000039 · Sales · 31 Dec 2026',
-      value: '₹ 258.00',
+      line: 'JE-000039 · Sales · 31\u00a0Dec\u00a02026',
+      value: '₹\u00a0258.00',
       flag: 'Reversed',
     });
     expect(
@@ -123,6 +123,6 @@ describe('booksView', () => {
         credit: 0,
         balanceAfter: 3009,
       }),
-    ).toMatchObject({ value: '₹ 139.00 Dr', detail: 'Balance after: ₹ 3,009.00' });
+    ).toMatchObject({ value: '₹\u00a0139.00 Dr', detail: 'Balance after: ₹\u00a03,009.00' });
   });
 });

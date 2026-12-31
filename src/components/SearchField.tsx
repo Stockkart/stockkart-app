@@ -1,6 +1,10 @@
 /**
  * The search box of Sell and Products: a search glyph, the input, a clear button while there is
  * text, and an optional trailing action (the barcode scanner).
+ *
+ * Keep the hint short ("Search bills"): about 24 characters fit a 360 dp phone next to the scan
+ * button. The input shrinks with the box (`minWidth: 0`), so a longer hint or a long typed text is
+ * clipped inside the box, never drawn over its edge or over the buttons.
  */
 import { Pressable, TextInput, View } from 'react-native';
 
@@ -47,6 +51,8 @@ export function SearchField({
         borderColor: tokens.color.borderStrong,
         backgroundColor: tokens.color.bgElevated,
         paddingLeft: tokens.space.md,
+        paddingRight: action ? 0 : tokens.space.xs,
+        overflow: 'hidden',
       }}
     >
       <Icon name="search" size={SEARCH_ICON} color="textSecondary" />
@@ -64,6 +70,9 @@ export function SearchField({
         autoFocus={autoFocus}
         style={{
           flex: 1,
+          minWidth: 0,
+          alignSelf: 'stretch',
+          paddingVertical: 0,
           paddingHorizontal: tokens.space.sm,
           fontSize: typeScale.body.fontSize,
           fontFamily: typeScale.body.fontFamily,

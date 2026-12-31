@@ -34,15 +34,15 @@ describe('referrals', () => {
     ]);
     expect(rows[0]).toMatchObject({
       shop: 'Gupta Kirana',
-      amount: '₹ 500.00',
+      amount: '₹\u00a0500.00',
       status: 'Credited',
       tone: 'success',
-      line: 'BASIC · Credited 3 Dec 2026',
+      line: 'BASIC · Credited 3\u00a0Dec\u00a02026',
     });
     expect(rows[1]).toMatchObject({
       shop: 'A shop',
       status: 'On hold',
-      line: 'On hold until 10 Jan 2027',
+      line: 'On hold until 10\u00a0Jan\u00a02027',
     });
   });
 
@@ -58,9 +58,14 @@ describe('referrals', () => {
       { source: 'SOMETHING_NEW', availableDelta: 0, availableAfter: 1200, createdAt: null },
     ]);
     expect(rows.map((r) => [r.label, r.change, r.tone, r.line])).toEqual([
-      ['Referral reward', '+ ₹ 500.00', 'success', '3 Dec 2026 · Balance ₹ 1,500.00'],
-      ['Used at checkout', '− ₹ 300.00', 'danger', 'Balance ₹ 1,200.00'],
-      ['SOMETHING_NEW', '₹ 0.00', 'neutral', 'Balance ₹ 1,200.00'],
+      [
+        'Referral reward',
+        '+ ₹\u00a0500.00',
+        'success',
+        '3\u00a0Dec\u00a02026 · Balance ₹\u00a01,500.00',
+      ],
+      ['Used at checkout', '− ₹\u00a0300.00', 'danger', 'Balance ₹\u00a01,200.00'],
+      ['SOMETHING_NEW', '₹\u00a00.00', 'neutral', 'Balance ₹\u00a01,200.00'],
     ]);
   });
 });

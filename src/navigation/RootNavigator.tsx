@@ -6,6 +6,7 @@
  */
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BillProvider, useSession, useShop } from '../app/services';
 import { ShopDataProvider } from '../app/shopData';
@@ -127,9 +128,15 @@ const TAB_LABEL: Record<keyof TabParams, StringId> = {
 };
 
 const TAB_ICON_SIZE = 24;
+/** The navigator's own 10 sp label is the smallest text in the app; 12 sp reads. */
+const TAB_LABEL_SIZE = 12;
+const TAB_LABEL_LINE = 16;
+/** Icon 24 + label 16 + padding; the bottom inset is added to it. */
+const TAB_BAR_HEIGHT = 60;
 
 function MainTabs() {
   const { tokens } = useTheme();
+  const insets = useSafeAreaInsets();
   // wave 7: a cafe's Sell tab reads "Orders".
   const cafe = useShop().verticalId === 'cafe';
   return (
@@ -141,8 +148,14 @@ function MainTabs() {
         tabBarStyle: {
           backgroundColor: tokens.color.bgElevated,
           borderTopColor: tokens.color.borderDefault,
+          // Room for the larger label: the navigator's own height fits a 10 sp label only.
+          height: TAB_BAR_HEIGHT + insets.bottom,
         },
-        tabBarLabelStyle: { fontFamily: fontFamily.medium },
+        tabBarLabelStyle: {
+          fontFamily: fontFamily.medium,
+          fontSize: TAB_LABEL_SIZE,
+          lineHeight: TAB_LABEL_LINE,
+        },
         tabBarLabel: t(cafe && route.name === 'Sell' ? 'tab.orders' : TAB_LABEL[route.name]),
         tabBarButtonTestID: `tab-${route.name}`,
         tabBarIcon: ({ focused }) => (

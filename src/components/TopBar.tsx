@@ -3,15 +3,20 @@
  * screen's title next to it, flat on `bgCanvas` with a 1 dp `borderDefault` line underneath. It
  * carries the status-bar inset itself and stays put while the body scrolls (`Screen` draws it
  * outside the scroll view). The back arrow is a 48 × 48 dp button that TalkBack reads as "Back";
- * the title is the screen's header and wraps rather than being cut. An optional `action`
+ * the title is the screen's header. Titles are short by design ("Add product", never a product's
+ * name); one that is long anyway is drawn a size smaller and wraps, and the bar never grows past
+ * two lines of it (TalkBack still reads the whole title). An optional `action`
  * is one more 48 × 48 dp icon button at the right (My pay's show / hide amounts eye), read by its
  * label. The phone's own back gesture is handled by the navigator (`backAction`), not here.
+ *
+ * `moreAction(onPress)` is the one "more actions" button of a top bar: vertical dots
+ * (`MORE_ACTIONS_ICON`), read as "More". Every screen that opens a menu from the bar uses it.
  */
-import { View } from 'react-native';
+import { PixelRatio, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '../i18n';
-import { useTheme } from '../theme';
+import { TEXT_SCALING, typeScale, useTheme } from '../theme';
 import { AppText } from './AppText';
 import type { IconName } from './Icon';
 import { IconButton } from './IconButton';
@@ -38,9 +43,26 @@ export interface TopBarProps {
 /** The back arrow's glyph size inside its 48 dp button. */
 export const TOP_BAR_ICON_SIZE = 22;
 
+/** The glyph every "more actions" button of a top bar uses: vertical dots. */
+export const MORE_ACTIONS_ICON: IconName = 'moreActions';
+
+/** The standard "more actions" button: `<Screen action={moreAction(() => setMore(true))} />`. */
+export function moreAction(onPress: () => void, testID?: string): TopBarAction {
+  return { icon: MORE_ACTIONS_ICON, label: t('common.moreActions'), onPress, testID };
+}
+
+/** A title longer than this is drawn in `body` weight-bold instead of `heading`. */
+export const LONG_TITLE = 24;
+
+/** The most lines of title the bar makes room for. */
+const TITLE_MAX_LINES = 2;
+
 export function TopBar({ title, onBack, action, backTestID, testID }: TopBarProps) {
   const { tokens } = useTheme();
   const insets = useSafeAreaInsets();
+  const long = (title?.length ?? 0) > LONG_TITLE;
+  const lineHeight = long ? typeScale.body.lineHeight : typeScale.heading.lineHeight;
+  const fontScale = Math.min(PixelRatio.getFontScale(), TEXT_SCALING.maxFontSizeMultiplier);
   return (
     <View
       style={{
@@ -64,14 +86,26 @@ export function TopBar({ title, onBack, action, backTestID, testID }: TopBarProp
         testID={backTestID}
       />
       {title ? (
-        <AppText
-          variant="heading"
+        <View
+          accessible
           accessibilityRole="header"
-          style={{ flex: 1, marginLeft: tokens.space.xs }}
-          testID={testID ? `${testID}-title` : undefined}
+          accessibilityLabel={title}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            marginLeft: tokens.space.xs,
+            maxHeight: Math.ceil(TITLE_MAX_LINES * lineHeight * fontScale),
+            overflow: 'hidden',
+          }}
         >
-          {title}
-        </AppText>
+          <AppText
+            variant={long ? 'body' : 'heading'}
+            style={long ? { fontFamily: typeScale.heading.fontFamily } : undefined}
+            testID={testID ? `${testID}-title` : undefined}
+          >
+            {title}
+          </AppText>
+        </View>
       ) : (
         <View style={{ flex: 1 }} />
       )}

@@ -229,11 +229,9 @@ export function StaffPersonScreen() {
               closeLabel={t('common.cancel')}
               onClose={() => setMore(false)}
               testID="person-more-sheet"
+              title={employee.name}
             >
               <View style={{ gap: tokens.space.sm }}>
-                <AppText variant="heading" accessibilityRole="header">
-                  {employee.name}
-                </AppText>
                 <ListCard>
                   {gate.can('MARK_ATTENDANCE') && employee.status === 'ACTIVE' ? (
                     <ListRow

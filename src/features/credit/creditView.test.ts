@@ -17,9 +17,21 @@ const account = (
 
 describe('creditView', () => {
   it('reads a customer balance the way the web does', () => {
-    expect(balanceView(407)).toEqual({ tone: 'owes', headline: 'Owes you', amount: '₹ 407.00' });
-    expect(balanceView(-50)).toEqual({ tone: 'ahead', headline: 'Paid ahead', amount: '₹ 50.00' });
-    expect(balanceView(0.001)).toEqual({ tone: 'settled', headline: 'Settled', amount: '₹ 0.00' });
+    expect(balanceView(407)).toEqual({
+      tone: 'owes',
+      headline: 'Owes you',
+      amount: '₹\u00a0407.00',
+    });
+    expect(balanceView(-50)).toEqual({
+      tone: 'ahead',
+      headline: 'Paid ahead',
+      amount: '₹\u00a050.00',
+    });
+    expect(balanceView(0.001)).toEqual({
+      tone: 'settled',
+      headline: 'Settled',
+      amount: '₹\u00a00.00',
+    });
   });
 
   it('lists customers who owe first, biggest first, then advances, then settled; no vendors', () => {
@@ -53,7 +65,12 @@ describe('creditView', () => {
         direction: 'INCREASE_DUE',
         amount: 295,
       } as CreditEntry),
-    ).toEqual({ title: 'Bill on credit', line: '31 Dec 2026', amount: '₹ 295.00', tone: 'owes' });
+    ).toEqual({
+      title: 'Bill on credit',
+      line: '31\u00a0Dec\u00a02026',
+      amount: '₹\u00a0295.00',
+      tone: 'owes',
+    });
     expect(
       entryView({
         ...base,
@@ -65,8 +82,8 @@ describe('creditView', () => {
       } as CreditEntry),
     ).toEqual({
       title: 'Payment received',
-      line: '31 Dec 2026 · UPI · part',
-      amount: '₹ 100.00',
+      line: '31\u00a0Dec\u00a02026 · UPI · part',
+      amount: '₹\u00a0100.00',
       tone: 'paid',
     });
   });

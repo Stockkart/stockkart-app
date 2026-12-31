@@ -11,6 +11,7 @@ import type {
   SaleSummary,
 } from '../../api/contracts';
 import { t, type StringId } from '../../i18n';
+import { dateTimeText } from '../../lib/dateText';
 import { addDays } from '../../lib/today';
 
 export type HistoryTab = 'sales' | 'purchases' | 'returns';
@@ -103,33 +104,10 @@ export function phonePrinterType(settings: InvoiceSettings | null | undefined): 
   return settings?.defaultPrinterType === 'NORMAL' ? 'NORMAL' : 'THERMAL_3INCH';
 }
 
-/** `31 Dec, 10:12` in India time from an ISO instant; the raw text when it is not one. */
+/** `31 Dec, 10:12 am` in India time from an ISO instant; the raw text when it is not one. */
 export function dateTimeIst(value: string | null | undefined): string {
   if (!value) return '';
-  const ms = Date.parse(value);
-  if (!Number.isFinite(ms)) return value;
-  const ist = new Date(ms + 5.5 * 60 * 60 * 1000);
-  const months: StringId[] = [
-    'month.jan',
-    'month.feb',
-    'month.mar',
-    'month.apr',
-    'month.may',
-    'month.jun',
-    'month.jul',
-    'month.aug',
-    'month.sep',
-    'month.oct',
-    'month.nov',
-    'month.dec',
-  ];
-  const hh = String(ist.getUTCHours()).padStart(2, '0');
-  const mm = String(ist.getUTCMinutes()).padStart(2, '0');
-  return t('history.dateTime', {
-    day: ist.getUTCDate(),
-    month: t(months[ist.getUTCMonth()]),
-    time: `${hh}:${mm}`,
-  });
+  return dateTimeText(value) || value;
 }
 
 /** Rows of a later page added after the ones on screen, without repeating any (by `key`). */

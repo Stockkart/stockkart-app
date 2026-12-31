@@ -11,7 +11,6 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import type { CafeTable } from '../../api/cafeContracts';
 import { useServices } from '../../app/services';
 import {
-  AppText,
   BottomSheet,
   EmptyState,
   FormField,
@@ -183,11 +182,14 @@ function TableNameSheet({
   const [name, setName] = useState(editing.kind === 'rename' ? editing.table.name : '');
   const clean = name.trim().replace(/\s+/g, ' ');
   return (
-    <BottomSheet visible closeLabel={t('common.cancel')} onClose={onClose} testID="table-name">
+    <BottomSheet
+      visible
+      closeLabel={t('common.cancel')}
+      onClose={onClose}
+      testID="table-name"
+      title={editing.kind === 'add' ? t('cafe.addTable') : t('cafe.renameTable')}
+    >
       <View style={{ gap: tokens.space.md }}>
-        <AppText variant="heading" accessibilityRole="header">
-          {editing.kind === 'add' ? t('cafe.addTable') : t('cafe.renameTable')}
-        </AppText>
         <FormField
           label={t('cafe.tableName')}
           value={name}

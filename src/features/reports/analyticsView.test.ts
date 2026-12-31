@@ -41,17 +41,17 @@ describe('analyticsView', () => {
     const view = await loadAnalytics(client({ analyticsSales }), 'sales', RANGE);
     expect(analyticsSales).toHaveBeenCalledWith(RANGE);
     expect(view.figures.map((f) => [f.label, f.value])).toEqual([
-      ['Bills total', '₹ 6,961.00'],
+      ['Bills total', '₹\u00a06,961.00'],
       ['Bills', '39'],
-      ['Average bill', '₹ 178.49'],
-      ['GST collected', '₹ 838.70'],
-      ['Discount given', '₹ 0.00'],
+      ['Average bill', '₹\u00a0178.49'],
+      ['GST collected', '₹\u00a0838.70'],
+      ['Discount given', '₹\u00a00.00'],
     ]);
     expect(view.figures[0].line).toBe('▲ 20% on the period before');
     expect(view.lists[0].items[0]).toMatchObject({
       title: 'Surf Excel 1kg',
       line: 'HUL · 21 sold · in 10 bills',
-      value: '₹ 2,940.00',
+      value: '₹\u00a02,940.00',
     });
   });
 
@@ -121,7 +121,10 @@ describe('analyticsView', () => {
     );
     expect(view.figures[0]).toMatchObject({ label: 'Bills in this period', value: '12' });
     expect(view.figures[1].label).toBe('Customers (all time)');
-    expect(view.lists[0].items[0]).toMatchObject({ title: 'Walk-in customer', value: '₹ 90.00' });
+    expect(view.lists[0].items[0]).toMatchObject({
+      title: 'Walk-in customer',
+      value: '₹\u00a090.00',
+    });
   });
 
   it('profit, products and vendors read their own fields', async () => {
@@ -167,7 +170,12 @@ describe('analyticsView', () => {
       'products',
       RANGE,
     );
-    expect(products.figures.map((f) => f.value)).toEqual(['9', '₹ 90.00', '3', '₹ 10.00']);
+    expect(products.figures.map((f) => f.value)).toEqual([
+      '9',
+      '₹\u00a090.00',
+      '3',
+      '₹\u00a010.00',
+    ]);
     expect(products.lists[0].items[0].title).toBe('Other (4)');
 
     const vendors = await loadAnalytics(

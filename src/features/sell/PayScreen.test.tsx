@@ -35,8 +35,10 @@ describe('PayScreen', () => {
       }),
     });
     renderScreen(<PayScreen />, { client, openBill: 'p1' });
-    await waitFor(() => expect(screen.getByTestId('pay-amount').textContent).toBe('₹ 54.00'));
-    expect(screen.getByTestId('pay-confirm').textContent).toContain('Received ₹ 54.00 in cash');
+    await waitFor(() => expect(screen.getByTestId('pay-amount').textContent).toBe('₹\u00a054.00'));
+    expect(screen.getByTestId('pay-confirm').textContent).toContain(
+      'Received ₹\u00a054.00 in cash',
+    );
     fireEvent.click(screen.getByTestId('pay-confirm'));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith('Done'));
     expect(client.setBillStatus.mock.calls.map((c) => c[0])).toEqual([
@@ -55,7 +57,7 @@ describe('PayScreen', () => {
   it('credit needs a saved customer on the bill', async () => {
     const client = fakeClient({ bill: async () => BILL });
     renderScreen(<PayScreen />, { client, openBill: 'p1' });
-    await waitFor(() => expect(screen.getByTestId('pay-amount').textContent).toBe('₹ 54.00'));
+    await waitFor(() => expect(screen.getByTestId('pay-amount').textContent).toBe('₹\u00a054.00'));
     fireEvent.click(screen.getByTestId('pay-method-CREDIT'));
     expect(screen.getByTestId('pay-credit-customer')).toBeTruthy();
     expect(screen.getByTestId('pay-confirm').getAttribute('aria-disabled')).toBe('true');
@@ -68,10 +70,10 @@ describe('PayScreen', () => {
       bill: async () => ({ ...BILL, customerId: 'c1', customerName: 'Meena Iyer' }),
     });
     renderScreen(<PayScreen />, { client, openBill: 'p1' });
-    await waitFor(() => expect(screen.getByTestId('pay-amount').textContent).toBe('₹ 54.00'));
+    await waitFor(() => expect(screen.getByTestId('pay-amount').textContent).toBe('₹\u00a054.00'));
     fireEvent.click(screen.getByTestId('pay-method-CREDIT'));
     expect(screen.getByTestId('pay-confirm').textContent).toContain(
-      "Put ₹ 54.00 on Meena Iyer's credit",
+      "Put ₹\u00a054.00 on Meena Iyer's credit",
     );
     expect(screen.queryByTestId('pay-credit-customer')).toBeNull();
   });

@@ -99,13 +99,18 @@ export function PhoneMoneySheet({ order, kind, onDone, onClose }: PhoneMoneyShee
 
   const failureText = failure ? errorText(failure) : null;
   return (
-    <BottomSheet visible closeLabel={t('common.cancel')} onClose={onClose} testID="money">
+    <BottomSheet
+      visible
+      closeLabel={t('common.cancel')}
+      onClose={onClose}
+      testID="money"
+      title={
+        kind === 'pay'
+          ? t('cafe.paymentTitle', { number: order.orderNo })
+          : t('cafe.handBackTitle', { number: order.orderNo })
+      }
+    >
       <View style={{ gap: tokens.space.md }}>
-        <AppText variant="heading" accessibilityRole="header">
-          {kind === 'pay'
-            ? t('cafe.paymentTitle', { number: order.orderNo })
-            : t('cafe.handBackTitle', { number: order.orderNo })}
-        </AppText>
         <AppText color="textSecondary">
           {kind === 'pay'
             ? t('cafe.stillDue', { amount: rupees(due) })

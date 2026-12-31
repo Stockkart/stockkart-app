@@ -146,7 +146,7 @@ describe('Orders tab', () => {
     renderScreen(<CafeOrdersTab />, { client, state: CAFE });
     expect((await screen.findByTestId('table-t1')).textContent).toContain('Free');
     expect(screen.getByTestId('table-t2').textContent).toContain('1 new from phone');
-    expect(screen.getByTestId('table-t2').textContent).toContain('₹ 280.00 to pay');
+    expect(screen.getByTestId('table-t2').textContent).toContain('₹\u00a0280.00 to pay');
     expect(screen.getByTestId('tables-filter-needs').textContent).toContain('Needs you 1');
     fireEvent.click(screen.getByTestId('tables-filter-free'));
     expect(screen.queryByTestId('table-t2')).toBeNull();
@@ -196,7 +196,7 @@ describe('Orders tab', () => {
     expect(screen.getByTestId('choice-addons-honey').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByTestId('choice-milk-oat'));
     fireEvent.click(screen.getByTestId('choice-addons-shot'));
-    expect(screen.getByTestId('choice-add').textContent).toContain('₹ 210.00');
+    expect(screen.getByTestId('choice-add').textContent).toContain('₹\u00a0210.00');
     fireEvent.click(screen.getByTestId('choice-add'));
     await waitFor(() =>
       expect(client.changeBill).toHaveBeenCalledWith(
@@ -241,7 +241,7 @@ describe('Order screen', () => {
     expect([purchaseId, orderType]).toEqual(['p1', 'DINE_IN']);
     expect(key).toMatch(/^[0-9a-f]{32}$/);
     expect((await screen.findByTestId('order-sent')).textContent).toContain('KOT 14 · Bar');
-    await waitFor(() => expect(main.textContent).toBe('Pay ₹ 60.00'));
+    await waitFor(() => expect(main.textContent).toBe('Pay ₹\u00a060.00'));
     fireEvent.click(screen.getByTestId('order-sent-action'));
     await waitFor(() =>
       expect(r.services.invoices.share).toHaveBeenCalledWith(
@@ -286,7 +286,7 @@ describe('Order screen', () => {
     });
     renderScreen(<TableOrder />, { client, state: CAFE });
     expect((await screen.findByTestId('phone-order-o1')).textContent).toContain(
-      'Guest says paid at 10:30 am, check it',
+      'Guest says paid at 10:30\u00a0am, check it',
     );
     fireEvent.click(screen.getByTestId('phone-order-o1-action'));
     expect((screen.getByTestId('money-amount-input') as HTMLInputElement).value).toBe('60');
@@ -340,7 +340,7 @@ describe('table bill screens', () => {
       setBillStatus: async () => ({ ...withChai(2), status: 'COMPLETED', invoiceNo: 'INV-9' }),
     });
     renderScreen(<CafeBillScreensForTest tableId="t3" purchaseId="p3" />, { client, state: CAFE });
-    expect((await screen.findByTestId('pay-amount')).textContent).toBe('₹ 60.00');
+    expect((await screen.findByTestId('pay-amount')).textContent).toBe('₹\u00a060.00');
     fireEvent.click(screen.getByTestId('pay-confirm'));
     await waitFor(() =>
       expect(navigation.replace).toHaveBeenCalledWith('CafeDone', { bill: 'table:t3:p3' }),

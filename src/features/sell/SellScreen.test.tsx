@@ -76,8 +76,8 @@ describe('SellScreen', () => {
       purchaseId: 'p1',
       items: [{ id: MAGGI.id, quantity: 1 }],
     });
-    expect(screen.getByTestId('sell-line-0-total').textContent).toBe('₹ 14.00');
-    expect(screen.getByTestId('sell-pay').textContent).toContain('Pay ₹ 14.00');
+    expect(screen.getByTestId('sell-line-0-total').textContent).toBe('₹\u00a014.00');
+    expect(screen.getByTestId('sell-pay').textContent).toContain('Pay ₹\u00a014.00');
     expect((screen.getByTestId('sell-search') as HTMLInputElement).value).toBe('');
   });
 

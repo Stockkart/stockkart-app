@@ -129,7 +129,7 @@ describe('history', () => {
   });
 
   it('dates in India time; pages append without repeats', () => {
-    expect(dateTimeIst('2026-12-31T04:42:00Z')).toBe('31 Dec, 10:12');
+    expect(dateTimeIst('2026-12-31T04:42:00Z')).toBe('31\u00a0Dec, 10:12\u00a0am');
     expect(dateTimeIst('not a date')).toBe('not a date');
     expect(appendPage([{ id: 'a' }, { id: 'b' }], [{ id: 'b' }, { id: 'c' }], (r) => r.id)).toEqual(
       [{ id: 'a' }, { id: 'b' }, { id: 'c' }],

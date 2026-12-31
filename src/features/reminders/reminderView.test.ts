@@ -49,12 +49,14 @@ describe('local date and time', () => {
   });
 
   it('labels times and moments in plain words', () => {
-    expect(timeLabel('00:00')).toBe('12:00 AM');
-    expect(timeLabel('14:30')).toBe('2:30 PM');
+    expect(timeLabel('00:00')).toBe('12:00\u00a0am');
+    expect(timeLabel('14:30')).toBe('2:30\u00a0pm');
     expect(whenText(at(2026, 12, 12, 10, 30).toISOString(), at(2026, 12, 1))).toBe(
-      '12 Dec, 10:30 AM',
+      '12\u00a0Dec, 10:30\u00a0am',
     );
-    expect(whenText(at(2027, 1, 2, 9).toISOString(), at(2026, 12, 1))).toBe('2 Jan 2027, 9:00 AM');
+    expect(whenText(at(2027, 1, 2, 9).toISOString(), at(2026, 12, 1))).toBe(
+      '2\u00a0Jan\u00a02027, 9:00\u00a0am',
+    );
     expect(timeChoices('10:15')).toContain('10:15');
     expect(timeChoices()[0]).toBe('06:00');
   });

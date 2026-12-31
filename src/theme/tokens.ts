@@ -41,6 +41,11 @@ export const light = {
     /** Decorative: card edge in dark, dividers. Not a control outline; exempt from the gate. */
     borderDefault: '#E2E8F0',
     borderStrong: '#8391A7',
+    /**
+     * The dim behind a bottom sheet: the same black in both themes (drawn at an opacity), so the
+     * page behind always gets darker, never lighter. Never a text colour or a text surface.
+     */
+    scrim: '#000000',
   },
   space: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 },
   /** `sm`–`full` are kept for existing imports; new drawing uses `field`, `card` and `pill`. */
@@ -78,14 +83,17 @@ export const dark = {
     dangerSoft: '#4A1A1F',
     bgCanvas: '#111113',
     bgSurface: '#18191B',
-    bgElevated: '#18191B',
-    bgMuted: '#212225',
+    /** A clear step lighter than `bgCanvas`, so a card reads as a card without its edge. */
+    bgElevated: '#1E2024',
+    /** Lighter than a card, so a disabled button still reads as a button on either surface. */
+    bgMuted: '#2E3237',
     textPrimary: '#EDEEF0',
     textSecondary: '#B0B4BA',
     textMuted: '#8B8D98',
     textInverse: '#111113',
-    borderDefault: '#2E3135',
+    borderDefault: '#34373C',
     borderStrong: '#6B6F76',
+    scrim: '#000000',
   },
   shadow: {
     card: {

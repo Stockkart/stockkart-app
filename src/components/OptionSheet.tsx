@@ -61,15 +61,9 @@ export function OptionSheet({
       visible={visible}
       closeLabel={t('common.cancel')}
       onClose={onCancel}
+      title={title}
       testID={testID}
     >
-      <AppText
-        variant="heading"
-        accessibilityRole="header"
-        style={{ marginBottom: tokens.space.sm }}
-      >
-        {title}
-      </AppText>
       {options.length > SEARCH_FROM ? (
         <View style={{ marginBottom: tokens.space.sm }}>
           <SearchField
@@ -104,7 +98,7 @@ export function OptionSheet({
               })}
               testID={testID ? `${testID}-option-${option.value}` : undefined}
             >
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <AppText>{option.label}</AppText>
                 {option.line ? (
                   <AppText variant="secondary" color="textSecondary">

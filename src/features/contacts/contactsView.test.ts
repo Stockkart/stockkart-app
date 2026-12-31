@@ -144,7 +144,7 @@ describe('vendor money', () => {
     expect(vendorBalanceView(12400)).toEqual({
       tone: 'owes',
       headline: 'You owe',
-      amount: '₹ 12,400.00',
+      amount: '₹\u00a012,400.00',
     });
     expect(vendorBalanceView(-300).headline).toBe('You paid ahead');
     expect(vendorBalanceView(0).headline).toBe('Settled');
@@ -176,8 +176,8 @@ describe('vendor money', () => {
       } as CreditEntry),
     ).toEqual({
       title: 'You paid them',
-      line: '12 Dec 2026 · UPI',
-      amount: '₹ 3,000.00',
+      line: '12\u00a0Dec\u00a02026 · UPI',
+      amount: '₹\u00a03,000.00',
       tone: 'paid',
     });
     expect(

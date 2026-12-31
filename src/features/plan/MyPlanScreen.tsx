@@ -27,6 +27,7 @@ import {
   Chip,
   ListCard,
   ListRow,
+  MORE_ACTIONS_ICON,
   Notice,
   PrimaryButton,
   RefreshScroll,
@@ -115,7 +116,7 @@ export function MyPlanScreen() {
       action={
         manage && data
           ? {
-              icon: 'more',
+              icon: MORE_ACTIONS_ICON,
               label: t('plan.more'),
               onPress: () => setMore(true),
               testID: 'plan-more',
@@ -249,10 +250,8 @@ export function MyPlanScreen() {
         closeLabel={t('common.cancel')}
         onClose={() => setPaying(null)}
         testID="plan-pay-sheet"
+        title={t('plan.payTitle', { plan: paying?.name ?? '' })}
       >
-        <AppText variant="heading" accessibilityRole="header">
-          {t('plan.payTitle', { plan: paying?.name ?? '' })}
-        </AppText>
         <AppText color="textSecondary" style={{ marginTop: tokens.space.sm }}>
           {t('plan.payLine', { email, shop: shop.shopName })}
         </AppText>
@@ -277,6 +276,7 @@ export function MyPlanScreen() {
         visible={more}
         closeLabel={t('common.cancel')}
         onClose={() => setMore(false)}
+        title={t('common.moreActions')}
         testID="plan-more-sheet"
       >
         <ListCard>
@@ -352,11 +352,9 @@ function AddOnSheet({
       closeLabel={t('common.cancel')}
       onClose={onClose}
       testID="plan-addons-sheet"
+      title={t('plan.buyAddOns')}
     >
       <View style={{ gap: tokens.space.sm }}>
-        <AppText variant="heading" accessibilityRole="header">
-          {t('plan.buyAddOns')}
-        </AppText>
         {list.error ? (
           <Notice tone="danger" title={errorText(list.error).title} testID="plan-addons-error" />
         ) : list.items === null ? (

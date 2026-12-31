@@ -59,11 +59,9 @@ export function ReasonSheet({
       closeLabel={t('common.cancel')}
       onClose={onCancel}
       testID={testID}
+      title={t('staffReason.title')}
     >
       <View style={{ gap: tokens.space.sm }}>
-        <AppText variant="heading" accessibilityRole="header">
-          {t('staffReason.title')}
-        </AppText>
         <AppText color="textSecondary">{t('staffReason.why')}</AppText>
         <ChoiceChips
           choices={REASONS}

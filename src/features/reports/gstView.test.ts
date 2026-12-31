@@ -24,7 +24,7 @@ describe('gstView', () => {
     });
     expect(groups.map((g) => g.key)).toEqual(['b2cs', 'hsnB2c', 'docs']);
     expect(groups[0].figures).toEqual([
-      { key: 'taxable', label: 'Taxable value', value: '₹ 6,122.44' },
+      { key: 'taxable', label: 'Taxable value', value: '₹\u00a06,122.44' },
     ]);
   });
 
@@ -62,9 +62,9 @@ describe('gstView', () => {
     });
     const sgst = groups.find((g) => g.key === 'sgst');
     expect(sgst?.figures.map((f) => [f.label, f.value])).toEqual([
-      ['Payable', '₹ 419.35'],
-      ['Paid from SGST credit', '₹ 0.00'],
-      ['Paid in cash', '₹ 419.35'],
+      ['Payable', '₹\u00a0419.35'],
+      ['Paid from SGST credit', '₹\u00a00.00'],
+      ['Paid in cash', '₹\u00a0419.35'],
     ]);
     expect(groups.find((g) => g.key === 'igst')).toBeUndefined();
   });

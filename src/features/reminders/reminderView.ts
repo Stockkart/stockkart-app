@@ -22,24 +22,10 @@ import type {
   ShopAccessWithProducts,
   UpdateReminderRequest,
 } from '../../api/contracts';
-import { t, type StringId } from '../../i18n';
+import { t } from '../../i18n';
+import { dayShortText, dayText, timeOfDayText } from '../../lib/dateText';
 
 // --- local date and time ---
-
-const MONTHS: readonly StringId[] = [
-  'month.jan',
-  'month.feb',
-  'month.mar',
-  'month.apr',
-  'month.may',
-  'month.jun',
-  'month.jul',
-  'month.aug',
-  'month.sep',
-  'month.oct',
-  'month.nov',
-  'month.dec',
-];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -66,22 +52,17 @@ export function shiftDay(day: string, n: number): string {
   return localDay(new Date(y, m - 1, d + n));
 }
 
-/** `14:30` → `2:30 PM`. */
+/** `14:30` → `2:30 pm`. */
 export function timeLabel(time: string): string {
-  const [h, m] = time.split(':').map(Number);
-  const suffix = h < 12 ? t('time.am') : t('time.pm');
-  const twelve = h % 12 === 0 ? 12 : h % 12;
-  return `${twelve}:${pad(m)} ${suffix}`;
+  return timeOfDayText(time);
 }
 
 /** `12 Dec` (this year) or `12 Dec 2027`. */
 export function dayLabelShort(day: string, now: Date = new Date()): string {
-  const [y, m, d] = day.split('-').map(Number);
-  const month = t(MONTHS[m - 1]);
-  return y === now.getFullYear() ? `${d} ${month}` : `${d} ${month} ${y}`;
+  return Number(day.slice(0, 4)) === now.getFullYear() ? dayShortText(day) : dayText(day);
 }
 
-/** A reminder instant as `12 Dec, 2:30 PM` in the phone's time. */
+/** A reminder instant as `12 Dec, 2:30 pm` in the phone's time. */
 export function whenText(iso: string, now: Date = new Date()): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;

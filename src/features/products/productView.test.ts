@@ -23,9 +23,9 @@ describe('productView', () => {
   it('lists the batch facts in reading order', () => {
     expect(detailRows(MAGGI)).toEqual([
       { label: 'In stock', value: '168' },
-      { label: 'Selling price', value: '₹ 14.00' },
-      { label: 'MRP', value: '₹ 14.00' },
-      { label: 'Cost', value: '₹ 11.00' },
+      { label: 'Selling price', value: '₹\u00a014.00' },
+      { label: 'MRP', value: '₹\u00a014.00' },
+      { label: 'Cost', value: '₹\u00a011.00' },
       { label: 'Company', value: 'Nestle' },
       { label: 'Barcode', value: '8901058851434' },
       { label: 'HSN', value: '1902' },
@@ -43,7 +43,7 @@ describe('productView', () => {
     expect(rows.map((r) => r.label)).not.toContain('Cost');
     expect(rows.map((r) => r.label)).not.toContain('Barcode');
     expect(rows).toContainEqual({ label: 'Batch', value: 'B12' });
-    expect(rows).toContainEqual({ label: 'Expiry', value: '31 Mar 2027' });
+    expect(rows).toContainEqual({ label: 'Expiry', value: '31\u00a0Mar\u00a02027' });
   });
 
   it('GST is CGST + SGST; none when neither is set', () => {
@@ -53,7 +53,7 @@ describe('productView', () => {
   });
 
   it('short dates and stock lines', () => {
-    expect(shortDate('2026-12-31T10:00:00Z')).toBe('31 Dec 2026');
+    expect(shortDate('2026-12-31T10:00:00Z')).toBe('31\u00a0Dec\u00a02026');
     expect(shortDate('soon')).toBe('soon');
     expect(stockLine({ availableCount: null, currentCount: 3 })).toBe('3 in stock');
   });

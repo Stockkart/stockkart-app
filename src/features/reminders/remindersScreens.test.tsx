@@ -143,7 +143,7 @@ describe('reminder form', () => {
       createReminder: async () => ({ reminderId: 'n', reminderAt: soon, status: 'PENDING' }),
     });
     renderScreen(<ReminderFormScreen />, { client });
-    expect(screen.getByTestId('reminder-form-time').textContent).toContain('10:00 AM');
+    expect(screen.getByTestId('reminder-form-time').textContent).toContain('10:00\u00a0am');
     fireEvent.change(screen.getByTestId('reminder-form-notes-input'), {
       target: { value: 'Pay rent' },
     });

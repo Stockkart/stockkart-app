@@ -207,7 +207,7 @@ describe('Requests', () => {
       '09:00–13:00, 14:00–18:00',
     );
     expect(screen.getByTestId('request-l1').textContent).toContain(
-      'Casual · 2 Jan 2027 to 3 Jan 2027 · 2 days',
+      'Casual · 2\u00a0Jan\u00a02027 to 3\u00a0Jan\u00a02027 · 2 days',
     );
     fireEvent.click(screen.getByTestId('request-a1-approve'));
     await waitFor(() => expect(client.approveAttendanceRequest).toHaveBeenCalledWith('a1'));
@@ -307,7 +307,7 @@ describe('Record leave', () => {
     fireEvent.click(screen.getByTestId('record-leave-part-HALF'));
     await waitFor(() =>
       expect(screen.getByTestId('record-leave-preview').textContent).toContain(
-        '1 days · 4 left in 2027',
+        '1 day · 4 left in 2027',
       ),
     );
     fireEvent.click(screen.getByTestId('record-leave-save'));
@@ -364,7 +364,9 @@ describe('People', () => {
       exitEmployee: async () => ({ ...STORED, status: 'EXITED' }),
     });
     renderScreen(<StaffPersonScreen />, { client });
-    expect((await screen.findByTestId('person-pay')).textContent).toContain('₹ 15,000.00 a month');
+    expect((await screen.findByTestId('person-pay')).textContent).toContain(
+      '₹\u00a015,000.00 a month',
+    );
     expect(screen.getByTestId('person-balances').textContent).toContain('Casual 4 left');
     fireEvent.click(screen.getByTestId('person-edit'));
     expect(navigation.navigate).toHaveBeenCalledWith('StaffPersonForm', { id: 'e1' });
@@ -428,7 +430,7 @@ describe('Salaries', () => {
     });
     renderScreen(<StaffSalariesScreen />, { client });
     expect((await screen.findByTestId('salaries-run-2026-11')).textContent).toContain(
-      'Finalised · Net ₹ 14,000.00 · 1 people',
+      'Finalised · Net ₹\u00a014,000.00 · 1 people',
     );
     fireEvent.click(screen.getByTestId('salaries-start'));
     fireEvent.click(await screen.findByTestId('salaries-month-sheet-option-2026-12'));
@@ -448,7 +450,7 @@ describe('Salaries', () => {
       },
     });
     renderScreen(<StaffSalaryMonthScreen />, { client });
-    expect((await screen.findByTestId('month-net')).textContent).toContain('₹ 14,000.00');
+    expect((await screen.findByTestId('month-net')).textContent).toContain('₹\u00a014,000.00');
     expect(screen.queryByTestId('month-pay-all')).toBeNull();
     fireEvent.click(screen.getByTestId('month-finalise'));
     fireEvent.click(await screen.findByTestId('month-finalise-sheet-confirm'));
@@ -477,7 +479,7 @@ describe('Salaries', () => {
     });
     const { services } = renderScreen(<StaffSalaryLineScreen />, { client });
     expect((await screen.findByTestId('line-deductions')).textContent).toContain('Advance cut');
-    expect(screen.getByTestId('line-still-owed').textContent).toContain('₹ 2,000.00');
+    expect(screen.getByTestId('line-still-owed').textContent).toContain('₹\u00a02,000.00');
     fireEvent.click(screen.getByTestId('line-pay'));
     fireEvent.click(await screen.findByTestId('line-pay-method-UPI'));
     fireEvent.click(screen.getByTestId('line-pay-confirm'));
@@ -524,7 +526,7 @@ describe('Advances', () => {
       }),
     });
     expect((await screen.findByTestId('advance-ad1-owed')).textContent).toContain(
-      'Still owed ₹ 2,000.00',
+      'Still owed ₹\u00a02,000.00',
     );
     fireEvent.click(screen.getByTestId('advances-give'));
     expect(navigation.navigate).toHaveBeenCalledWith('StaffGiveAdvance');

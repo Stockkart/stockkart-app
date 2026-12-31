@@ -6,6 +6,7 @@
 import type { InventoryItem } from '../../api/contracts';
 import { t } from '../../i18n';
 import { count, rupees } from '../../lib/money';
+import { dayText } from '../../lib/dateText';
 
 export interface DetailRow {
   label: string;
@@ -20,24 +21,7 @@ function text(value: unknown): string | null {
 
 /** `2027-03-31` or an ISO instant → `31 Mar 2027`; anything else as sent. */
 export function shortDate(value: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  if (!match) return value;
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  const month = months[Number(match[2]) - 1];
-  return month ? `${Number(match[3])} ${month} ${match[1]}` : value;
+  return dayText(value) || value;
 }
 
 /** GST as one rate: CGST + SGST (`9` + `9` → `18%`). */

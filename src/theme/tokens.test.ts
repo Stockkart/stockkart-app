@@ -30,6 +30,7 @@ const COLOR_KEYS: readonly ColorToken[] = [
   'textInverse',
   'borderDefault',
   'borderStrong',
+  'scrim',
 ];
 
 const SPACE_KEYS = ['xs', 'sm', 'md', 'lg', 'xl', 'xxl'];
@@ -46,7 +47,7 @@ describe.each([
 ] as const)('%s theme has the complete token set', (_name, theme) => {
   it('has exactly the design colour keys', () => {
     expect(sorted(Object.keys(theme.color))).toEqual(sorted(COLOR_KEYS));
-    expect(COLOR_KEYS).toHaveLength(22);
+    expect(COLOR_KEYS).toHaveLength(23);
   });
 
   it('every colour is an opaque #RRGGBB (the soft tints are no longer rgba)', () => {
@@ -102,9 +103,9 @@ describe('values the design fixes', () => {
     });
     expect(dark.color).toMatchObject({
       bgCanvas: '#111113',
-      bgElevated: '#18191B',
+      bgElevated: '#1E2024',
       textPrimary: '#EDEEF0',
-      borderDefault: '#2E3135',
+      borderDefault: '#34373C',
     });
   });
 
