@@ -96,6 +96,8 @@ export function MyPlanScreen() {
 
   const [paying, setPaying] = useState<PlanCardView | null>(null);
   const [addOns, setAddOns] = useState(false);
+  // Parity: after the browser was opened for a payment, say what happens next.
+  const [handedOff, setHandedOff] = useState(false);
 
   const data = state.data;
   const plan = data ? currentPlan(data.status) : null;
@@ -113,6 +115,15 @@ export function MyPlanScreen() {
     >
       <RefreshScroll refreshing={refreshing} onRefresh={reload} testID="plan-list">
         {changed ? <Notice tone="success" title={changed} testID="plan-changed" /> : null}
+        {handedOff && !changed ? (
+          <Notice
+            tone="info"
+            title={t('plan.handOff')}
+            line={t('plan.handOffLine')}
+            action={{ label: t('plan.handOffCheck'), icon: 'refresh', onPress: reload }}
+            testID="plan-hand-off"
+          />
+        ) : null}
         {failure ? (
           <Notice
             tone="danger"
@@ -199,8 +210,7 @@ export function MyPlanScreen() {
                   <ListRow
                     icon="receipt"
                     label={t('plan.pastPayments')}
-                    line={t('more.opensWebsite')}
-                    onPress={() => openUrl(webLink(webUrl, { path: '/dashboard/plan-payment' }))}
+                    onPress={() => navigation.navigate('PlanPayments')}
                     last
                     testID="plan-more-past"
                   />
@@ -268,6 +278,7 @@ export function MyPlanScreen() {
             onPress={() => {
               if (paying) openUrl(webLink(webUrl, { path: planPaymentPath(paying.planId) }));
               setPaying(null);
+              setHandedOff(true);
             }}
             testID="plan-pay-open"
           />
@@ -280,6 +291,7 @@ export function MyPlanScreen() {
         onPick={(code) => {
           setAddOns(false);
           openUrl(webLink(webUrl, { path: addOnPaymentPath(code) }));
+          setHandedOff(true);
         }}
       />
     </Screen>

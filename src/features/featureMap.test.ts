@@ -147,7 +147,6 @@ describe('featureMap: the phone menu', () => {
       '/dashboard/accounting/vendors',
       '/dashboard/accounting/customers',
       '/dashboard/accounting/chart-of-accounts',
-      '/dashboard/access-control',
       '/dashboard/whatsapp-marketing',
     ]);
     expect(paths(phoneMenu('cafe').computer)).toContain('/dashboard/cafe-recipes');

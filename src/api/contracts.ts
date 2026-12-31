@@ -2499,3 +2499,16 @@ export interface SaveHolidayRequest {
   name: string;
 }
 // --- end wave 5 ---
+
+// --- parity: setup ---
+/** (`DashboardResponse.ProductInsights`) The web dashboard's product numbers. */
+export interface DashboardResponse {
+  productInsights?: {
+    totalUniqueProducts?: number | null;
+    productsAddedToday?: number | null;
+    productsAddedThisWeek?: number | null;
+    productsAddedThisMonth?: number | null;
+    outOfStockItems?: number | null;
+  } | null;
+}
+// --- end parity: setup ---

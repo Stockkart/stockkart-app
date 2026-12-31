@@ -7,6 +7,7 @@
  * The server lets only the shop's owner send invitations or read and answer join requests (it
  * answers 401 / 400 to anyone else, and a 401 signs this app out), so Invites, Requests and
  * "Invite someone" show only when `access.owner` is true. People needs `team.manageShopUsers`.
+ * For the owner, a person's row opens their page (`TeamMemberScreen`): role and access switches.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useState } from 'react';
@@ -171,6 +172,11 @@ export function TeamScreen() {
           <AppText variant="secondary" color="textSecondary" testID="team-people-summary">
             {t('team.peopleSummary', { total: peopleData.total, active: peopleData.active })}
           </AppText>
+          {owner ? (
+            <AppText variant="secondary" color="textSecondary" testID="team-people-hint">
+              {t('member.listHint')}
+            </AppText>
+          ) : null}
           <ListCard testID="team-people">
             {peopleData.staff.map((p, i) => (
               <ListRow
@@ -180,6 +186,12 @@ export function TeamScreen() {
                   .filter(Boolean)
                   .join('\n')}
                 lineTone={p.active ? 'secondary' : 'danger'}
+                // Parity: the owner opens a person to change their role or what they may open.
+                onPress={
+                  owner && !p.owner
+                    ? () => navigation.navigate('TeamMember', { userId: p.userId })
+                    : undefined
+                }
                 last={i === peopleData.staff.length - 1}
                 testID={`team-person-${p.userId}`}
               />

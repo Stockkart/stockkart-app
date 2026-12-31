@@ -123,3 +123,52 @@ describe('weekBarHeights', () => {
     expect(weekBarHeights([Number.NaN, -5, 10], 96)).toEqual([0, 0, 96]);
   });
 });
+
+describe("parity: the web dashboard's other numbers", () => {
+  const base = {
+    keyMetrics: null,
+    lowStockItems: null,
+    revenueBreakdown: null,
+    salesTrend: null,
+  };
+
+  it('shows yesterday, this week and this month as sent, and leaves out what was not', () => {
+    const view = dashboardView({
+      ...base,
+      revenueBreakdown: {
+        today: 10,
+        yesterday: 1200,
+        thisWeek: 8400.5,
+        thisMonth: null,
+        percentageChangeToday: null,
+      },
+    });
+    expect(view.periods).toEqual([
+      { key: 'yesterday', label: 'Yesterday', value: '₹\u00a01,200.00' },
+      { key: 'week', label: 'This week', value: '₹\u00a08,400.50' },
+    ]);
+    expect(dashboardView(base).periods).toEqual([]);
+  });
+
+  it('lists the product numbers the server sent', () => {
+    const view = dashboardView({
+      ...base,
+      keyMetrics: {
+        totalProducts: 120,
+        totalRevenueToday: 0,
+        ordersToday: 0,
+        lowStockItemsCount: 0,
+        averageOrderValue: 0,
+        totalCustomers: 45,
+      },
+      productInsights: { productsAddedThisWeek: 3, outOfStockItems: 0 },
+    });
+    expect(view.shopNumbers.map((r) => [r.key, r.value])).toEqual([
+      ['products', '120'],
+      ['addedWeek', '3'],
+      ['outOfStock', '0'],
+      ['customers', '45'],
+    ]);
+    expect(dashboardView(base).shopNumbers).toEqual([]);
+  });
+});

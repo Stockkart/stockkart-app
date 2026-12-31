@@ -4,7 +4,9 @@
  * email, and a GSTIN or the state (inventory-api asks for one of the two on every save, so a
  * vendor saved without either can only be edited once the state is added here). The server's
  * refusal is shown word for word. An edit sends only what changed (`vendorUpdateBody`).
- * Business type is shown on the detail; changing it stays on the computer.
+ * With the Taxes module, a complete GSTIN is looked up with the GST network and "Use these
+ * details" fills the name and address. Business type is one of the web's four, or the shop's own
+ * word.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useState } from 'react';
@@ -28,8 +30,11 @@ import { errorText } from '../../lib/errors';
 import { GST_STATES } from '../../lib/gstStates';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
+import { GstinLookupLine } from './GstinLookupLine';
 import {
   gstinState,
+  isPresetBusinessType,
+  VENDOR_BUSINESS_TYPES,
   pincodeInput,
   stateName,
   vendorCreateBody,
@@ -50,6 +55,11 @@ export function VendorFormScreen() {
   const [more, setMore] = useState(() => vendorHasMore(form));
   const errors = useFormErrors<keyof VendorForm>();
   const [stateOpen, setStateOpen] = useState(false);
+  const [typeOpen, setTypeOpen] = useState(false);
+  // "Other": the shop's own word is typed in a field under the picker.
+  const [ownType, setOwnType] = useState(
+    () => form.businessType !== '' && !isPresetBusinessType(form.businessType),
+  );
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   // A field's message goes as soon as the field changes; the "add a phone or ..." message also
@@ -147,6 +157,15 @@ export function VendorFormScreen() {
           helper={t('vendor.gstinHelper')}
           testID="vendor-form-gstin"
         />
+        <GstinLookupLine
+          gstin={form.gstin}
+          party="vendor"
+          onUse={(fill) => {
+            set(fill);
+            if (fill.line1 || fill.pincode) setMore(true);
+          }}
+          testID="vendor-form-gstin-lookup"
+        />
         <PickerField
           label={t('vendor.state')}
           value={stateName(fromGstin ?? form.stateCode)}
@@ -212,6 +231,29 @@ export function VendorFormScreen() {
               autoCapitalize="characters"
               testID="vendor-form-dl"
             />
+            <PickerField
+              label={t('vendors.businessType')}
+              value={
+                ownType
+                  ? t('vendors.typeOther')
+                  : form.businessType
+                  ? businessTypeLabel(form.businessType)
+                  : ''
+              }
+              placeholder={t('vendors.typeNotSet')}
+              onPress={() => setTypeOpen(true)}
+              testID="vendor-form-type"
+            />
+            {ownType ? (
+              <FormField
+                label={t('vendors.typeOwn')}
+                value={form.businessType}
+                onChangeText={(v) => set({ businessType: v.toUpperCase() })}
+                autoCapitalize="characters"
+                maxLength={40}
+                testID="vendor-form-type-own"
+              />
+            ) : null}
           </>
         ) : null}
         {original ? (
@@ -232,6 +274,43 @@ export function VendorFormScreen() {
         onCancel={() => setStateOpen(false)}
         testID="vendor-form-state-sheet"
       />
+      <OptionSheet
+        visible={typeOpen}
+        title={t('vendors.businessType')}
+        options={[
+          ...VENDOR_BUSINESS_TYPES.map((v) => ({ value: v, label: businessTypeLabel(v) })),
+          { value: 'OTHER', label: t('vendors.typeOther') },
+        ]}
+        value={ownType ? 'OTHER' : form.businessType || null}
+        onPick={(value) => {
+          setTypeOpen(false);
+          if (value === 'OTHER') {
+            setOwnType(true);
+            set({ businessType: '' });
+          } else {
+            setOwnType(false);
+            set({ businessType: value });
+          }
+        }}
+        onCancel={() => setTypeOpen(false)}
+        testID="vendor-form-type-sheet"
+      />
     </Screen>
   );
+}
+
+/** "Retail", "Manufacturer", "Distributor", "C&F". */
+function businessTypeLabel(value: string): string {
+  switch (value.trim().toUpperCase()) {
+    case 'RETAIL':
+      return t('vendors.typeRetail');
+    case 'MANUFACTURER':
+      return t('vendors.typeManufacturer');
+    case 'DISTRIBUTOR':
+      return t('vendors.typeDistributor');
+    case 'C&F':
+      return t('vendors.typeCnf');
+    default:
+      return value;
+  }
 }

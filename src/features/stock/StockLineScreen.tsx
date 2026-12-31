@@ -54,6 +54,7 @@ import { addDays } from '../../lib/today';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
+import { LineExtrasCard } from './LineExtrasCard';
 import { hsnDescription, sentenceCase, unitName, unitOptions, unitWord } from './lineText';
 import { fieldErrors } from './problemText';
 import { useDraftContext } from './stockContext';
@@ -685,6 +686,13 @@ function LineForm({ line, ctx, draft }: { line: DraftLine; ctx: DraftContext; dr
             testID="stock-line-location"
           />
         </Collapsible>
+
+        <LineExtrasCard
+          line={line}
+          ctx={ctx}
+          estimate={draft.mode === 'estimate'}
+          onChange={(extras) => patch({ extras })}
+        />
 
         <View
           style={{

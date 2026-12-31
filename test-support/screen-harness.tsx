@@ -18,6 +18,9 @@ import { staticTheme, ThemeContext, type ColorScheme } from '../src/theme';
 // wave 7: cafe
 import { memoryPunchKeys } from '../src/features/cafe/punchKeys';
 import { CAFE_FAKES } from './cafe-fakes';
+// --- parity: setup ---
+import { SETUP_FAKES } from './setup-fakes';
+// --- end parity: setup ---
 
 export const SHOP: ActiveShop = {
   shopId: 's1',
@@ -295,6 +298,9 @@ export function fakeClient(overrides: Partial<Record<keyof ShopClient, unknown>>
     updateHoliday: never,
     deleteHoliday: never,
     ...CAFE_FAKES,
+    // --- parity: setup ---
+    ...SETUP_FAKES,
+    // --- end parity: setup ---
     ...overrides,
   };
   const client = {} as Record<string, unknown>;

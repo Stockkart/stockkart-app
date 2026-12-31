@@ -10,7 +10,7 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { Linking, View } from 'react-native';
 
-import { useServices } from '../../app/services';
+import { useServices, useShop } from '../../app/services';
 import {
   AppText,
   Card,
@@ -31,6 +31,7 @@ import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
+import { canAdjustCredit } from '../credit/creditAdjust';
 import { emptyDraft } from '../stock/stockDraft';
 import { useStockDraft } from '../stock/StockDraftContext';
 import { addressLine, vendorBalanceView, vendorEntryView, vendorPayAccount } from './contactsView';
@@ -40,6 +41,7 @@ import { useCreditAccounts } from './useCreditAccounts';
 const RECENT = 10;
 
 export function VendorDetailScreen() {
+  const shop = useShop();
   const { client } = useServices();
   const navigation = useNavigation<RootNavigation>();
   const route = useRoute<RouteProp<RootParams, 'VendorDetail'>>();
@@ -215,6 +217,36 @@ export function VendorDetailScreen() {
               onPress={addStock}
               testID="vendor-detail-add-stock"
             />
+          ) : null}
+          {vendor && credit.allowed && credit.settled && canAdjustCredit(shop.role) ? (
+            <>
+              <ListRow
+                icon="plus"
+                label={t('adjust.chargeTitle')}
+                line={t('adjust.chargeVendorRow')}
+                onPress={() =>
+                  navigation.navigate('CreditAdjust', {
+                    account: vendorPayAccount(vendor, account),
+                    kind: 'charge',
+                  })
+                }
+                testID="vendor-detail-charge"
+              />
+              {(account?.currentBalance ?? 0) > 0.005 ? (
+                <ListRow
+                  icon="minus"
+                  label={t('adjust.writeOffTitle')}
+                  line={t('adjust.writeOffVendorRow')}
+                  onPress={() =>
+                    navigation.navigate('CreditAdjust', {
+                      account: vendorPayAccount(vendor, account),
+                      kind: 'writeOff',
+                    })
+                  }
+                  testID="vendor-detail-write-off"
+                />
+              ) : null}
+            </>
           ) : null}
           <ListRow
             icon="returns"

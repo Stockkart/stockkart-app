@@ -12,8 +12,12 @@ import { useServices } from '../../app/services';
 import {
   AppText,
   ChoiceChips,
+  Collapsible,
+  DateSheet,
+  dayLabel,
   FormField,
   Notice,
+  PickerField,
   PrimaryButton,
   Screen,
   useFormErrors,
@@ -23,8 +27,11 @@ import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { attemptId } from '../../lib/ids';
 import { parseAmount, rupees } from '../../lib/money';
+import { dotJoin, nb } from '../../lib/text';
+import { addDays, todayIst } from '../../lib/today';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
+import { methodTakesReference, paymentExtras } from './creditAdjust';
 import { BALANCE_EPS } from './creditView';
 
 const METHODS: readonly Choice<SettlementMethod>[] = [
@@ -48,6 +55,11 @@ export function RecordPaymentScreen() {
   const [amount, setAmount] = useState(initialAmount(account.currentBalance));
   const [method, setMethod] = useState<SettlementMethod>('CASH');
   const [note, setNote] = useState('');
+  // Parity: a payment taken on an earlier day, and its UPI / bank / card reference.
+  const today = useRef(todayIst()).current;
+  const [day, setDay] = useState(today);
+  const [reference, setReference] = useState('');
+  const [dateOpen, setDateOpen] = useState(false);
   const form = useFormErrors<'amount'>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -67,7 +79,7 @@ export function RecordPaymentScreen() {
     setSaving(true);
     setFailure(null);
     try {
-      await client.recordSettlement({
+      const request = {
         partyType: account.partyType,
         partyId: account.partyId,
         partyDisplayName: account.partyDisplayName,
@@ -76,7 +88,11 @@ export function RecordPaymentScreen() {
         paymentMethod: method,
         ...(note.trim() ? { note: note.trim() } : {}),
         sourceKey,
-      });
+      };
+      const extras = paymentExtras(method, day, reference, today);
+      // A plain payment goes as before; a date or a reference goes with the fuller request.
+      if (Object.keys(extras).length === 0) await client.recordSettlement(request);
+      else await client.recordDetailedSettlement({ ...request, ...extras });
       navigation.goBack();
     } catch (error) {
       setFailure(error);
@@ -154,7 +170,53 @@ export function RecordPaymentScreen() {
           maxLength={200}
           testID="payment-note"
         />
+        <Collapsible
+          title={t('payment.more')}
+          summary={dotJoin(
+            nb(day === today ? t('payment.today') : dayLabel(day)),
+            reference.trim() && methodTakesReference(method) ? reference.trim() : null,
+          )}
+          defaultOpen={false}
+          testID="payment-more"
+        >
+          <View style={{ gap: tokens.space.md }}>
+            <PickerField
+              label={vendor ? t('vendorPayment.day') : t('payment.day')}
+              value={dayLabel(day)}
+              placeholder=""
+              icon="calendar"
+              onPress={() => setDateOpen(true)}
+              helper={t('payment.dayHelper')}
+              testID="payment-day"
+            />
+            {methodTakesReference(method) ? (
+              <FormField
+                label={t('payment.reference')}
+                value={reference}
+                onChangeText={setReference}
+                autoCapitalize="characters"
+                maxLength={128}
+                helper={t('payment.referenceHelper')}
+                testID="payment-reference"
+              />
+            ) : null}
+          </View>
+        </Collapsible>
       </View>
+      <DateSheet
+        visible={dateOpen}
+        title={vendor ? t('vendorPayment.day') : t('payment.day')}
+        value={day}
+        min={addDays(today, -365)}
+        max={today}
+        today={today}
+        onDone={(picked) => {
+          setDateOpen(false);
+          setDay(picked);
+        }}
+        onCancel={() => setDateOpen(false)}
+        testID="payment-day-sheet"
+      />
     </Screen>
   );
 }

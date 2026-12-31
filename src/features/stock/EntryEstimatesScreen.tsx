@@ -1,8 +1,10 @@
 /**
  * Entry estimates (the web's Entry Estimate page): stock entries saved as drafts on the server.
- * Tabs Open / Locked / Converted / All. An open estimate can be edited, locked or thrown away; a
- * locked estimate with GST waits to be turned into a bill (it opens Add stock with its lines);
- * locking one without GST adds its stock at once, sellable only on estimates.
+ * Tabs Open / Locked / Converted / All. Every estimate that can still become a vendor bill has
+ * one main button, "Turn into a bill": it opens the check screen, which asks only for what is
+ * missing and saves the bill (no lock step: the server converts an open estimate as it is). An
+ * open estimate can also be edited; under its more action: "Keep as estimate stock" (the web's
+ * Lock for an estimate without GST: stock that sells on estimates only) and "Throw away".
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
@@ -18,6 +20,7 @@ import {
   ConfirmSheet,
   EmptyState,
   Notice,
+  OptionSheet,
   PrimaryButton,
   Screen,
   SecondaryButton,
@@ -65,6 +68,7 @@ export function EntryEstimatesScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [replace, setReplace] = useState<null | (() => void)>(null);
+  const [more, setMore] = useState<EntryEstimateSummary | null>(null);
   const data = shopData.state.status === 'ready' ? shopData.state.data : null;
 
   /** Opening an estimate replaces the draft on the phone: ask first when it has products. */
@@ -84,7 +88,7 @@ export function EntryEstimatesScreen() {
         : null;
       const ctx = draftContextOf(data);
       drafts.start(estimateToDraft(estimate, vendor, mode, ctx));
-      navigation.navigate('StockEntry');
+      navigation.navigate(mode === 'bill' ? 'EstimateToBill' : 'StockEntry');
     } catch (error) {
       setFailure(error);
     } finally {
@@ -186,48 +190,46 @@ export function EntryEstimatesScreen() {
                   )}
                 </AppText>
                 <View style={{ marginTop: tokens.space.sm, gap: tokens.space.sm }}>
-                  {item.state === 'OPEN' ? (
+                  {item.state === 'OPEN' || item.awaitingConversion ? (
                     <>
-                      <SecondaryButton
-                        label={t('estimates.edit')}
-                        icon="edit"
-                        loading={busy === item.id}
-                        onPress={() => withDraftCheck(() => void openEstimate(item, 'estimate'))}
-                        testID={`estimate-${item.id}-edit`}
-                      />
+                      {item.itemCount > 0 ? (
+                        <SecondaryButton
+                          label={t('estimates.convert')}
+                          icon="receipt"
+                          loading={busy === item.id}
+                          disabled={busy !== null && busy !== item.id}
+                          onPress={() => withDraftCheck(() => void openEstimate(item, 'bill'))}
+                          testID={`estimate-${item.id}-convert`}
+                        />
+                      ) : null}
                       <View style={{ flexDirection: 'row', gap: tokens.space.sm }}>
+                        {item.state === 'OPEN' ? (
+                          <View style={{ flex: 1 }}>
+                            <TextButton
+                              label={t('estimates.edit')}
+                              onPress={() =>
+                                withDraftCheck(() => void openEstimate(item, 'estimate'))
+                              }
+                              testID={`estimate-${item.id}-edit`}
+                            />
+                          </View>
+                        ) : null}
                         <View style={{ flex: 1 }}>
-                          <SecondaryButton
-                            label={t('estimates.lock')}
-                            icon="lock"
-                            disabled={item.itemCount <= 0 || busy !== null}
-                            onPress={() => setPending({ kind: 'lock', estimate: item })}
-                            testID={`estimate-${item.id}-lock`}
-                          />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <TextButton
-                            label={t('estimates.discard')}
-                            onPress={() => setPending({ kind: 'discard', estimate: item })}
-                            testID={`estimate-${item.id}-discard`}
-                          />
+                          {canLock(item) ? (
+                            <TextButton
+                              label={t('estimates.more')}
+                              onPress={() => setMore(item)}
+                              testID={`estimate-${item.id}-more`}
+                            />
+                          ) : (
+                            <TextButton
+                              label={t('estimates.discard')}
+                              onPress={() => setPending({ kind: 'discard', estimate: item })}
+                              testID={`estimate-${item.id}-discard`}
+                            />
+                          )}
                         </View>
                       </View>
-                    </>
-                  ) : item.awaitingConversion ? (
-                    <>
-                      <SecondaryButton
-                        label={t('estimates.convert')}
-                        icon="addStock"
-                        loading={busy === item.id}
-                        onPress={() => withDraftCheck(() => void openEstimate(item, 'bill'))}
-                        testID={`estimate-${item.id}-convert`}
-                      />
-                      <TextButton
-                        label={t('estimates.discard')}
-                        onPress={() => setPending({ kind: 'discard', estimate: item })}
-                        testID={`estimate-${item.id}-discard`}
-                      />
                     </>
                   ) : null}
                 </View>
@@ -243,17 +245,29 @@ export function EntryEstimatesScreen() {
           pending?.kind === 'lock' ? t('estimates.lockQuestion') : t('estimates.discardQuestion')
         }
         explanation={
-          pending?.kind === 'lock'
-            ? pending.estimate.taxable
-              ? t('estimates.lockTaxable')
-              : t('estimates.lockBasic')
-            : t('estimates.discardExplanation')
+          pending?.kind === 'lock' ? t('estimates.lockBasic') : t('estimates.discardExplanation')
         }
-        confirmLabel={pending?.kind === 'lock' ? t('estimates.lock') : t('estimates.discard')}
+        confirmLabel={pending?.kind === 'lock' ? t('estimates.keep') : t('estimates.discard')}
         cancelLabel={t('common.cancel')}
         onConfirm={() => pending && void act(pending.kind, pending.estimate)}
         onCancel={() => setPending(null)}
         testID="estimates-confirm"
+      />
+      <OptionSheet
+        visible={more !== null}
+        title={t('common.moreActions')}
+        options={[
+          { value: 'lock', label: t('estimates.keep'), line: t('estimates.keepLine') },
+          { value: 'discard', label: t('estimates.discard') },
+        ]}
+        value={null}
+        onPick={(v) => {
+          const estimate = more;
+          setMore(null);
+          if (estimate) setPending({ kind: v === 'lock' ? 'lock' : 'discard', estimate });
+        }}
+        onCancel={() => setMore(null)}
+        testID="estimates-more"
       />
       <ConfirmSheet
         visible={replace !== null}
@@ -271,6 +285,15 @@ export function EntryEstimatesScreen() {
       />
     </Screen>
   );
+}
+
+/**
+ * "Keep as estimate stock" (the server's lock) is offered only where it does something a shop
+ * wants: an open estimate without GST, whose stock then sells on estimates. Locking one with GST
+ * only freezes it until it becomes a bill, which "Turn into a bill" does without it.
+ */
+export function canLock(e: EntryEstimateSummary): boolean {
+  return e.state === 'OPEN' && e.itemCount > 0 && !e.taxable;
 }
 
 function stateLabel(e: EntryEstimateSummary): string {

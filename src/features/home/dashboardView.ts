@@ -45,6 +45,14 @@ export interface DashboardView {
   weekSummary: string;
   lowStock: Array<{ id: string; name: string; line: string }>;
   lowStockCount: number;
+  /** Parity: the web dashboard's other periods (yesterday, this week, this month), as sent. */
+  periods: Array<{ key: string; label: string; value: string }>;
+  /** Parity: the web dashboard's product numbers; a number the server did not send is left out. */
+  shopNumbers: Array<{ key: string; label: string; value: string }>;
+}
+
+function has(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
 }
 
 /** `YYYY-MM-DD` → weekday label; anything else → the text as sent. */
@@ -73,6 +81,7 @@ export function changeLine(
 export function dashboardView(data: DashboardResponse): DashboardView {
   const metrics = data.keyMetrics;
   const revenue = data.revenueBreakdown;
+  const insights = data.productInsights;
   const days = data.salesTrend?.last7Days ?? [];
   const week = days.map((d, i): WeekDay => {
     const label = weekdayOf(d.date);
@@ -108,6 +117,21 @@ export function dashboardView(data: DashboardResponse): DashboardView {
     weekSummary: week.map((d) => `${d.label} ${rupees(d.value)}`).join(', '),
     lowStock,
     lowStockCount: metrics?.lowStockItemsCount ?? lowStock.length,
+    periods: [
+      { key: 'yesterday', label: t('home.yesterday'), amount: revenue?.yesterday },
+      { key: 'week', label: t('home.thisWeek'), amount: revenue?.thisWeek },
+      { key: 'month', label: t('home.thisMonth'), amount: revenue?.thisMonth },
+    ]
+      .filter((p) => has(p.amount))
+      .map((p) => ({ key: p.key, label: p.label, value: rupees(p.amount) })),
+    shopNumbers: [
+      { key: 'products', label: t('home.numProducts'), n: metrics?.totalProducts },
+      { key: 'addedWeek', label: t('home.numAddedWeek'), n: insights?.productsAddedThisWeek },
+      { key: 'outOfStock', label: t('home.numOutOfStock'), n: insights?.outOfStockItems },
+      { key: 'customers', label: t('home.numCustomers'), n: metrics?.totalCustomers },
+    ]
+      .filter((r) => has(r.n))
+      .map((r) => ({ key: r.key, label: r.label, value: count(r.n) })),
   };
 }
 

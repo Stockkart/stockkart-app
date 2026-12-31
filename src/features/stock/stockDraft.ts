@@ -29,6 +29,13 @@ import {
   type VendorPayment,
 } from '@stockkart/shop-rules';
 
+import {
+  extrasFromItem,
+  extrasToItem,
+  CARRIED_FIELDS,
+  type LineExtras,
+  type StockItemExtras,
+} from './lineExtras';
 import type {
   BulkStockRequest,
   ChargeGst,
@@ -65,6 +72,13 @@ export interface DraftLine {
   gstRate: string;
   /** Vertical fields by key, as typed (dates `yyyy-MM-dd`). */
   vertical: Record<string, string>;
+  /** Offers, other rates and reminders (`lineExtras.ts`); absent on a line that has none. */
+  extras?: LineExtras;
+  /**
+   * Fields of an estimate line the phone has no control for (description, item type, …): sent
+   * back as they came, so editing on the phone never drops what the computer set.
+   */
+  carry?: Record<string, unknown>;
 }
 
 export type DraftMode = 'bill' | 'estimate';
@@ -74,6 +88,8 @@ export interface StockDraft {
   /** The entry estimate this draft edits (estimate mode) or turns into a bill (bill mode). */
   estimateId: string | null;
   estimateNo: string | null;
+  /** The estimate is still open on the server (it can be saved again before it becomes a bill). */
+  estimateOpen?: boolean;
   vendor: Vendor | null;
   invoiceNo: string;
   /** `yyyy-MM-dd`. */
@@ -211,10 +227,11 @@ function verticalValue(field: SchemaField, text: string): unknown {
 export function lineToItem(
   line: DraftLine,
   ctx: Pick<DraftContext, 'pricing' | 'fields' | 'businessType'>,
-  options: { basic?: boolean; purchaseDate?: string } = {},
-): StockItemRequest {
+  options: { basic?: boolean; purchaseDate?: string; reminders?: boolean } = {},
+): StockItemRequest & StockItemExtras {
   const basic = options.basic === true;
-  const item: StockItemRequest = {
+  const item: StockItemRequest & StockItemExtras = {
+    ...(line.carry ?? {}),
     name: line.name.trim(),
     count: num(line.count) ?? 0,
     businessType: ctx.businessType,
@@ -269,6 +286,14 @@ export function lineToItem(
   }
   if (Object.keys(vertical).length > 0) item.verticalFields = vertical;
   if (options.purchaseDate) item.purchaseDate = isoDay(options.purchaseDate);
+  Object.assign(
+    item,
+    extrasToItem(line.extras, {
+      pricing: ctx.pricing,
+      reminders: options.reminders === true,
+      expiryDay: line.vertical.expiryDate,
+    }),
+  );
   return item;
 }
 
@@ -503,7 +528,9 @@ export function draftToBulk(
       ...(preview.taxTreatmentConflict ? { confirmTaxTreatment: draft.confirmConflict } : {}),
       ...pay,
     },
-    items: draft.lines.map((l) => lineToItem(l, ctx, { purchaseDate: draft.invoiceDate })),
+    items: draft.lines.map((l) =>
+      lineToItem(l, ctx, { purchaseDate: draft.invoiceDate, reminders: true }),
+    ),
   };
 }
 
@@ -551,8 +578,16 @@ export function itemToLine(
     else vertical[key] = String(value);
   }
   const mrp = item.maximumRetailPrice;
+  const extras = extrasFromItem(item as StockItemExtras);
+  const carry: Record<string, unknown> = {};
+  for (const key of CARRIED_FIELDS) {
+    const value = (item as Record<string, unknown>)[key];
+    if (value !== undefined && value !== null && value !== '') carry[key] = value;
+  }
   return {
     ...line,
+    ...(extras ? { extras } : {}),
+    ...(Object.keys(carry).length > 0 ? { carry } : {}),
     productId: item.productId,
     name: text(item.name),
     barcode: text(item.barcode),
@@ -601,6 +636,7 @@ export function estimateToDraft(
     ...emptyDraft(mode, ctx.today),
     estimateId: estimate.id,
     estimateNo: estimate.estimateNo,
+    estimateOpen: estimate.state === 'OPEN',
     vendor,
     invoiceNo: estimate.vendorInvoiceNo ?? '',
     invoiceDate: (estimate.vendorInvoiceDate ?? '').slice(0, 10) || ctx.today,

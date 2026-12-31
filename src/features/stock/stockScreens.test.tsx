@@ -5,7 +5,7 @@ import type { BarcodeItem, InventoryItem, RestockItem } from '../../api/contract
 import { navigation } from '../../../test-support/navigation';
 import { fakeClient, renderScreen } from '../../../test-support/screen-harness';
 import { barcodeLine, BarcodesScreen, generateCount, rowActions } from './BarcodesScreen';
-import { EntryEstimatesScreen } from './EntryEstimatesScreen';
+import { canLock, EntryEstimatesScreen } from './EntryEstimatesScreen';
 import { buyShort, buyText, byVendor, orderText } from './RestockScreen';
 import {
   changeText,
@@ -190,7 +190,7 @@ describe('vendor picker', () => {
 });
 
 describe('entry estimates', () => {
-  it('lists open estimates with lock and throw away; lock asks first', async () => {
+  it('an open estimate without GST can be kept as estimate stock, after a confirm', async () => {
     const summary = {
       id: 'e1',
       estimateNo: 'EST-1',
@@ -211,12 +211,48 @@ describe('entry estimates', () => {
       lockEntryEstimate: async () => ({ ...summary, lines: [] }),
     });
     renderScreen(<EntryEstimatesScreen />, { client });
-    fireEvent.click(await screen.findByTestId('estimate-e1-lock'));
+    fireEvent.click(await screen.findByTestId('estimate-e1-more'));
+    fireEvent.click(screen.getByTestId('estimates-more-option-lock'));
     expect(screen.getByTestId('estimates-confirm-panel').textContent).toContain(
       'sold only on estimates',
     );
     fireEvent.click(screen.getByTestId('estimates-confirm-confirm'));
     await waitFor(() => expect(client.lockEntryEstimate).toHaveBeenCalledWith('e1'));
+  });
+
+  it('"Turn into a bill" is the main button of an open estimate and opens the check screen', async () => {
+    const summary = {
+      id: 'e2',
+      estimateNo: 'EST-2',
+      state: 'OPEN' as const,
+      itemCount: 1,
+      invoiceTotal: 60,
+      taxable: true,
+      awaitingConversion: false,
+    };
+    const client = fakeClient({
+      entryEstimates: async () => ({
+        estimates: [summary],
+        total: 1,
+        page: 0,
+        size: 20,
+        totalPages: 1,
+      }),
+      entryEstimate: async () => ({
+        id: 'e2',
+        estimateNo: 'EST-2',
+        state: 'OPEN',
+        lines: [{ name: 'Maggi', count: 5, costPrice: 10, sellingPrice: 12 }],
+      }),
+    });
+    renderScreen(<EntryEstimatesScreen />, { client });
+    // An estimate with GST has no lock to offer: only Edit and Throw away next to the main button.
+    expect(canLock(summary)).toBe(false);
+    await screen.findByTestId('estimate-e2-convert');
+    expect(screen.queryByTestId('estimate-e2-more')).toBeNull();
+    fireEvent.click(screen.getByTestId('estimate-e2-convert'));
+    await waitFor(() => expect(navigation.navigate).toHaveBeenCalledWith('EstimateToBill'));
+    expect(client.lockEntryEstimate).not.toHaveBeenCalled();
   });
 });
 

@@ -148,6 +148,17 @@ export type RootParams = {
   CafeCount: undefined;
   CafeTables: undefined;
   // --- end wave 7 ---
+  // --- parity: setup ---
+  /** The stock draft (an entry estimate loaded as a bill) checked and saved as a vendor bill. */
+  EstimateToBill: undefined;
+  /** A charge or a write-off on a credit account (a customer's or a vendor's). */
+  CreditAdjust: { account: CreditAccount; kind: 'charge' | 'writeOff' };
+  /** One member's role and access switches (owner only). */
+  TeamMember: { userId: string };
+  InvoiceSettings: undefined;
+  MyAccount: undefined;
+  PlanPayments: undefined;
+  // --- end parity: setup ---
 };
 
 /** wave 7: the table session an Order screen is for (from the table board). */

@@ -7,10 +7,11 @@
  */
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Share, View } from 'react-native';
 
 import type { BarcodeItem, BarcodeStatus, ProductSuggestion } from '../../api/contracts';
-import { useServices } from '../../app/services';
+import { MAX_LABEL_CODES } from '../../api/setupCalls';
+import { useServices, useShop } from '../../app/services';
 import { useShopData } from '../../app/shopData';
 import {
   AppText,
@@ -35,6 +36,7 @@ import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { ActionSheet, type SheetAction } from '../sales/ActionSheet';
 import { SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
+import { labelCodes, labelListText } from './labelShare';
 
 type Filter = 'UNUSED' | 'ATTACHED' | 'DELETE_REQUESTED' | 'ALL' | 'EXISTING';
 
@@ -54,6 +56,7 @@ export function generateCount(text: string): number | null {
 }
 
 export function BarcodesScreen() {
+  const shop = useShop();
   const navigation = useNavigation<RootNavigation>();
   const { client } = useServices();
   const shopData = useShopData();
@@ -110,6 +113,17 @@ export function BarcodesScreen() {
 
   const n = generateCount(howMany);
   const list = state.data ?? [];
+
+  /** Parity: the codes on screen as a text list (the server has label data, no label file). */
+  function shareList() {
+    if (busy !== null) return;
+    const codes = labelCodes(list.map((item) => item.code)).slice(0, MAX_LABEL_CODES);
+    void run('share', async () => {
+      const labels = await client.barcodeLabels(codes);
+      await Share.share({ message: labelListText(shop.shopName, codes, labels) });
+      return null;
+    });
+  }
   const actions: SheetAction[] = chosen ? rowActions(chosen, owner) : [];
 
   function act(key: string, item: BarcodeItem) {
@@ -198,6 +212,14 @@ export function BarcodesScreen() {
           />
         ) : (
           <ListCard testID="barcodes-list">
+            <ListRow
+              icon="share"
+              label={t('labels.share')}
+              line={tn('labels.shareLine', Math.min(list.length, MAX_LABEL_CODES))}
+              onPress={shareList}
+              loading={busy === 'share'}
+              testID="barcodes-share"
+            />
             {list.map((item, i) => {
               const tappable = rowActions(item, owner).length > 0;
               return (

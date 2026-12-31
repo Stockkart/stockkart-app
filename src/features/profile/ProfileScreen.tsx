@@ -59,8 +59,15 @@ export function ProfileScreen() {
             icon="person"
             label={user?.name || user?.email || t('common.unnamed')}
             line={user?.name ? user.email : undefined}
-            last
             testID="more-user"
+          />
+          <ListRow
+            icon="edit"
+            label={t('account.myAccount')}
+            line={t('account.myAccountLine')}
+            onPress={() => navigation.navigate('MyAccount')}
+            last
+            testID="account-my-account"
           />
         </ListCard>
 
