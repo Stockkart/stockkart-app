@@ -171,6 +171,21 @@ export type RootParams = {
   MyAccount: undefined;
   PlanPayments: undefined;
   // --- end parity: setup ---
+  // --- parity: reports ---
+  CustomerRecord: { customerId: string; name: string; period: Period };
+  ProductRecord: { productId: string; name: string; period: Period };
+  ProfitLoss: undefined;
+  BalanceSheet: undefined;
+  ChartOfAccounts: undefined;
+  /** `template`: a `JournalTemplateId` to start from; none opens the template picker. */
+  JournalNew: { template?: string } | undefined;
+  OpeningBalances: undefined;
+  CustomerAccounts: undefined;
+  VendorAccounts: undefined;
+  PartyStatement: { type: 'CUSTOMER' | 'VENDOR'; partyRefId: string; name: string };
+  /** One table of a GST return for a month (`YYYY-MM`), row by row. */
+  GstLines: { ret: 'gstr1' | 'gstr2'; table: string; period: string };
+  // --- end parity: reports ---
 };
 
 /** wave 7: the table session an Order screen is for (from the table board). */

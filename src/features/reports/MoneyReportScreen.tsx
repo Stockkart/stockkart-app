@@ -1,16 +1,18 @@
 /**
  * Vendor money and Customer money (the web's MIS pages): for a period, the money in and out with
- * each party, as cards. The summary is the server's period totals; a type chip or a search
- * narrows the rows only, and the card says so. Customer money also has the web's Sales tab
- * (Sales by day). Share sends the server's PDF or Excel of the same filters. Each tab loads one
- * report at a time; search runs on submit (the server builds the whole report per call).
+ * each party, as cards with every column of the web's table in a row's sheet. The summary is the
+ * server's period totals; the filters (the web's: transaction types, how it was settled, a
+ * search) narrow the rows only, and the card says so. Customer money also has the web's Sales
+ * tab (Sales by day), with the days drawn as a chart and how the bills were paid as a bar. Share
+ * sends the server's PDF or Excel of the same filters. Each tab loads one report at a time;
+ * search runs on submit (the server builds the whole report per call).
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import type {
-  MisMoneyQuery,
+  MisMoneyFilter,
   MisMoneyReport,
   MisMoneyRow,
   MisSalesReport,
@@ -33,20 +35,27 @@ import {
 import { t } from '../../i18n';
 import { reportFileName, type FileType } from '../../lib/reportFiles';
 import type { Period } from '../../lib/reportPeriod';
+import type { MisMoneyFullQuery } from '../../api/reportsContracts';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
+import { ChartCard, SplitBar, TrendChart } from './charts/Charts';
 import {
+  DAY_SERIES,
+  dayTrend,
+  MONEY_FILTERS,
   moneyFigures,
+  moneyFilterFor,
   moneyItem,
+  paidSlices,
   salesFigures,
   salesItem,
+  toggleType,
   TXN_TYPES,
   txnTypesFor,
   type MoneySide,
 } from './misView';
 import {
   ActiveFilters,
-  ComputerRows,
   defaultPeriod,
   FigureCard,
   ItemList,
@@ -55,6 +64,7 @@ import {
   ReportScroll,
   ReportSkeleton,
   ShareProblem,
+  ToggleChips,
   useReportShare,
 } from './ReportParts';
 import { usePaged, type Paged } from './usePaged';
@@ -146,31 +156,36 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
   const { tokens } = useTheme();
   const [tab, setTab] = useState<Tab>('money');
   const [period, setPeriod] = useState<Period>(defaultPeriod);
-  const [type, setType] = useState('ALL');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [settled, setSettled] = useState<MisMoneyFilter>('ALL');
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [filtering, setFiltering] = useState(false);
-  const [draftType, setDraftType] = useState('ALL');
+  const [draftTypes, setDraftTypes] = useState<string[]>([]);
+  const [draftSettled, setDraftSettled] = useState<MisMoneyFilter>('ALL');
   const { share, sharing, problem } = useReportShare();
   const sales = side === 'customer' && tab === 'sales';
 
-  const moneyQuery: MisMoneyQuery = {
+  const moneyQuery: MisMoneyFullQuery = {
     from: period.from,
     to: period.to,
-    txnTypes: txnTypesFor(type),
+    txnTypes: txnTypesFor(side, picked),
+    moneyFilter: moneyFilterFor(settled),
     q: query,
   };
   const money = usePaged<MisMoneyReport, MisMoneyRow>(
     (page) =>
-      sales ? new Promise<never>(() => undefined) : client.misMoney(side, { ...moneyQuery, page }),
+      sales
+        ? new Promise<never>(() => undefined)
+        : client.misMoneyRows(side, { ...moneyQuery, page }),
     moneyRows,
     moneyTotal,
-    [client, shop.shopId, side, sales, period.from, period.to, type, query],
+    [client, shop.shopId, side, sales, period.from, period.to, picked.join(','), settled, query],
   );
   const salesPaged = usePaged<MisSalesReport, MisSalesRow>(
     (page) =>
       sales
-        ? client.misSales({ from: period.from, to: period.to, page })
+        ? client.misSalesRows({ from: period.from, to: period.to, page })
         : new Promise<never>(() => undefined),
     salesRows,
     salesTotal,
@@ -187,29 +202,44 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
     label: t(c.label),
   }));
 
+  const settledChoices: readonly Choice<MisMoneyFilter>[] = MONEY_FILTERS.map((c) => ({
+    value: c.value,
+    label: t(c.label),
+  }));
+
   function openFilters() {
-    setDraftType(type);
+    setDraftTypes(picked);
+    setDraftSettled(settled);
     setText(query);
     setFiltering(true);
   }
   function applyFilters() {
-    setType(draftType);
+    setPicked(txnTypesFor(side, draftTypes) ?? []);
+    setSettled(draftSettled);
     setQuery(text.trim());
     setFiltering(false);
   }
   function clearFilters() {
-    setType('ALL');
+    setPicked([]);
+    setSettled('ALL');
     setQuery('');
     setText('');
     setFiltering(false);
   }
   const activeFilters = [
-    ...(type !== 'ALL'
+    ...types
+      .filter((c) => picked.includes(c.value))
+      .map((c) => ({
+        key: `type-${c.value}`,
+        label: c.label,
+        onClear: () => setPicked((was) => was.filter((v) => v !== c.value)),
+      })),
+    ...(settled !== 'ALL'
       ? [
           {
-            key: 'type',
-            label: types.find((c) => c.value === type)?.label ?? type,
-            onClear: () => setType('ALL'),
+            key: 'settled',
+            label: settledChoices.find((c) => c.value === settled)?.label ?? settled,
+            onClear: () => setSettled('ALL'),
           },
         ]
       : []),
@@ -287,6 +317,27 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
               figures={salesFigures(salesPaged.state.data.summary)}
               testID="money-figures"
             />
+            <ChartCard title={t('mis.paidHow')} testID="money-paid-card">
+              <SplitBar
+                title={t('mis.paidHow')}
+                slices={paidSlices(salesPaged.state.data.summary)}
+                testID="money-paid"
+              />
+            </ChartCard>
+            {salesPaged.rows.length > 1 ? (
+              <ChartCard
+                title={t('mis.byDayChart')}
+                note={salesPaged.canLoadMore ? t('mis.byDayChartMore') : undefined}
+                testID="money-trend-card"
+              >
+                <TrendChart
+                  title={t('mis.byDayChart')}
+                  points={dayTrend(salesPaged.rows)}
+                  series={DAY_SERIES()}
+                  testID="money-trend"
+                />
+              </ChartCard>
+            ) : null}
             {salesPaged.rows.length === 0 ? (
               <EmptyState sentence={t('mis.noSales')} testID="money-none" />
             ) : (
@@ -324,16 +375,6 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
         <AppText variant="secondary" color="textMuted">
           {t('mis.daysNote')}
         </AppText>
-        <ComputerRows
-          rows={[
-            {
-              label: 'mis.tablesOnComputer',
-              path:
-                side === 'vendor' ? '/dashboard/mis/vendor-money' : '/dashboard/mis/customer-money',
-            },
-          ]}
-          testID="money-computer"
-        />
       </ReportScroll>
       <BottomSheet
         visible={filtering}
@@ -347,12 +388,27 @@ function MoneyReportScreen({ side }: { side: MoneySide }) {
             <AppText variant="secondary" color="textSecondary">
               {t('mis.filtersShow')}
             </AppText>
-            <ChoiceChips
+            <ToggleChips
               choices={types}
-              value={draftType}
-              onChange={setDraftType}
+              values={draftTypes}
+              onToggle={(value) => setDraftTypes((was) => toggleType(was, value))}
               label={t('mis.types')}
               testID="money-types"
+            />
+            <AppText variant="secondary" color="textMuted">
+              {t('mis.typesNone')}
+            </AppText>
+          </View>
+          <View style={{ gap: tokens.space.sm }}>
+            <AppText variant="secondary" color="textSecondary">
+              {t('mis.settledHow')}
+            </AppText>
+            <ChoiceChips
+              choices={settledChoices}
+              value={draftSettled}
+              onChange={setDraftSettled}
+              label={t('mis.settledHow')}
+              testID="money-settled"
             />
           </View>
           <View style={{ gap: tokens.space.sm }}>

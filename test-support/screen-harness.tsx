@@ -321,6 +321,31 @@ export function fakeClient(overrides: Partial<Record<keyof ShopClient, unknown>>
     // --- parity: setup ---
     ...SETUP_FAKES,
     // --- end parity: setup ---
+    // --- parity: reports ---
+    salesChart: never,
+    profitChart: never,
+    stockAnalytics: never,
+    stockAnalyticsItems: never,
+    vendorAnalytics: never,
+    customerChart: never,
+    productChart: never,
+    customerBalance: async () => null,
+    customerBills: async () => ({ purchases: [], page: 1, limit: 20, total: 0, totalPages: 0 }),
+    misMoneyRows: never,
+    misSalesRows: never,
+    misStockRows: never,
+    accounts: async () => [],
+    createAccount: never,
+    updateAccount: never,
+    postJournal: never,
+    reverseJournal: never,
+    openingBalance: async () => null,
+    postOpeningBalance: never,
+    profitAndLoss: never,
+    balanceSheet: never,
+    parties: never,
+    partyStatement: never,
+    // --- end parity: reports ---
     ...overrides,
   };
   const client = {} as Record<string, unknown>;

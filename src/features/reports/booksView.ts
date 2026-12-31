@@ -113,6 +113,10 @@ export const JOURNAL_FILTERS: ReadonlyArray<{ value: JournalFilter; label: Strin
   { value: 'VENDOR_PURCHASE_INVOICE', label: 'books.srcPurchase' },
   { value: 'CUSTOMER_SETTLEMENT', label: 'books.srcMoneyIn' },
   { value: 'VENDOR_PAYMENT', label: 'books.srcMoneyOut' },
+  { value: 'SALES_RETURN', label: 'books.srcSaleReturn' },
+  { value: 'VENDOR_PURCHASE_RETURN', label: 'books.srcVendorReturn' },
+  { value: 'INVENTORY_CORRECTION', label: 'books.srcCorrection' },
+  { value: 'OPENING_BALANCE', label: 'books.srcOpening' },
   { value: 'MANUAL', label: 'books.srcManual' },
   { value: 'REVERSAL', label: 'books.srcReversal' },
 ];

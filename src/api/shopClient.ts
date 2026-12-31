@@ -162,6 +162,9 @@ import { createSearchCalls, type SearchCalls } from './searchCalls';
 // --- parity: setup ---
 import { createSetupCalls, type SetupCalls } from './setupCalls';
 // --- end parity: setup ---
+// --- parity: reports ---
+import { createReportsCalls, type ReportsCalls } from './reportsCalls';
+// --- end parity: reports ---
 
 export interface ShopClientDeps {
   transport: Transport;
@@ -1044,5 +1047,14 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
       shopId: deps.shopId,
     }),
     // --- end parity: setup ---
+    // --- parity: reports ---
+    ...createReportsCalls({ call }),
+    // --- end parity: reports ---
   };
 }
+
+// --- parity: reports ---
+/** The reports, analytics and accounting calls live in `reportsCalls.ts`. */
+// eslint-disable-next-line @typescript-eslint/no-empty-interface, @typescript-eslint/no-empty-object-type
+export interface ShopClient extends ReportsCalls {}
+// --- end parity: reports ---

@@ -1,12 +1,14 @@
 /**
- * Books (the web's Accounting overview), read-only: Cash, Bank, Stock, what customers owe and
- * what the shop owes vendors (each the server's trial-balance balance with Dr / Cr), the latest
- * entries, and the ways into Entries, Ledger and Trial balance. Two calls, one after the other
+ * Books (the web's Accounting overview): Cash, Bank, Stock, what customers owe and what the shop
+ * owes vendors (each the server's trial-balance balance with Dr / Cr), the latest entries, and
+ * the ways into everything else: Entries, Ledger, Trial balance, Profit & loss, Balance sheet,
+ * Customer and Vendor accounts, Chart of accounts. Two calls, one after the other
  * (`/accounting/reports/trial-balance`, then `/accounting/journal-entries`).
  *
- * Manual entries, reversing, opening balances, account changes and "Rebuild books" stay on the
- * computer: the server does not check the party, the account or a system account on a manual
- * entry, and Rebuild deletes and re-posts the books.
+ * A user who may write to the books (`canWriteBooks`) also gets New entry and Opening balances.
+ * "Rebuild books" stays on the computer: with `force` it deletes every posted journal and posts
+ * them again, the server has no role check on it and the web shows it to every member with
+ * Accounting, so it is not a thing to reach with one thumb.
  */
 import { useNavigation } from '@react-navigation/native';
 
@@ -16,6 +18,7 @@ import { t } from '../../i18n';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
+import { useBooksWrite } from './accounting/useBooksWrite';
 import { journalItem, keyBalances } from './booksView';
 import { ComputerRows, ItemList, ReportProblem, ReportScroll, ReportSkeleton } from './ReportParts';
 
@@ -25,6 +28,7 @@ export function BooksScreen() {
   const navigation = useNavigation<RootNavigation>();
   const { client } = useServices();
   const shop = useShop();
+  const canWrite = useBooksWrite();
   const { state, refreshing, reload } = useLoad(async () => {
     const tb = await client.accountingTrialBalance();
     const recent = await client.accountingJournals({ page: 0, size: RECENT });
@@ -92,10 +96,64 @@ export function BooksScreen() {
                 label={t('books.trialBalance')}
                 line={t('books.trialBalanceLine')}
                 onPress={() => navigation.navigate('TrialBalance')}
-                last
                 testID="books-open-trial"
               />
+              <ListRow
+                icon="trend"
+                label={t('books.profitLoss')}
+                line={t('books.profitLossLine')}
+                onPress={() => navigation.navigate('ProfitLoss')}
+                testID="books-open-profit-loss"
+              />
+              <ListRow
+                icon="credit"
+                label={t('books.balanceSheet')}
+                line={t('books.balanceSheetLine')}
+                onPress={() => navigation.navigate('BalanceSheet')}
+                testID="books-open-balance-sheet"
+              />
+              <ListRow
+                icon="person"
+                label={t('books.partyCustomers')}
+                line={t('books.partyCustomersLine')}
+                onPress={() => navigation.navigate('CustomerAccounts')}
+                testID="books-open-customers"
+              />
+              <ListRow
+                icon="vendor"
+                label={t('books.partyVendors')}
+                line={t('books.partyVendorsLine')}
+                onPress={() => navigation.navigate('VendorAccounts')}
+                testID="books-open-vendors"
+              />
+              <ListRow
+                icon="document"
+                label={t('accounts.title')}
+                line={t('accounts.titleLine')}
+                onPress={() => navigation.navigate('ChartOfAccounts')}
+                last
+                testID="books-open-accounts"
+              />
             </ListCard>
+            {canWrite ? (
+              <ListCard testID="books-write">
+                <ListRow
+                  icon="plus"
+                  label={t('journal.new')}
+                  line={t('journal.newLine')}
+                  onPress={() => navigation.navigate('JournalNew')}
+                  testID="books-new-entry"
+                />
+                <ListRow
+                  icon="edit"
+                  label={t('books.openingBalances')}
+                  line={t('books.openingBalancesLine')}
+                  onPress={() => navigation.navigate('OpeningBalances')}
+                  last
+                  testID="books-opening"
+                />
+              </ListCard>
+            ) : null}
             <AppText variant="heading" accessibilityRole="header">
               {t('books.recent')}
             </AppText>
@@ -114,14 +172,7 @@ export function BooksScreen() {
           </>
         ) : null}
         <ComputerRows
-          rows={[
-            { label: 'books.manualEntry', path: '/dashboard/accounting/journal/new' },
-            { label: 'books.openingBalances', path: '/dashboard/accounting/opening-balances' },
-            { label: 'web.chartOfAccounts', path: '/dashboard/accounting/chart-of-accounts' },
-            { label: 'books.profitLoss', path: '/dashboard/accounting/reports/profit-and-loss' },
-            { label: 'books.balanceSheet', path: '/dashboard/accounting/reports/balance-sheet' },
-            { label: 'books.rebuild', path: '/dashboard/accounting' },
-          ]}
+          rows={[{ label: 'books.rebuild', path: '/dashboard/accounting' }]}
           testID="books-computer"
         />
       </ReportScroll>

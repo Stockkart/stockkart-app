@@ -64,3 +64,14 @@ export function pageOpens(
   }
   return true;
 }
+
+/**
+ * Whether this user may write to the books (a manual entry, Reverse, opening balances, an account
+ * added, renamed or switched off). inventory-api has no role check on any accounting endpoint and
+ * the web shows these actions to everyone who can open Accounting, so the gate is the same as
+ * for reading: the `accounting` module (the plan is checked by the menu and, again, by the
+ * server's 402). A user without the module never sees a write.
+ */
+export function canWriteBooks(access: ShopAccess | null | undefined): boolean {
+  return access != null && moduleOn('accounting', access);
+}

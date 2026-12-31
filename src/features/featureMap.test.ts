@@ -146,12 +146,7 @@ describe('featureMap: the phone menu', () => {
   });
 
   it('pages that only open the website are one separate list', () => {
-    expect(paths(phoneMenu('grocery').computer)).toEqual([
-      '/dashboard/accounting/vendors',
-      '/dashboard/accounting/customers',
-      '/dashboard/accounting/chart-of-accounts',
-      '/dashboard/whatsapp-marketing',
-    ]);
+    expect(paths(phoneMenu('grocery').computer)).toEqual(['/dashboard/whatsapp-marketing']);
     expect(paths(phoneMenu('cafe').computer)).toContain('/dashboard/cafe-recipes');
   });
 
@@ -253,10 +248,14 @@ describe('featureMap: search', () => {
     expect(paths(searchMenu(phoneMenu('grocery'), 'whatsapp').computer)).toEqual([
       '/dashboard/whatsapp-marketing',
     ]);
-    expect(searchMenu(phoneMenu('grocery'), 'chart').entries.map((e) => e.id)).toEqual([]);
-    expect(paths(searchMenu(phoneMenu('grocery'), 'chart').computer)).toEqual([
-      '/dashboard/accounting/chart-of-accounts',
+    // parity: reports. Chart of accounts is a phone screen now, found by name.
+    expect(searchMenu(phoneMenu('grocery'), 'chart').entries.map((e) => e.id)).toEqual([
+      'chartOfAccounts',
     ]);
+    expect(paths(searchMenu(phoneMenu('grocery'), 'chart').computer)).toEqual([]);
+    expect(searchMenu(phoneMenu('grocery'), 'profit').entries.map((e) => e.id)).toContain(
+      'profitLoss',
+    );
   });
 
   // --- parity: search and products ---

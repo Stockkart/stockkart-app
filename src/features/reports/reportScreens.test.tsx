@@ -25,6 +25,10 @@ const SALES = {
     totalDiscount: 0,
   },
   topProducts: [],
+  timeSeries: [
+    { period: '2026-12-30', revenue: 2961, purchaseCount: 19, averageOrderValue: 155.84 },
+    { period: '2026-12-31', revenue: 4000, purchaseCount: 20, averageOrderValue: 200 },
+  ],
   periodComparison: { revenueChangePercent: 12 },
 };
 
@@ -133,15 +137,22 @@ afterEach(() => {
 });
 
 describe('analytics', () => {
-  it('the hub loads only the sales headline and opens a report with its period', async () => {
-    const client = fakeClient({ analyticsSales: async () => SALES });
+  it('the hub loads one sales call (headline and trend) and opens a report with its period', async () => {
+    const client = fakeClient({ salesChart: async () => SALES });
     renderScreen(<AnalyticsScreen />, { client });
     expect(screen.getByTestId('analytics-loading')).toBeTruthy();
     expect((await screen.findByTestId('analytics-headline-revenue-value')).textContent).toBe(
       '₹\u00a06,961.00',
     );
-    expect(client.analyticsSales).toHaveBeenCalledTimes(1);
-    expect(client.analyticsProfit).not.toHaveBeenCalled();
+    expect(client.salesChart).toHaveBeenCalledTimes(1);
+    expect(client.salesChart).toHaveBeenCalledWith(
+      expect.objectContaining({ groupBy: 'product', topN: 1, compare: true }),
+    );
+    // The trend is drawn from the same answer: the last point is read out.
+    expect(screen.getByTestId('analytics-trend-readout-revenue').textContent).toBe(
+      '₹\u00a04,000.00',
+    );
+    expect(client.profitChart).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('analytics-open-profit'));
     expect(navigation.navigate).toHaveBeenCalledWith(
       'AnalyticsReport',
@@ -153,7 +164,7 @@ describe('analytics', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let calls = 0;
     const client = fakeClient({
-      analyticsSales: async () => {
+      salesChart: async () => {
         calls += 1;
         if (calls === 1) throw busy(10);
         return SALES;
@@ -173,38 +184,10 @@ describe('analytics', () => {
     expect(await screen.findByTestId('analytics-headline')).toBeTruthy();
   });
 
-  it('a report shows its figures and list; stock has no period and five lists', async () => {
-    route.params = { kind: 'stock', period: makePeriod('month', '2026-12-31') };
-    const client = fakeClient({
-      analyticsInventory: async () => ({
-        summary: {
-          totalProducts: 10,
-          lowStockProducts: 4,
-          expiredProducts: 0,
-          expiringSoonProducts: 0,
-          deadStockProducts: 4,
-          totalCostValue: 24596,
-          totalRetailValue: 29227,
-          totalPotentialProfit: 4631,
-        },
-        lowStockItems: [
-          { inventoryId: 'i1', productName: 'Maggi', currentCount: 3, daysSinceReceived: 2 },
-        ],
-        listTotals: { lowStockItems: 30 },
-      }),
-    });
-    renderScreen(<AnalyticsReportScreen />, { client });
-    expect(await screen.findByTestId('analytics-item-lowStockItems-i1')).toBeTruthy();
-    expect(screen.queryByTestId('analytics-report-period')).toBeNull();
-    expect(screen.getByTestId('analytics-report-more').textContent).toContain('first 1 of 30');
-    fireEvent.click(screen.getByTestId('analytics-report-lists-deadStockItems'));
-    expect(await screen.findByTestId('analytics-report-empty')).toBeTruthy();
-  });
-
   it('shows a module refusal word for word', async () => {
     route.params = { kind: 'sales', period: makePeriod('today', '2026-12-31') };
     const client = fakeClient({
-      analyticsSales: async () => {
+      salesChart: async () => {
         throw new ServerRefusal(403, 'You do not have access to this module');
       },
     });
@@ -216,35 +199,42 @@ describe('analytics', () => {
 });
 
 describe('MIS', () => {
-  it('vendor money: chips and search filter the rows; share asks PDF or Excel', async () => {
-    const client = fakeClient({ misMoney: async () => ({ ...MONEY, totalItems: 1 }) });
+  it('vendor money: the web filters narrow the rows; share asks PDF or Excel', async () => {
+    const client = fakeClient({ misMoneyRows: async () => ({ ...MONEY, totalItems: 1 }) });
     const { services } = renderScreen(<VendorMoneyScreen />, { client });
     expect(await screen.findByTestId('money-row-0')).toBeTruthy();
-    expect(client.misMoney).toHaveBeenLastCalledWith(
+    expect(client.misMoneyRows).toHaveBeenLastCalledWith(
       'vendor',
-      expect.objectContaining({ page: 0, txnTypes: undefined, q: '' }),
+      expect.objectContaining({ page: 0, txnTypes: undefined, moneyFilter: undefined, q: '' }),
     );
-    // The type and the search live in the Filters sheet; the active ones show as chips.
+    // Types (tick several), how it was settled and the search live in the Filters sheet.
     expect(screen.queryByTestId('money-active')).toBeNull();
     fireEvent.click(screen.getByTestId('money-filter'));
     fireEvent.click(screen.getByTestId('money-types-PAYMENT'));
+    fireEvent.click(screen.getByTestId('money-types-PURCHASE'));
+    fireEvent.click(screen.getByTestId('money-settled-HAS_CREDIT'));
     fireEvent.change(screen.getByTestId('money-search'), { target: { value: ' gt/26 ' } });
     fireEvent.click(screen.getByTestId('money-filters-apply'));
     await waitFor(() =>
-      expect(client.misMoney).toHaveBeenLastCalledWith(
+      expect(client.misMoneyRows).toHaveBeenLastCalledWith(
         'vendor',
-        expect.objectContaining({ txnTypes: ['PAYMENT'], q: 'gt/26' }),
+        expect.objectContaining({
+          txnTypes: ['PURCHASE', 'PAYMENT'],
+          moneyFilter: 'HAS_CREDIT',
+          q: 'gt/26',
+        }),
       ),
     );
-    expect(screen.getByTestId('money-active-type').textContent).toBe('Payments');
+    expect(screen.getByTestId('money-active-type-PAYMENT').textContent).toBe('Payments');
+    expect(screen.getByTestId('money-active-settled').textContent).toBe('Has credit');
     // A row is one line and the amount; the split and the balance open in a sheet.
-    fireEvent.click(screen.getByTestId('money-row-0'));
+    fireEvent.click(await screen.findByTestId('money-row-0'));
     expect(screen.getByTestId('report-item-more-balance')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('money-active-search'));
+    fireEvent.click(screen.getByTestId('money-active-type-PURCHASE'));
     await waitFor(() =>
-      expect(client.misMoney).toHaveBeenLastCalledWith(
+      expect(client.misMoneyRows).toHaveBeenLastCalledWith(
         'vendor',
-        expect.objectContaining({ txnTypes: ['PAYMENT'] }),
+        expect.objectContaining({ txnTypes: ['PAYMENT'], moneyFilter: 'HAS_CREDIT' }),
       ),
     );
     await screen.findByTestId('money-row-0');
@@ -257,10 +247,16 @@ describe('MIS', () => {
         'xlsx',
       ),
     );
+    // The file is asked for with the same filters as the rows.
+    expect(client.misFile).toHaveBeenLastCalledWith(
+      'vendor-money',
+      expect.objectContaining({ txnTypes: ['PAYMENT'], moneyFilter: 'HAS_CREDIT' }),
+      'excel',
+    );
   });
 
   it('a busy file download says so', async () => {
-    const client = fakeClient({ misMoney: async () => ({ ...MONEY, totalItems: 1 }) });
+    const client = fakeClient({ misMoneyRows: async () => ({ ...MONEY, totalItems: 1 }) });
     const { services } = renderScreen(<VendorMoneyScreen />, {
       client,
       services: {
@@ -283,43 +279,46 @@ describe('MIS', () => {
     expect(services.invoices.shareFile).toHaveBeenCalledTimes(1);
   });
 
-  it('customer money pages with Show more and has a Sales by day tab', async () => {
+  it('customer money pages with Show more; Sales by day draws the days and how bills were paid', async () => {
+    const day = (date: string, netSales: number, profit: number) => ({
+      date,
+      orderCount: 2,
+      cash: 139,
+      online: 0,
+      credit: 547,
+      grandTotal: netSales,
+      tax: 50.44,
+      profit,
+      refundCount: 0,
+      refundAmount: 0,
+      netSales,
+      subTotal: 635.56,
+      discount: 0,
+      cost: 580,
+      margin: 8.1,
+    });
     const client = fakeClient({
-      misMoney: async (_side: string, q: { page: number }) =>
+      misMoneyRows: async (_side: string, q: { page: number }) =>
         q.page === 0 ? MONEY : { ...MONEY, rows: [{ ...MONEY.rows[0], txnId: 't2' }], page: 1 },
-      misSales: async () => ({
+      misSalesRows: async () => ({
         from: '2026-12-01',
         to: '2026-12-31',
         summary: {
           count: 4,
-          gross: 686,
+          gross: 986,
           tax: 50.44,
           cashTotal: 139,
           onlineTotal: 0,
           creditTotal: 547,
-          profit: 55.56,
+          profit: 85.56,
           refundCount: 0,
           refundAmount: 0,
-          netSales: 686,
+          netSales: 986,
         },
-        rows: [
-          {
-            date: '2026-12-31',
-            orderCount: 4,
-            cash: 139,
-            online: 0,
-            credit: 547,
-            grandTotal: 686,
-            tax: 50.44,
-            profit: 55.56,
-            refundCount: 0,
-            refundAmount: 0,
-            netSales: 686,
-          },
-        ],
+        rows: [day('2026-12-31', 686, 55.56), day('2026-12-30', 300, 30)],
         page: 0,
         size: 50,
-        totalItems: 1,
+        totalItems: 2,
       }),
     });
     renderScreen(<CustomerMoneyScreen />, { client });
@@ -331,12 +330,25 @@ describe('MIS', () => {
     expect(screen.queryByTestId('money-more')).toBeNull();
     fireEvent.click(screen.getByTestId('money-tabs-sales'));
     expect(await screen.findByTestId('money-day-2026-12-31')).toBeTruthy();
-    expect(screen.getByTestId('money-figures-net-value').textContent).toBe('₹\u00a0686.00');
+    expect(screen.getByTestId('money-figures-net-value').textContent).toBe('₹\u00a0986.00');
+    // How the bills were paid: the server's three totals in the legend.
+    expect(screen.getByTestId('money-paid-legend-credit-value').textContent).toBe('₹\u00a0547.00');
+    // The days, oldest first; the latest is read out, a tap reads another day.
+    expect(screen.getByTestId('money-trend-readout-when').textContent).toBe(
+      '31\u00a0Dec\u00a02026',
+    );
+    fireEvent.click(screen.getByTestId('money-trend-point-0'));
+    expect(screen.getByTestId('money-trend-readout-net').textContent).toBe('₹\u00a0300.00');
+    expect(screen.getByTestId('money-trend-readout-profit').textContent).toBe('₹\u00a030.00');
+    // A day's sheet has the rest of the web's columns.
+    fireEvent.click(screen.getByTestId('money-day-2026-12-31'));
+    expect(screen.getByTestId('report-item-more-cost-value').textContent).toBe('₹\u00a0580.00');
+    expect(screen.getByTestId('report-item-more-margin-value').textContent).toBe('8.1%');
   });
 
-  it('stock value: filter chips, tap a batch to open it', async () => {
+  it('stock value: the web tick boxes as chips; a batch sheet has every column and opens it', async () => {
     const client = fakeClient({
-      misStock: async () => ({
+      misStockRows: async () => ({
         summary: {
           lotCount: 1,
           onHandQty: 3,
@@ -351,8 +363,13 @@ describe('MIS', () => {
             inventoryId: 'i1',
             name: 'Atta',
             onHand: 3,
+            threshold: 5,
+            costPrice: 255,
+            sellPrice: 295,
             costValue: 765,
             sellValue: 885,
+            potentialProfit: 120,
+            soldCount: 7,
             lowStock: true,
             deadStock: false,
           },
@@ -364,18 +381,26 @@ describe('MIS', () => {
     });
     renderScreen(<StockValueScreen />, { client });
     fireEvent.click(await screen.findByTestId('stock-value-row-i1'));
+    expect(screen.getByTestId('report-item-more-costPrice-value').textContent).toBe(
+      '₹\u00a0255.00',
+    );
+    expect(screen.getByTestId('report-item-more-threshold-value').textContent).toBe('5');
+    fireEvent.click(screen.getByTestId('report-item-action'));
     expect(navigation.navigate).toHaveBeenCalledWith('ProductDetail', { id: 'i1' });
-    fireEvent.click(screen.getByTestId('stock-value-filter-low'));
+    expect(screen.getByTestId('stock-value-split-legend-profit-value').textContent).toBe(
+      '₹\u00a0120.00',
+    );
+    fireEvent.click(screen.getByTestId('stock-value-filter-both'));
     await waitFor(() =>
-      expect(client.misStock).toHaveBeenLastCalledWith(
-        expect.objectContaining({ lowStockOnly: true }),
+      expect(client.misStockRows).toHaveBeenLastCalledWith(
+        expect.objectContaining({ lowStockOnly: true, deadStockOnly: true }),
       ),
     );
   });
 });
 
 describe('books', () => {
-  it('overview: server balances, latest entries, and the rest on the computer', async () => {
+  it('overview: server balances, latest entries, the statements; only Rebuild on the computer', async () => {
     const client = fakeClient({
       accountingTrialBalance: async () => TB,
       accountingJournals: async () => JOURNALS,
@@ -393,7 +418,17 @@ describe('books', () => {
       'AccountLedger',
       expect.objectContaining({ accountId: 'cash', balance: '₹\u00a03,009.00 Dr' }),
     );
-    fireEvent.click(screen.getByTestId('books-computer-5'));
+    fireEvent.click(screen.getByTestId('books-open-profit-loss'));
+    expect(navigation.navigate).toHaveBeenCalledWith('ProfitLoss');
+    fireEvent.click(screen.getByTestId('books-open-vendors'));
+    expect(navigation.navigate).toHaveBeenCalledWith('VendorAccounts');
+    // The owner may write to the books: New entry and Opening balances are offered.
+    fireEvent.click(screen.getByTestId('books-new-entry'));
+    expect(navigation.navigate).toHaveBeenCalledWith('JournalNew');
+    expect(screen.getByTestId('books-opening')).toBeTruthy();
+    // Rebuild books is the one thing left on the computer.
+    expect(screen.queryByTestId('books-computer-1')).toBeNull();
+    fireEvent.click(screen.getByTestId('books-computer-0'));
     expect(services.openUrl).toHaveBeenCalledWith('https://stockkart.co.in/dashboard/accounting');
   });
 
@@ -423,16 +458,14 @@ describe('books', () => {
     expect(screen.queryByTestId('journal-period')).toBeNull();
   });
 
-  it('an entry shows its lines with Dr / Cr and the server totals; no Reverse button', async () => {
+  it('an entry shows its lines with Dr / Cr and the server totals', async () => {
     route.params = { id: 'j1' };
     const client = fakeClient({ accountingJournal: async () => ENTRY });
     renderScreen(<JournalEntryScreen />, { client });
     expect((await screen.findByTestId('journal-line-0')).textContent).toContain('₹\u00a0140.00 Dr');
     expect(screen.getByTestId('journal-line-1').textContent).toContain('₹\u00a0140.00 Cr');
     expect(screen.getByTestId('journal-entry-totals').textContent).toContain('₹\u00a0140.00');
-    expect(screen.getByTestId('journal-entry-computer').textContent).toContain(
-      'Reverse this entry',
-    );
+    expect(screen.getByTestId('journal-entry-reverse')).toBeTruthy();
   });
 
   it('ledger lists accounts with entries; an account shows its rows', async () => {

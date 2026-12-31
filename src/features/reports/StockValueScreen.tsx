@@ -1,7 +1,8 @@
 /**
  * Stock value (the web's MIS Stock page): a live snapshot of every lot, with the server's cost
  * value, selling value and possible profit for the rows the filter keeps. Chips All · Low ·
- * Never sold; search runs on submit. Tap a lot to open it. Share sends the server's PDF or Excel.
+ * Never sold · both (the web's two tick boxes); search runs on submit. A row's sheet has the
+ * rest of the web's columns and opens the product. Share sends the server's PDF or Excel.
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
@@ -14,9 +15,9 @@ import { reportFileName, type FileType } from '../../lib/reportFiles';
 import { todayIst } from '../../lib/today';
 import type { RootNavigation } from '../../navigation/routes';
 import { MoreButton, ShareFooter } from './MoneyReportScreen';
-import { stockFigures, stockFlags, stockItem, type StockFilter } from './misView';
+import { ChartCard, SplitBar } from './charts/Charts';
+import { stockFigures, stockFlags, stockItem, stockValueParts, type StockFilter } from './misView';
 import {
-  ComputerRows,
   FigureCard,
   ItemList,
   ReportProblem,
@@ -40,7 +41,7 @@ export function StockValueScreen() {
   const { share, sharing, problem } = useReportShare();
   const stockQuery: MisStockQuery = { q: query, ...stockFlags(filter) };
   const paged = usePaged<MisStockReport, MisStockRow>(
-    (page) => client.misStock({ ...stockQuery, page }),
+    (page) => client.misStockRows({ ...stockQuery, page }),
     rowsOf,
     totalOf,
     [client, shop.shopId, filter, query],
@@ -49,6 +50,7 @@ export function StockValueScreen() {
     { value: 'all', label: t('mis.stockAll') },
     { value: 'low', label: t('mis.lowStock') },
     { value: 'dead', label: t('mis.neverSold') },
+    { value: 'both', label: t('mis.lowAndNeverSold') },
   ];
 
   function onShare(type: FileType) {
@@ -81,7 +83,7 @@ export function StockValueScreen() {
           value={filter}
           onChange={setFilter}
           label={t('mis.stockTitle')}
-          layout="fill"
+          layout="scroll"
           testID="stock-value-filter"
         />
         <SearchField
@@ -109,13 +111,23 @@ export function StockValueScreen() {
               note={t('mis.stockNote')}
               testID="stock-value-figures"
             />
+            <ChartCard title={t('mis.stockSplit')} testID="stock-value-split-card">
+              <SplitBar
+                title={t('mis.stockSplit')}
+                slices={stockValueParts(paged.state.data.summary)}
+                testID="stock-value-split"
+              />
+            </ChartCard>
             {paged.rows.length === 0 ? (
               <EmptyState sentence={t('mis.noStock')} testID="stock-value-none" />
             ) : (
               <ItemList
                 entries={paged.rows.map((row) => ({
                   item: stockItem(row),
-                  onPress: () => navigation.navigate('ProductDetail', { id: row.inventoryId }),
+                  action: {
+                    label: t('mis.openProduct'),
+                    onPress: () => navigation.navigate('ProductDetail', { id: row.inventoryId }),
+                  },
                   testID: `stock-value-row-${row.inventoryId}`,
                 }))}
                 testID="stock-value-rows"
@@ -124,10 +136,6 @@ export function StockValueScreen() {
             <MoreButton paged={paged} testID="stock-value-more" />
           </>
         ) : null}
-        <ComputerRows
-          rows={[{ label: 'mis.tablesOnComputer', path: '/dashboard/mis/stock' }]}
-          testID="stock-value-computer"
-        />
       </ReportScroll>
     </Screen>
   );

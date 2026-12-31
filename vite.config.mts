@@ -27,6 +27,9 @@ export default defineConfig({
     alias: {
       'react-native': path.resolve(__dirname, 'test-support/react-native-dom.tsx'),
       'lucide-react-native': path.resolve(__dirname, 'test-support/lucide-react-native.tsx'),
+      // --- parity: reports --- (the report charts draw with `react-native-svg`)
+      'react-native-svg': path.resolve(__dirname, 'test-support/react-native-svg.tsx'),
+      // --- end parity: reports ---
     },
   },
   test: {
