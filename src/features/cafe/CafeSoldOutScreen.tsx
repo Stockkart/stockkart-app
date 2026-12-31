@@ -84,7 +84,7 @@ export function CafeSoldOutScreen() {
 
   return (
     <Screen
-      title={t('web.cafeMenu')}
+      title={t('cafe.soldOut')}
       onBack={() => navigation.goBack()}
       backTestID="soldout-back"
       testID="soldout"
