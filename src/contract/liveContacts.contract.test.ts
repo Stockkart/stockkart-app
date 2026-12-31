@@ -180,7 +180,8 @@ live('inventory-api takes the contacts and reminders requests the app builds', (
       5,
     );
     expect(scan.done || scan.capped).toBe(true);
-    expect(scan.checked).toBe(scan.total);
+    // A shop with more lots than the page cap stops early and says so (`capped`).
+    if (!scan.capped) expect(scan.checked).toBe(scan.total);
     const item = scan.rows[0];
     if (!item) return;
     expect(item.thresholdCount).toBeGreaterThan(0);
