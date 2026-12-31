@@ -79,6 +79,24 @@ import {
 // wave 7: cafe
 import { Armchair, ChefHat, CircleDot, Ellipsis, Trash2, Utensils } from 'lucide-react-native';
 import { SlidersHorizontal } from 'lucide-react-native';
+// --- parity: staff ---
+import {
+  BadgeCheck,
+  CalendarClock,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  Landmark,
+  MapPin,
+  QrCode,
+  Send,
+  ShieldCheck,
+  Smartphone,
+  Timer,
+  Unlink,
+  UserCog,
+} from 'lucide-react-native';
+// --- end parity: staff ---
 import { View } from 'react-native';
 
 import { useTheme, type ColorToken } from '../theme';
@@ -165,6 +183,22 @@ const GLYPHS = {
   // --- end wave 7 ---
   /** Opens a screen's Filters sheet. */
   filter: SlidersHorizontal,
+  // --- parity: staff ---
+  qr: QrCode,
+  bank: Landmark,
+  shield: ShieldCheck,
+  location: MapPin,
+  shift: CalendarClock,
+  roles: UserCog,
+  unlink: Unlink,
+  copy: Copy,
+  send: Send,
+  download: Download,
+  smartphone: Smartphone,
+  sheet: FileSpreadsheet,
+  verified: BadgeCheck,
+  timer: Timer,
+  // --- end parity: staff ---
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof GLYPHS;

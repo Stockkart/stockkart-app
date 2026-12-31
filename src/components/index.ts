@@ -92,3 +92,5 @@ export { DateSheet, dayLabel, type DateSheetProps } from './DateSheet';
 export { OptionSheet, type Option, type OptionSheetProps } from './OptionSheet';
 export { PickerField, type PickerFieldProps } from './PickerField';
 export { ScanCodeSheet, type ScanCodeSheetProps } from './ScanCodeSheet';
+export { QrCode, QR_QUIET, type QrCodeProps } from './QrCode';
+export { qrMatrix, qrPath, type QrLevel } from './qrMatrix';

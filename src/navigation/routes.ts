@@ -148,6 +148,16 @@ export type RootParams = {
   CafeCount: undefined;
   CafeTables: undefined;
   // --- end wave 7 ---
+  // --- parity: staff ---
+  // parity staff / attendance
+  // end parity staff / attendance
+  // parity staff / people
+  // end parity staff / people
+  // parity staff / pay
+  // end parity staff / pay
+  // parity staff / settings
+  // end parity staff / settings
+  // --- end parity: staff ---
 };
 
 /** wave 7: the table session an Order screen is for (from the table board). */

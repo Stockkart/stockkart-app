@@ -27,6 +27,7 @@ export default defineConfig({
     alias: {
       'react-native': path.resolve(__dirname, 'test-support/react-native-dom.tsx'),
       'lucide-react-native': path.resolve(__dirname, 'test-support/lucide-react-native.tsx'),
+      'react-native-svg': path.resolve(__dirname, 'test-support/react-native-svg.tsx'),
     },
   },
   test: {

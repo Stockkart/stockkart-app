@@ -2126,6 +2126,21 @@ export const STRINGS_EN = {
   'staffSettings.saturday': 'Saturday',
   'staffSettings.sunday': 'Sunday',
   // --- end wave 5 ---
+  // --- parity: staff ---
+  // parity staff / shared
+  'staffTime.placeholder': '09:30',
+  'staffTime.helper': '24-hour time, like 09:30 or 18:45',
+  'staffTime.bad': 'Type a time like 09:30',
+  // end parity staff / shared
+  // parity staff / attendance
+  // end parity staff / attendance
+  // parity staff / people
+  // end parity staff / people
+  // parity staff / pay
+  // end parity staff / pay
+  // parity staff / settings
+  // end parity staff / settings
+  // --- end parity: staff ---
 } as const satisfies Record<string, string>;
 
 /** An id in {@link STRINGS_EN}. */

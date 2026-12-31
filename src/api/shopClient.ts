@@ -153,6 +153,9 @@ import type {
 } from './contracts';
 import type { GstFileKind } from '../lib/reportFiles';
 import { type CafeClient, cafeClientMethods } from './cafeClient';
+// --- parity: staff ---
+import { staffParityCalls, type StaffParityCalls } from './staffParityCalls';
+// --- end parity: staff ---
 
 export interface ShopClientDeps {
   transport: Transport;
@@ -382,6 +385,11 @@ export interface ShopClient extends TeamPlanCalls, CafeClient {
   deleteHoliday(id: string): Promise<void>;
   // --- end wave 5 ---
 }
+
+// --- parity: staff (the calls live in `staffParityCalls.ts`) ---
+// eslint-disable-next-line @typescript-eslint/no-empty-interface, @typescript-eslint/no-empty-object-type
+export interface ShopClient extends StaffParityCalls {}
+// --- end parity: staff ---
 
 /** A PDF to download: its address and the headers the download must send. */
 export interface PdfSource {
@@ -1019,5 +1027,14 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
       }),
     }),
     // --- end wave 7 ---
+    // --- parity: staff ---
+    ...staffParityCalls({
+      call: (method, path, body, extra) => call(method, path, body, undefined, extra),
+      download: (path, accept) => ({
+        url: `${baseUrl}${path}`,
+        headers: { ...headers(), Accept: accept },
+      }),
+    }),
+    // --- end parity: staff ---
   };
 }

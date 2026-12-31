@@ -95,6 +95,16 @@ import { StaffSalaryLineScreen } from '../features/staff/StaffSalaryLineScreen';
 import { StaffSalaryMonthScreen } from '../features/staff/StaffSalaryMonthScreen';
 import { StaffSettingsScreen } from '../features/staff/StaffSettingsScreen';
 import { StaffTodayScreen } from '../features/staff/StaffTodayScreen';
+// --- parity: staff ---
+// parity staff / attendance
+// end parity staff / attendance
+// parity staff / people
+// end parity staff / people
+// parity staff / pay
+// end parity staff / pay
+// parity staff / settings
+// end parity staff / settings
+// --- end parity: staff ---
 import {
   CafeCustomerScreen,
   CafeDoneScreen,
@@ -303,6 +313,16 @@ export function RootNavigator() {
               <Stack.Screen name="CafeCount" component={CafeCountScreen} />
               <Stack.Screen name="CafeThrowAway" component={CafeThrowAwayScreen} />
               {/* --- end wave 7 --- */}
+              {/* --- parity: staff --- */}
+              {/* parity staff / attendance */}
+              {/* end parity staff / attendance */}
+              {/* parity staff / people */}
+              {/* end parity staff / people */}
+              {/* parity staff / pay */}
+              {/* end parity staff / pay */}
+              {/* parity staff / settings */}
+              {/* end parity staff / settings */}
+              {/* --- end parity: staff --- */}
             </Stack.Navigator>
           </StockDraftProvider>
         </BillProvider>
