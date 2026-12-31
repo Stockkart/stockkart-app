@@ -22,7 +22,7 @@ describe('errorText', () => {
   it('a plan problem adds where to renew', () => {
     expect(errorText(new ServerRefusal(402, 'Plan or trial has expired'))).toEqual({
       title: 'Plan or trial has expired',
-      line: t('common.planOnComputer'),
+      line: t('common.planInMyPlan'),
       retry: false,
     });
   });

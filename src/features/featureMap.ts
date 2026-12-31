@@ -23,7 +23,13 @@ export type PhoneScreen =
   | 'EntryEstimates'
   | 'StockCorrections'
   | 'Barcodes'
-  | 'Restock';
+  | 'Restock'
+  // wave 6
+  | 'Team'
+  | 'MyInvitations'
+  | 'MyPlan'
+  | 'Referrals'
+  | 'ShopProfile';
 
 export interface WebPage {
   /** The web route, opened as `<WEB_URL><path>`. */
@@ -35,6 +41,8 @@ export interface WebPage {
   phone?: PhoneTab;
   /** The phone screen that does this page's job (from More). */
   screen?: PhoneScreen;
+  /** Params the screen opens with (Team's start tab). */
+  screenParams?: Record<string, string>;
   /** Stays on the computer for good (layout editors, printer set-up): not waiting for a wave. */
   computerOnly?: boolean;
   /** Only shops of this vertical have the page (cafe pages). */
@@ -45,7 +53,12 @@ export const WEB_PAGES: readonly WebPage[] = [
   // Overview / dashboard
   { path: '/dashboard', label: 'web.dashboard', group: 'webGroup.overview', phone: 'Home' },
   { path: '/dashboard/shops', label: 'web.shops', group: 'webGroup.overview', phone: 'More' },
-  { path: '/dashboard/profile', label: 'web.profile', group: 'webGroup.overview' },
+  {
+    path: '/dashboard/profile',
+    label: 'web.profile',
+    group: 'webGroup.overview',
+    screen: 'ShopProfile',
+  },
   // Products & Sales
   { path: '/dashboard/scan-sell', label: 'web.scanSell', group: 'webGroup.sales', phone: 'Sell' },
   {
@@ -141,19 +154,60 @@ export const WEB_PAGES: readonly WebPage[] = [
   { path: '/dashboard/hr/advances', label: 'web.advances', group: 'webGroup.hr' },
   { path: '/dashboard/hr/notices', label: 'web.notices', group: 'webGroup.hr' },
   { path: '/dashboard/hr/settings', label: 'web.hrSettings', group: 'webGroup.hr' },
-  // Team & marketing
-  { path: '/dashboard/shop-users', label: 'web.shopUsers', group: 'webGroup.team' },
-  { path: '/dashboard/invitations', label: 'web.invitations', group: 'webGroup.team' },
-  { path: '/dashboard/join-requests', label: 'web.joinRequests', group: 'webGroup.team' },
+  // Team & marketing (wave 6: one Team screen; My Invitations is also on the shop picker)
+  {
+    path: '/dashboard/invitations',
+    label: 'web.invitations',
+    group: 'webGroup.team',
+    screen: 'Team',
+    screenParams: { start: 'invites' },
+  },
+  {
+    path: '/dashboard/my-invitations',
+    label: 'web.myInvitations',
+    group: 'webGroup.team',
+    screen: 'MyInvitations',
+  },
+  {
+    path: '/dashboard/join-requests',
+    label: 'web.joinRequests',
+    group: 'webGroup.team',
+    screen: 'Team',
+    screenParams: { start: 'requests' },
+  },
+  {
+    path: '/dashboard/shop-users',
+    label: 'web.shopUsers',
+    group: 'webGroup.team',
+    screen: 'Team',
+    screenParams: { start: 'people' },
+  },
+  // Owner only on the web (a member × module grid): stays on the computer.
+  {
+    path: '/dashboard/access-control',
+    label: 'web.accessControl',
+    group: 'webGroup.team',
+    computerOnly: true,
+  },
   {
     path: '/dashboard/whatsapp-marketing',
     label: 'web.whatsappMarketing',
     group: 'webGroup.team',
   },
   // Plan & Billing
-  { path: '/dashboard/plan-status', label: 'web.myPlan', group: 'webGroup.plan' },
-  { path: '/dashboard/plan-payment', label: 'web.planPayment', group: 'webGroup.plan' },
-  { path: '/dashboard/referrals', label: 'web.referrals', group: 'webGroup.plan' },
+  { path: '/dashboard/plan-status', label: 'web.myPlan', group: 'webGroup.plan', screen: 'MyPlan' },
+  {
+    path: '/dashboard/plan-payment',
+    label: 'web.planPayment',
+    group: 'webGroup.plan',
+    screen: 'MyPlan',
+  },
+  {
+    path: '/dashboard/referrals',
+    label: 'web.referrals',
+    group: 'webGroup.plan',
+    screen: 'Referrals',
+  },
   // Cafe
   {
     path: '/dashboard/cafe-orders',
@@ -189,7 +243,9 @@ export const WEB_PAGES: readonly WebPage[] = [
   },
 ];
 
-export type MenuTarget = { kind: 'screen'; screen: PhoneScreen } | { kind: 'web' };
+export type MenuTarget =
+  | { kind: 'screen'; screen: PhoneScreen; params?: Record<string, string> }
+  | { kind: 'web' };
 
 export interface MenuGroup {
   group: StringId;
@@ -210,7 +266,9 @@ export function menuGroups(verticalId: string): MenuGroup[] {
     const onTab = page.phone !== undefined && !(isCafe && page.phone === 'Sell');
     if (onTab) continue;
     const target: MenuTarget = page.screen
-      ? { kind: 'screen', screen: page.screen }
+      ? page.screenParams
+        ? { kind: 'screen', screen: page.screen, params: page.screenParams }
+        : { kind: 'screen', screen: page.screen }
       : { kind: 'web' };
     const last = groups[groups.length - 1];
     const entry = { ...page, target };

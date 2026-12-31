@@ -42,6 +42,16 @@ import { StockDraftProvider } from '../features/stock/StockDraftContext';
 import { StockEntryScreen } from '../features/stock/StockEntryScreen';
 import { StockLineScreen } from '../features/stock/StockLineScreen';
 import { VendorPickerScreen } from '../features/stock/VendorPickerScreen';
+// wave 6: team, plan and profile
+import { MyPlanScreen } from '../features/plan/MyPlanScreen';
+import { PlanExpiredSheet } from '../features/plan/PlanExpiredSheet';
+import { PlanFeaturesScreen } from '../features/plan/PlanFeaturesScreen';
+import { EditShopProfileScreen } from '../features/profile/EditShopProfileScreen';
+import { ShopProfileScreen } from '../features/profile/ShopProfileScreen';
+import { ReferralsScreen } from '../features/referrals/ReferralsScreen';
+import { InviteScreen } from '../features/team/InviteScreen';
+import { MyInvitationsScreen } from '../features/team/MyInvitationsScreen';
+import { TeamScreen } from '../features/team/TeamScreen';
 import { t, type StringId } from '../i18n';
 import { fontFamily, useTheme } from '../theme';
 import type { RootParams, TabParams } from './routes';
@@ -100,6 +110,16 @@ function MainTabs() {
   );
 }
 
+/** wave 6: the tabs plus the sheet that offers My Plan on the plan-expired 402. */
+function MainWithPlanSheet() {
+  return (
+    <>
+      <MainTabs />
+      <PlanExpiredSheet />
+    </>
+  );
+}
+
 export function RootNavigator() {
   const state = useSession();
   const { tokens } = useTheme();
@@ -114,7 +134,7 @@ export function RootNavigator() {
         <BillProvider shop={state.shop}>
           <StockDraftProvider shopId={state.shop.shopId}>
             <Stack.Navigator screenOptions={screenOptions} key={state.shop.shopId}>
-              <Stack.Screen name="Main" component={MainTabs} />
+              <Stack.Screen name="Main" component={MainWithPlanSheet} />
               <Stack.Screen name="Scanner" component={ScannerScreen} />
               <Stack.Screen name="Customer" component={CustomerScreen} />
               <Stack.Screen name="Pay" component={PayScreen} />
@@ -145,6 +165,15 @@ export function RootNavigator() {
               <Stack.Screen name="StockCorrections" component={StockCorrectionsScreen} />
               <Stack.Screen name="Barcodes" component={BarcodesScreen} />
               <Stack.Screen name="Restock" component={RestockScreen} />
+              {/* wave 6: team, plan and profile */}
+              <Stack.Screen name="Team" component={TeamScreen} />
+              <Stack.Screen name="Invite" component={InviteScreen} />
+              <Stack.Screen name="MyInvitations" component={MyInvitationsScreen} />
+              <Stack.Screen name="MyPlan" component={MyPlanScreen} />
+              <Stack.Screen name="PlanFeatures" component={PlanFeaturesScreen} />
+              <Stack.Screen name="Referrals" component={ReferralsScreen} />
+              <Stack.Screen name="ShopProfile" component={ShopProfileScreen} />
+              <Stack.Screen name="EditShopProfile" component={EditShopProfileScreen} />
             </Stack.Navigator>
           </StockDraftProvider>
         </BillProvider>

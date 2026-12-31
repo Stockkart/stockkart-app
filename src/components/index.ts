@@ -48,6 +48,7 @@ export {
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { PrimaryButton, type PrimaryButtonProps } from './PrimaryButton';
 export { QuantityStepper, type QuantityStepperProps } from './QuantityStepper';
+export { RefreshScroll, type RefreshScrollProps } from './RefreshScroll';
 export { Screen, type ScreenProps } from './Screen';
 export { SearchField, type SearchFieldProps } from './SearchField';
 export { SecondaryButton, type SecondaryButtonProps } from './SecondaryButton';

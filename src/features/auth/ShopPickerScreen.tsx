@@ -19,6 +19,7 @@ import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { useTheme } from '../../theme';
 import { roleLabel } from '../more/roles';
+import { InvitationsForYou } from '../team/MyInvitationsScreen';
 
 export function ShopPickerScreen() {
   const { session } = useServices();
@@ -88,6 +89,7 @@ export function ShopPickerScreen() {
             ))}
           </ListCard>
         ) : null}
+        <InvitationsForYou />
       </View>
     </Screen>
   );
@@ -110,6 +112,7 @@ export function NoShopScreen() {
           }}
           testID="no-shop-notice"
         />
+        <InvitationsForYou />
         <SecondaryButton
           label={t('common.retry')}
           icon="refresh"

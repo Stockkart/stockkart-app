@@ -494,6 +494,10 @@ export interface ShopAccess {
   owner: boolean;
   stockCorrection?: { canCreate: boolean; canApprove: boolean } | null;
   modules?: Record<string, boolean> | null;
+  // wave 6: team and plan gates
+  relationship?: 'OWNER' | 'INVITED' | null;
+  canManageAccess?: boolean;
+  team?: ShopTeamAccess | null;
 }
 
 /** (`GET /shops/me/capabilities`) */
@@ -785,4 +789,319 @@ export interface RestockResponse {
   coverDays: number;
   counts: { toBuy: number; outOfStock: number; tooNew: number };
   items: RestockItem[];
+}
+
+// =====================================================================================
+// Phase 2, wave 6: team, plan and profile. Each block names the web type it mirrors; the Java
+// DTO is named where the web type is missing or wrong.
+// =====================================================================================
+
+// --- team: `core/user/src/model/*` (`ShopAccessResponse.team`, `ShopUserDto`, `UserDto`, `InvitationDto`, `JoinRequestDto`) ---
+
+/** (`ShopAccessResponse.TeamAccessDto`) OWNER / ADMIN / MANAGER get the first three. */
+export interface ShopTeamAccess {
+  manageInvitations: boolean;
+  manageJoinRequests: boolean;
+  manageShopUsers: boolean;
+  viewMyInvitations: boolean;
+}
+
+export type UserRole = 'OWNER' | 'ADMIN' | 'MANAGER' | 'CASHIER' | 'WORKER' | 'SUPER_USER';
+/** The roles an invitation can give (`InvitationValidator`). */
+export type InviteRole = 'ADMIN' | 'MANAGER' | 'CASHIER';
+
+/**
+ * (`GET /shops/{id}/users` → `UserListResponse.data`, Java `UserDto`) The membership role in this
+ * shop; `linkedEmployeeCode` only for a WORKER linked to an employee. The web's Shop Users page
+ * reads `/users/all` instead, whose `role` is the person's role in their active shop.
+ */
+export interface ShopMember {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  role: UserRole | string | null;
+  active: boolean;
+  linkedEmployeeCode?: string | null;
+}
+
+export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED';
+
+/** (`InvitationDto`) */
+export interface Invitation {
+  invitationId: string;
+  shopId: string;
+  shopName?: string | null;
+  inviterUserId?: string | null;
+  inviterName?: string | null;
+  inviteeUserId?: string | null;
+  inviteeEmail: string;
+  inviteeName?: string | null;
+  role: UserRole | string;
+  status: InvitationStatus;
+  createdAt: string | null;
+  expiresAt: string | null;
+  acceptedAt?: string | null;
+  rejectedAt?: string | null;
+}
+
+/** (`SendInvitationRequest`) */
+export interface SendInvitationRequest {
+  inviteeEmail: string;
+  role: InviteRole;
+}
+
+/** (`SendInvitationResponse`) */
+export interface SendInvitationResponse {
+  invitationId: string;
+  shopId: string;
+  inviteeEmail: string;
+  role: string;
+  status: InvitationStatus;
+  createdAt: string | null;
+  expiresAt: string | null;
+  message?: string | null;
+}
+
+/** (`AcceptInvitationResponse`) Accepting makes that shop the account's active shop. */
+export interface AcceptInvitationResponse {
+  invitationId: string;
+  shopId: string;
+  shopName?: string | null;
+  userId: string;
+  role: string;
+  acceptedAt: string | null;
+  message?: string | null;
+}
+
+export type JoinRequestAction = 'ACCEPT' | 'REJECT';
+export type JoinRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** (`JoinRequestDto`) Approving grants exactly `requestedRole` (an unknown value: CASHIER). */
+export interface JoinRequest {
+  requestId: string;
+  shopId: string;
+  shopName?: string | null;
+  userId: string;
+  userEmail?: string | null;
+  userName?: string | null;
+  requestedRole: string | null;
+  status: JoinRequestStatus;
+  message?: string | null;
+  createdAt: string | null;
+  reviewedAt?: string | null;
+  reviewedBy?: string | null;
+}
+
+/** (`ProcessJoinRequestResponse`) */
+export interface ProcessJoinRequestResponse {
+  requestId: string;
+  shopId: string;
+  status: 'APPROVED' | 'REJECTED';
+  reviewedAt: string | null;
+  message?: string | null;
+}
+
+// --- plan: `platform/contracts/src/plan.types.ts`, `core/plan/src/model/types.ts` ---
+
+export type PlanFeature =
+  | 'CREDIT_BALANCE'
+  | 'ACCOUNTING'
+  | 'BARCODE_GENERATOR'
+  | 'LOW_STOCK_NOTIFICATION'
+  | 'MARKETING'
+  | 'SALARY'
+  | 'BIOMETRIC_ATTENDANCE'
+  | 'ADVANCED_ACCESS_CONTROL'
+  | 'SHOP_BRANDING'
+  | 'PRIORITY_SUPPORT'
+  | 'CAFE_QR_ORDERING'
+  | 'CRM_LOYALTY';
+
+/** (`PlanResponse`) Only what the screens read. `arcPrice` is the yearly price charged. */
+export interface PlanCard {
+  id: string;
+  planName: string;
+  code?: string | null;
+  arcPrice?: number | null;
+  listPrice?: number | null;
+  price?: number | null;
+  bestFor?: string | null;
+  badge?: string | null;
+  displayOrder?: number | null;
+  userLimit?: number | null;
+  ocrLimit?: number | null;
+  billingLimitLabel?: string | null;
+  features?: PlanFeature[] | null;
+  selectable?: boolean | null;
+}
+
+/** (`PlanOptionResponse`) The server decides each plan's action and whether it can be taken now. */
+export interface PlanOption {
+  planId: string;
+  planCode?: string | null;
+  action: 'CURRENT' | 'UPGRADE' | 'BUY';
+  actionAvailable: boolean;
+  unavailableReason?: string | null;
+  availableFrom?: string | null;
+}
+
+/** (`UsageResponse`) This month's counters. */
+export interface PlanUsage {
+  month?: string | null;
+  billingAmountUsed?: number | null;
+  billCountUsed?: number | null;
+  smsUsed?: number | null;
+  whatsappUsed?: number | null;
+}
+
+/** (`ShopPlanStatusResponse`) Allowed while the plan is expired; no module gate. */
+export interface ShopPlanStatus {
+  shopId: string;
+  planId?: string | null;
+  plan?: PlanCard | null;
+  planExpiryDate?: string | null;
+  trial: boolean;
+  trialDays?: number | null;
+  trialExpired: boolean;
+  planExpired: boolean;
+  trialAvailable?: boolean;
+  canBuyAddOnsAlone?: boolean;
+  currentUsage?: PlanUsage | null;
+  billingLimitReached?: boolean;
+  billCountLimitReached?: boolean;
+  userLimitReached?: boolean;
+  planOptions?: PlanOption[] | null;
+}
+
+/** (`ShopEntitlementsResponse`) A null limit is unlimited. */
+export interface ShopEntitlements {
+  planId?: string | null;
+  planCode?: string | null;
+  source?: 'PLAN' | 'TRIAL' | 'LEGACY_GRANDFATHERED' | null;
+  features?: PlanFeature[] | null;
+  userLimit?: number | null;
+  userCount?: number | null;
+  ocrLimit?: number | null;
+  ocrUsed?: number | null;
+  ocrTopUpRemaining?: number | null;
+  seatLimitReached?: boolean;
+  ocrLimitReached?: boolean;
+  expiresAt?: string | null;
+}
+
+/** (`AddOnResponse`) Only `eligible` ones are offered. */
+export interface AddOnOption {
+  code: string;
+  name: string;
+  description?: string | null;
+  price?: number | null;
+  billingType?: 'ANNUAL' | 'ONE_TIME' | null;
+  grantType?: 'FEATURE' | 'SEATS' | 'SMS' | 'OCR_CREDITS' | null;
+  eligible?: boolean | null;
+  ineligibleReason?: string | null;
+}
+
+// --- referrals and wallet: `core/plan/src/model/types.ts` (`ReferralSummary`, `ReferralRewards`, `Wallet`) ---
+
+/** (`ReferralSummaryResponse`) `SUPERSEDED` is missing from the web type; it reads as none. */
+export interface ReferralSummary {
+  referralCode: string | null;
+  resolvedReferrals: number;
+  pendingReviewReferrals: number;
+  referredByStatus?:
+    | 'RESOLVED'
+    | 'PENDING_REVIEW'
+    | 'SELF_REFERRAL'
+    | 'DUPLICATE'
+    | 'REJECTED'
+    | 'SUPERSEDED'
+    | null;
+}
+
+export type RewardStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'CREDITING'
+  | 'CREDITED'
+  | 'VOID'
+  | 'CLAWED_BACK';
+
+export interface ReferralReward {
+  id: string;
+  refereeShopName?: string | null;
+  planCode?: string | null;
+  rewardAmount: number;
+  status: RewardStatus;
+  holdUntil?: string | null;
+  creditedAt?: string | null;
+  createdAt?: string | null;
+}
+
+/** (`ReferralRewardsResponse`) */
+export interface ReferralRewards {
+  pendingAmount: number;
+  creditedAmount: number;
+  rewards: ReferralReward[];
+}
+
+export type WalletSource =
+  | 'REFERRAL_REWARD'
+  | 'ORDER_RESERVATION'
+  | 'RESERVATION_RELEASE'
+  | 'ORDER_REDEMPTION'
+  | 'MANUAL_ADJUSTMENT'
+  | 'CLAWBACK'
+  | 'ORDER_REFUND';
+
+/** One wallet line: `availableDelta` is signed, `availableAfter` the balance after it. */
+export interface WalletEntry {
+  source: WalletSource | string;
+  sourceId?: string | null;
+  availableDelta: number;
+  availableAfter: number;
+  note?: string | null;
+  createdAt: string | null;
+}
+
+/** (`WalletResponse`) Entries newest first. */
+export interface Wallet {
+  availableBalance: number;
+  reservedBalance: number;
+  outstandingClawback: number;
+  entries: WalletEntry[];
+}
+
+// --- shop profile: `core/user/src/model/*` (`ShopDetailResponse`, `UpdateShopRequest`, `LocationDto`) ---
+
+export interface ShopLocation {
+  primaryAddress: string;
+  secondaryAddress?: string | null;
+  state: string;
+  city: string;
+  pin: string;
+  country: string;
+}
+
+/** (`GET /shops/active-shop`) */
+export interface ShopDetail {
+  shopId: string;
+  name: string;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  gstinNo?: string | null;
+  panNo?: string | null;
+  dlNo?: string | null;
+  fssai?: string | null;
+  tagline?: string | null;
+  location?: ShopLocation | null;
+  verticalId?: string | null;
+  shopType?: 'RETAILER' | 'DISTRIBUTOR' | 'WHOLESALER' | string | null;
+  status?: string | null;
+  createdAt?: string | null;
+}
+
+/** (`PATCH /shops/active-shop`) A field is changed only when sent; `tagline: ""` clears it. */
+export interface UpdateShopRequest {
+  tagline?: string;
+  location?: ShopLocation;
 }

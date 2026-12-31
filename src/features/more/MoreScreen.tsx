@@ -37,6 +37,12 @@ const SCREEN_ICON: Record<PhoneScreen, IconName> = {
   StockCorrections: 'count',
   Barcodes: 'barcode',
   Restock: 'sell',
+  // wave 6
+  Team: 'team',
+  MyInvitations: 'mail',
+  MyPlan: 'plan',
+  Referrals: 'gift',
+  ShopProfile: 'store',
 };
 
 const THEMES: readonly Choice<ThemeOverride>[] = [
@@ -55,6 +61,12 @@ export function MoreScreen() {
   const user = state.phase === 'ready' ? state.user : null;
   const groups = menuGroups(shop.verticalId);
   const navigation = useNavigation<RootNavigation>();
+  // A menu page opens its screen, with the start params the map gives (Team's tab).
+  const openScreen = (target: { screen: PhoneScreen; params?: Record<string, string> }) => {
+    const go = navigation.navigate as (screen: PhoneScreen, params?: object) => void;
+    if (target.params) go(target.screen, target.params);
+    else go(target.screen);
+  };
 
   return (
     <ScrollView
@@ -116,9 +128,7 @@ export function MoreScreen() {
                   key={page.path}
                   icon={SCREEN_ICON[page.target.screen]}
                   label={t(page.label)}
-                  onPress={() =>
-                    page.target.kind === 'screen' && navigation.navigate(page.target.screen)
-                  }
+                  onPress={() => page.target.kind === 'screen' && openScreen(page.target)}
                   last={i === group.pages.length - 1}
                   testID={`more-page-${page.path}`}
                 />

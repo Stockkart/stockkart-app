@@ -68,7 +68,8 @@ import type {
   UpdateBillStatusRequest,
   UserShopListResponse,
 } from './contracts';
-import { isNotAuthenticated, type HttpMethod, type Transport } from './transport';
+import { createTeamPlanCalls, type TeamPlanCalls } from './teamPlanCalls';
+import { isNotAuthenticated, isServerRefusal, type HttpMethod, type Transport } from './transport';
 
 export interface ShopClientDeps {
   transport: Transport;
@@ -80,12 +81,19 @@ export interface ShopClientDeps {
   shopId(): string | null;
   /** A signed-in call got 401: the token is no longer valid. */
   onSessionEnded(): void;
+  /** A call got the plan-expired 402 (no `data.code`): the app offers My Plan (wave 6). */
+  onPlanExpired?(): void;
+}
+
+/** The plan-expired refusal: 402 without a code (`FEATURE_NOT_IN_PLAN` and the rest carry one). */
+export function isPlanExpiredRefusal(error: unknown): boolean {
+  return isServerRefusal(error) && error.status === 402 && error.code === undefined;
 }
 
 /** One search page. The web's Scan & Sell asks for 20 at a time. */
 export const SEARCH_PAGE_SIZE = 20;
 
-export interface ShopClient {
+export interface ShopClient extends TeamPlanCalls {
   login(request: LoginRequest): Promise<LoginResponse>;
   logout(request: LogoutRequest): Promise<void>;
   myShops(): Promise<ShopMembership[]>;
@@ -204,6 +212,8 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
     } catch (error) {
       if (isNotAuthenticated(error)) {
         deps.onSessionEnded();
+      } else if (isPlanExpiredRefusal(error)) {
+        deps.onPlanExpired?.();
       }
       throw error;
     }
@@ -419,5 +429,19 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
     rejectBarcodeDelete: (codes) =>
       call<{ requested: number }>('POST', '/barcodes/delete-requests/reject', { codes }),
     restock: (days) => call<RestockResponse>('GET', `/inventory/purchase-suggestions?days=${days}`),
+
+    // --- wave 6: team, plan and profile (`teamPlanCalls.ts`) ---
+    ...createTeamPlanCalls({
+      call,
+      async callKeepSession<T>(method: HttpMethod, path: string, body?: unknown) {
+        try {
+          return await transport.send<T>(method, `${baseUrl}${path}`, headers(), body);
+        } catch (error) {
+          if (isPlanExpiredRefusal(error)) deps.onPlanExpired?.();
+          throw error;
+        }
+      },
+      shopId: deps.shopId,
+    }),
   };
 }
