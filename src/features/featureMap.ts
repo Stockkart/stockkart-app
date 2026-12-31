@@ -1,13 +1,15 @@
 /**
  * Every page of the web app's menu, and whether it is on the phone or stays on the computer. This
- * is the one place that answers "where is feature X?": the More tab lists the computer pages from
- * here with a link to each, and a test checks every phone page names the tab it lives in.
+ * is the one place that answers "where is feature X?". `WEB_PAGES` is the web's menu as the web
+ * has it; `PHONE_ENTRIES` (below) is the phone's own menu built on it: the names, groups, icons and
+ * search words the Menu tab, Home's shortcuts and the shortcut chooser all read.
  *
  * Source: the `nav.ts` file of each web package in inventory-platform (`core/*\/src/nav.ts`,
  * `plugins/cafe/src/nav.ts`), read Dec 2026. When the web adds, moves or renames a menu page,
  * change this list in the same change.
  */
-import type { StringId } from '../i18n';
+import type { IconName } from '../components/Icon';
+import { t, type StringId } from '../i18n';
 
 export type PhoneTab = 'Home' | 'Sell' | 'Products' | 'Credit' | 'More';
 
@@ -68,7 +70,7 @@ export interface WebPage {
   group: StringId;
   /** The tab that does this page's job on the phone. */
   phone?: PhoneTab;
-  /** The phone screen that does this page's job (from More). */
+  /** The phone screen that does this page's job (from the Menu). */
   screen?: PhoneScreen;
   /** Params the screen opens with (Team's start tab). */
   screenParams?: Record<string, string>;
@@ -426,43 +428,566 @@ export const WEB_PAGES: readonly WebPage[] = [
   },
 ];
 
-export type MenuTarget =
-  | { kind: 'screen'; screen: PhoneScreen; params?: Record<string, string> }
-  | { kind: 'web' };
+// ---------------------------------------------------------------------------------------------
+// The phone's own menu. One list drives the Menu tab (groups, icon grid, search), Home's shortcuts
+// and the shortcut chooser, so a page has one name, one icon and one place everywhere.
+// ---------------------------------------------------------------------------------------------
 
-export interface MenuGroup {
-  group: StringId;
-  pages: Array<WebPage & { target: MenuTarget }>;
+/** The Menu tab's groups, in the order they are drawn (a cafe's own group comes first). */
+export type MenuGroupId =
+  | 'cafe'
+  | 'stock'
+  | 'sales'
+  | 'people'
+  | 'money'
+  | 'reports'
+  | 'accounts'
+  | 'staff'
+  | 'team'
+  | 'shop';
+
+export const MENU_GROUPS: ReadonlyArray<{ id: MenuGroupId; label: StringId }> = [
+  { id: 'cafe', label: 'menuGroup.cafe' },
+  { id: 'stock', label: 'menuGroup.stock' },
+  { id: 'sales', label: 'menuGroup.sales' },
+  { id: 'people', label: 'menuGroup.people' },
+  { id: 'money', label: 'menuGroup.money' },
+  { id: 'reports', label: 'menuGroup.reports' },
+  { id: 'accounts', label: 'menuGroup.accounts' },
+  { id: 'staff', label: 'menuGroup.staff' },
+  { id: 'team', label: 'menuGroup.team' },
+  { id: 'shop', label: 'menuGroup.shop' },
+];
+
+/** Screens only the phone has (no web menu page of their own). */
+export type EntryScreen = PhoneScreen | 'StaffHome' | 'Profile';
+
+export type EntryTarget =
+  | { kind: 'screen'; screen: EntryScreen; params?: Record<string, string> }
+  | { kind: 'tab'; tab: PhoneTab };
+
+/** One page of the phone's menu. */
+export interface PhoneEntry {
+  /** Stable key: saved in the phone's shortcut list, so never rename one. */
+  id: string;
+  /** The title the screen itself shows, so the menu and the screen use one name. */
+  label: StringId;
+  /** A shorter name for a Home shortcut tile, where the title would not fit in a quarter row. */
+  short?: StringId;
+  icon: IconName;
+  /** The Menu group; none for an entry that is only a shortcut ("All"). */
+  group?: MenuGroupId;
+  target: EntryTarget;
+  /**
+   * The web pages this entry does (`WEB_PAGES` paths). Their gates decide whether the user can
+   * open it, their web names are searched, and the first one is the entry's test id
+   * (`more-page-<path>`).
+   */
+  paths: readonly string[];
+  /** Everyday words a shopkeeper may type in the search box, lower case. */
+  keywords?: readonly string[];
+}
+
+const screen = (name: EntryScreen): EntryTarget => ({ kind: 'screen', screen: name });
+
+export const PHONE_ENTRIES: readonly PhoneEntry[] = [
+  // Cafe
+  {
+    id: 'cafeTables',
+    label: 'cafe.tablesTitle',
+    icon: 'table',
+    group: 'cafe',
+    target: screen('CafeTables'),
+    paths: ['/dashboard/cafe-tables'],
+    keywords: ['qr', 'seat', 'dine in'],
+  },
+  {
+    id: 'cafeSoldOut',
+    label: 'more.cafeSoldOut',
+    icon: 'dish',
+    group: 'cafe',
+    target: screen('CafeSoldOut'),
+    paths: ['/dashboard/menu'],
+    keywords: ['menu', 'dish', 'dishes', 'food', 'item', 'on sale', 'finished'],
+  },
+  {
+    id: 'cafeCount',
+    label: 'cafe.countTitle',
+    icon: 'count',
+    group: 'cafe',
+    target: screen('CafeCount'),
+    paths: ['/dashboard/cafe-count'],
+    keywords: ['ingredient', 'closing', 'stock take', 'counting'],
+  },
+  {
+    id: 'cafeThrowAway',
+    label: 'web.cafeThrowAway',
+    icon: 'waste',
+    group: 'cafe',
+    target: screen('CafeThrowAway'),
+    paths: ['/dashboard/cafe-throw-away'],
+    keywords: ['waste', 'wastage', 'spoiled', 'spoilt', 'expired', 'damage'],
+  },
+  // Stock
+  {
+    id: 'addStock',
+    label: 'stock.title',
+    icon: 'addStock',
+    group: 'stock',
+    target: screen('StockEntry'),
+    paths: ['/dashboard/product-entry'],
+    keywords: ['purchase', 'bill', 'buy', 'new product', 'add product', 'vendor bill', 'inward'],
+  },
+  {
+    id: 'lowStock',
+    label: 'lowStock.title',
+    icon: 'warning',
+    group: 'stock',
+    target: screen('LowStock'),
+    paths: ['/dashboard/inventory-alert'],
+    keywords: ['alert', 'running low', 'finishing', 'out of stock', 'reorder'],
+  },
+  {
+    id: 'restock',
+    label: 'restock.title',
+    icon: 'refresh',
+    group: 'stock',
+    target: screen('Restock'),
+    paths: ['/dashboard/restock'],
+    keywords: ['reorder', 'order list', 'buy again', 'refill'],
+  },
+  {
+    id: 'corrections',
+    label: 'corrections.title',
+    short: 'more.shortCorrections',
+    icon: 'count',
+    group: 'stock',
+    target: screen('StockCorrections'),
+    paths: ['/dashboard/stock-corrections'],
+    keywords: ['count', 'adjust', 'wrong stock', 'damage', 'audit', 'fix stock'],
+  },
+  {
+    id: 'barcodes',
+    label: 'barcodes.title',
+    icon: 'barcode',
+    group: 'stock',
+    target: screen('Barcodes'),
+    paths: ['/dashboard/barcodes'],
+    keywords: ['label', 'sticker', 'print', 'scan', 'code'],
+  },
+  {
+    id: 'entryEstimates',
+    label: 'estimates.title',
+    icon: 'document',
+    group: 'stock',
+    target: screen('EntryEstimates'),
+    paths: ['/dashboard/entry-estimates'],
+    keywords: ['purchase estimate', 'draft', 'saved entry', 'unfinished'],
+  },
+  // Sales and returns
+  {
+    id: 'history',
+    label: 'history.title',
+    icon: 'history',
+    group: 'sales',
+    target: screen('History'),
+    paths: ['/dashboard/history'],
+    keywords: ['bill', 'bills', 'invoice', 'old bill', 'sales', 'purchases', 'receipt', 'reprint'],
+  },
+  {
+    id: 'returnCustomer',
+    label: 'web.returnToCustomer',
+    short: 'more.shortReturns',
+    icon: 'returns',
+    group: 'sales',
+    target: screen('ReturnToCustomer'),
+    paths: ['/dashboard/refund'],
+    keywords: ['refund', 'returns', 'credit note', 'exchange', 'take back'],
+  },
+  {
+    id: 'returnVendor',
+    label: 'web.returnToVendor',
+    icon: 'returns',
+    group: 'sales',
+    target: screen('ReturnToVendor'),
+    paths: ['/dashboard/vendor-return'],
+    keywords: ['returns', 'debit note', 'purchase return', 'send back', 'supplier'],
+  },
+  {
+    id: 'sellEstimates',
+    label: 'sellEstimates.title',
+    icon: 'document',
+    group: 'sales',
+    target: screen('SellEstimates'),
+    paths: ['/dashboard/estimates'],
+    keywords: ['quotation', 'quote', 'proforma', 'estimate'],
+  },
+  {
+    id: 'pricing',
+    label: 'pricing.title',
+    icon: 'price',
+    group: 'sales',
+    target: screen('Pricing'),
+    paths: ['/dashboard/pricing'],
+    keywords: ['price', 'mrp', 'rate', 'margin', 'selling price', 'discount'],
+  },
+  // People
+  {
+    id: 'customers',
+    label: 'customers.title',
+    icon: 'person',
+    group: 'people',
+    target: screen('Customers'),
+    paths: ['/dashboard/customers'],
+    keywords: ['buyer', 'party', 'contact', 'phone'],
+  },
+  {
+    id: 'vendors',
+    label: 'vendors.title',
+    icon: 'vendor',
+    group: 'people',
+    target: screen('Vendors'),
+    paths: ['/dashboard/vendors'],
+    keywords: ['supplier', 'distributor', 'wholesaler', 'party', 'pay vendor'],
+  },
+  {
+    id: 'reminders',
+    label: 'reminders.title',
+    icon: 'bell',
+    group: 'people',
+    target: screen('Reminders'),
+    paths: ['/dashboard/reminders'],
+    keywords: ['follow up', 'expiry', 'note', 'remember', 'alert'],
+  },
+  // Money
+  {
+    id: 'customerMoney',
+    label: 'mis.customerTitle',
+    icon: 'credit',
+    group: 'money',
+    target: screen('CustomerMoney'),
+    paths: ['/dashboard/mis/customer-money'],
+    keywords: ['mis', 'udhaar', 'udhar', 'credit', 'due', 'owes', 'collection', 'receivable'],
+  },
+  {
+    id: 'vendorMoney',
+    label: 'mis.vendorTitle',
+    icon: 'payment',
+    group: 'money',
+    target: screen('VendorMoney'),
+    paths: ['/dashboard/mis/vendor-money'],
+    keywords: ['mis', 'payable', 'due', 'outstanding', 'supplier', 'paid'],
+  },
+  // Reports
+  {
+    id: 'analytics',
+    label: 'analytics.title',
+    short: 'more.shortReports',
+    icon: 'trend',
+    group: 'reports',
+    target: screen('Analytics'),
+    paths: ['/dashboard/analytics'],
+    keywords: ['report', 'reports', 'sales report', 'profit', 'top products', 'best seller'],
+  },
+  {
+    id: 'stockValue',
+    label: 'mis.stockTitle',
+    icon: 'products',
+    group: 'reports',
+    target: screen('StockValue'),
+    paths: ['/dashboard/mis/stock'],
+    keywords: ['mis', 'report', 'inventory value', 'valuation', 'stock report'],
+  },
+  // Accounts and GST
+  {
+    id: 'books',
+    label: 'books.title',
+    icon: 'credit',
+    group: 'accounts',
+    target: screen('Books'),
+    paths: ['/dashboard/accounting'],
+    keywords: ['accounting', 'accounts', 'profit', 'loss', 'balance'],
+  },
+  {
+    id: 'journal',
+    label: 'books.entries',
+    icon: 'count',
+    group: 'accounts',
+    target: screen('Journal'),
+    paths: ['/dashboard/accounting/journal'],
+    keywords: ['accounting', 'voucher', 'transactions', 'day book'],
+  },
+  {
+    id: 'ledger',
+    label: 'books.ledger',
+    icon: 'document',
+    group: 'accounts',
+    target: screen('Ledger'),
+    paths: ['/dashboard/accounting/ledger'],
+    keywords: ['accounting', 'account', 'statement', 'khata'],
+  },
+  {
+    id: 'trialBalance',
+    label: 'books.trialBalance',
+    icon: 'approved',
+    group: 'accounts',
+    target: screen('TrialBalance'),
+    paths: ['/dashboard/accounting/trial-balance'],
+    keywords: ['accounting', 'debit', 'credit', 'closing'],
+  },
+  {
+    id: 'gst',
+    label: 'gst.title',
+    icon: 'receipt',
+    group: 'accounts',
+    target: screen('GstReturns'),
+    paths: ['/dashboard/taxes'],
+    keywords: ['gst', 'tax', 'gstr', 'gstr1', 'gstr3b', 'filing', 'hsn'],
+  },
+  // Staff: one entry, the hub, for every HR page
+  {
+    id: 'staff',
+    label: 'staff.title',
+    icon: 'staff',
+    group: 'staff',
+    target: screen('StaffHome'),
+    paths: [
+      '/dashboard/hr/attendance',
+      '/dashboard/hr/employees',
+      '/dashboard/hr/leave',
+      '/dashboard/hr/payroll',
+      '/dashboard/hr/advances',
+      '/dashboard/hr/notices',
+      '/dashboard/hr/settings',
+    ],
+    keywords: [
+      'hr',
+      'salary',
+      'salaries',
+      'payslip',
+      'present',
+      'absent',
+      'holiday',
+      'workers',
+      'helper',
+      'today',
+      'requests',
+      'people',
+    ],
+  },
+  // Team and plan: one Team entry for the three web pages that open it
+  {
+    id: 'team',
+    label: 'team.title',
+    icon: 'invite',
+    group: 'team',
+    target: screen('Team'),
+    paths: ['/dashboard/shop-users', '/dashboard/invitations', '/dashboard/join-requests'],
+    keywords: ['invite', 'cashier', 'manager', 'role', 'members', 'login', 'add user'],
+  },
+  {
+    id: 'myInvitations',
+    label: 'myInvites.title',
+    icon: 'mail',
+    group: 'team',
+    target: screen('MyInvitations'),
+    paths: ['/dashboard/my-invitations'],
+    keywords: ['invite', 'join a shop', 'another shop'],
+  },
+  {
+    id: 'myPlan',
+    label: 'plan.title',
+    icon: 'plan',
+    group: 'team',
+    target: screen('MyPlan'),
+    paths: ['/dashboard/plan-status', '/dashboard/plan-payment'],
+    keywords: ['subscription', 'renew', 'upgrade', 'billing', 'recharge', 'pay'],
+  },
+  {
+    id: 'referrals',
+    label: 'referrals.title',
+    icon: 'gift',
+    group: 'team',
+    target: screen('Referrals'),
+    paths: ['/dashboard/referrals'],
+    keywords: ['refer', 'reward', 'earn', 'code', 'friend'],
+  },
+  // Shop
+  {
+    id: 'profile',
+    label: 'account.title',
+    icon: 'person',
+    group: 'shop',
+    target: screen('Profile'),
+    paths: ['/dashboard/shops'],
+    keywords: [
+      'switch shop',
+      'change shop',
+      'theme',
+      'dark',
+      'light',
+      'sign out',
+      'log out',
+      'logout',
+      'account',
+      'version',
+      'settings',
+    ],
+  },
+  {
+    id: 'shopProfile',
+    label: 'profile.title',
+    icon: 'store',
+    group: 'shop',
+    target: screen('ShopProfile'),
+    paths: ['/dashboard/profile'],
+    keywords: ['address', 'gstin', 'shop name', 'logo', 'invoice details', 'settings'],
+  },
+  // Only a Home shortcut: the whole Menu.
+  {
+    id: 'all',
+    label: 'home.shortcutAll',
+    icon: 'more',
+    target: { kind: 'tab', tab: 'More' },
+    paths: [],
+  },
+];
+
+/** The most shortcuts Home shows. */
+export const MAX_SHORTCUTS = 8;
+
+const RETAIL_SHORTCUTS = [
+  'addStock',
+  'history',
+  'customers',
+  'vendors',
+  'staff',
+  'analytics',
+  'returnCustomer',
+  'all',
+];
+const CAFE_SHORTCUTS = [
+  'cafeTables',
+  'cafeSoldOut',
+  'cafeCount',
+  'cafeThrowAway',
+  'addStock',
+  'history',
+  'staff',
+  'all',
+];
+
+/** The shortcuts a shop starts with (entry ids), before the user chooses their own. */
+export function defaultShortcuts(verticalId: string): readonly string[] {
+  return verticalId === 'cafe' ? CAFE_SHORTCUTS : RETAIL_SHORTCUTS;
+}
+
+const PAGE_BY_PATH: ReadonlyMap<string, WebPage> = new Map(WEB_PAGES.map((p) => [p.path, p]));
+
+function pageShown(page: WebPage, verticalId: string, opens: (page: WebPage) => boolean): boolean {
+  if (page.vertical && page.vertical !== verticalId) return false;
+  if (page.notVertical && page.notVertical === verticalId) return false;
+  return opens(page);
+}
+
+/** An entry is offered when the shop has, and the user can open, at least one of its pages. */
+function entryShown(
+  entry: PhoneEntry,
+  verticalId: string,
+  opens: (page: WebPage) => boolean,
+): boolean {
+  if (entry.paths.length === 0) return true;
+  return entry.paths.some((path) => {
+    const page = PAGE_BY_PATH.get(path);
+    return page !== undefined && pageShown(page, verticalId, opens);
+  });
+}
+
+export interface PhoneMenuGroup {
+  id: MenuGroupId;
+  label: StringId;
+  entries: PhoneEntry[];
+}
+
+export interface PhoneMenu {
+  /** The groups that have at least one page, in menu order. */
+  groups: PhoneMenuGroup[];
+  /** Pages that only open the website, for the one "On the computer" group. */
+  computer: WebPage[];
+  /** Every entry the user can open, Menu pages first and then "All": the shortcut choices. */
+  entries: PhoneEntry[];
 }
 
 /**
- * The More menu for a shop of `verticalId`: every web page in the web's groups and order, except
- * the ones a tab already does. A page with a phone screen opens it; the rest open the web (still
- * waiting for its wave, or computer-only). A cafe shop sells on its Orders tab (wave 7), so its
- * Scan and Sell, Dine In and Cafe Sell are not listed. `opens` (wave 4) leaves out pages this user
- * cannot open (a module or plan the server would refuse); without it every page is listed.
+ * The phone's menu for a shop of `verticalId`. `opens` leaves out pages this user cannot open (a
+ * module or plan the server would refuse, `reportAccess.pageOpens`); without it every page of the
+ * shop's vertical is listed.
  */
-export function menuGroups(
+export function phoneMenu(
   verticalId: string,
   opens: (page: WebPage) => boolean = () => true,
-): MenuGroup[] {
-  const groups: MenuGroup[] = [];
-  for (const page of WEB_PAGES) {
-    if (page.vertical && page.vertical !== verticalId) continue;
-    if (page.notVertical && page.notVertical === verticalId) continue;
-    if (!opens(page)) continue;
-    if (page.phone !== undefined) continue;
-    const target: MenuTarget = page.screen
-      ? page.screenParams
-        ? { kind: 'screen', screen: page.screen, params: page.screenParams }
-        : { kind: 'screen', screen: page.screen }
-      : { kind: 'web' };
-    const last = groups[groups.length - 1];
-    const entry = { ...page, target };
-    if (last && last.group === page.group) last.pages.push(entry);
-    else groups.push({ group: page.group, pages: [entry] });
+): PhoneMenu {
+  const entries = PHONE_ENTRIES.filter((entry) => entryShown(entry, verticalId, opens));
+  const groups = MENU_GROUPS.map((group) => ({
+    ...group,
+    entries: entries.filter((entry) => entry.group === group.id),
+  })).filter((group) => group.entries.length > 0);
+  const computer = WEB_PAGES.filter(
+    (page) => page.phone === undefined && !page.screen && pageShown(page, verticalId, opens),
+  );
+  return { groups, computer, entries };
+}
+
+/** The test id of an entry's tile: its first web page, as the old More rows had. */
+export function entryTestId(entry: PhoneEntry): string {
+  return entry.paths.length > 0 ? `more-page-${entry.paths[0]}` : `more-entry-${entry.id}`;
+}
+
+/** The words of a search text: lower case, split on spaces and punctuation. */
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word !== '');
+}
+
+export interface MenuSearch {
+  entries: PhoneEntry[];
+  computer: WebPage[];
+}
+
+/**
+ * The pages of `menu` that match what is typed. Every typed word must start a word of the page's
+ * phone name, its old website name, its group or one of its keywords ("sal" finds Staff through
+ * "salary"; "gst" finds GST returns). Pages whose own name matches come first, then the old
+ * website name, then keywords, then pages that only match through their group ("stock" lists the
+ * Stock group).
+ */
+export function searchMenu(menu: PhoneMenu, query: string): MenuSearch {
+  const typed = words(query);
+  if (typed.length === 0) return { entries: [], computer: [] };
+  const hits = (haystack: string[]) =>
+    typed.every((word) => haystack.some((have) => have.startsWith(word)));
+  const ranked: Array<{ entry: PhoneEntry; rank: number }> = [];
+  for (const group of menu.groups) {
+    for (const entry of group.entries) {
+      const name = words(`${t(entry.label)} ${entry.short ? t(entry.short) : ''}`);
+      const web = entry.paths.flatMap((path) => {
+        const page = PAGE_BY_PATH.get(path);
+        return page ? words(t(page.label)) : [];
+      });
+      const known = [...name, ...web, ...(entry.keywords ?? []).flatMap(words)];
+      if (hits(name)) ranked.push({ entry, rank: 0 });
+      else if (hits([...name, ...web])) ranked.push({ entry, rank: 1 });
+      else if (hits(known)) ranked.push({ entry, rank: 2 });
+      else if (hits([...known, ...words(t(group.label))])) ranked.push({ entry, rank: 3 });
+    }
   }
-  return groups;
+  ranked.sort((a, b) => a.rank - b.rank);
+  return {
+    entries: ranked.map((hit) => hit.entry),
+    computer: menu.computer.filter((page) => hits(words(t(page.label)))),
+  };
 }
 
 /** A shop's vertical can sell on the phone: every one, cafe too since wave 7 (its Orders tab). */

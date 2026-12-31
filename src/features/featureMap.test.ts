@@ -1,17 +1,36 @@
 import { describe, expect, it } from 'vitest';
 
+import { ICON_NAMES } from '../components/Icon';
 import { STRINGS_EN } from '../i18n';
-import { canSellOnPhone, menuGroups, WEB_PAGES, webLink } from './featureMap';
+import {
+  canSellOnPhone,
+  defaultShortcuts,
+  entryTestId,
+  MAX_SHORTCUTS,
+  MENU_GROUPS,
+  PHONE_ENTRIES,
+  phoneMenu,
+  searchMenu,
+  WEB_PAGES,
+  webLink,
+  type WebPage,
+} from './featureMap';
 
-describe('featureMap', () => {
+const paths = (pages: readonly WebPage[]) => pages.map((p) => p.path);
+const entryIds = (vertical: string, opens?: (page: WebPage) => boolean) =>
+  phoneMenu(vertical, opens).entries.map((e) => e.id);
+const found = (vertical: string, query: string) =>
+  searchMenu(phoneMenu(vertical), query).entries.map((e) => e.id);
+
+describe('featureMap: the web menu', () => {
   it('every page has a known label and group, and no path is listed twice', () => {
-    const paths = new Set<string>();
+    const seen = new Set<string>();
     for (const page of WEB_PAGES) {
       expect(STRINGS_EN[page.label], page.path).toBeTruthy();
       expect(STRINGS_EN[page.group], page.path).toBeTruthy();
       expect(page.path.startsWith('/dashboard'), page.path).toBe(true);
-      expect(paths.has(page.path), page.path).toBe(false);
-      paths.add(page.path);
+      expect(seen.has(page.path), page.path).toBe(false);
+      seen.add(page.path);
     }
   });
 
@@ -28,151 +47,213 @@ describe('featureMap', () => {
     ]);
   });
 
-  it('a retail shop sees every page a tab does not do, and no cafe pages', () => {
-    const pages = menuGroups('grocery').flatMap((g) => g.pages.map((p) => p.path));
-    expect(pages).toContain('/dashboard/product-entry');
-    expect(pages).toContain('/dashboard/accounting/journal');
-    expect(pages).not.toContain('/dashboard/scan-sell');
-    expect(pages).not.toContain('/dashboard/credit');
-    expect(pages.some((p) => p.includes('cafe') || p.startsWith('/dashboard/menu'))).toBe(false);
-    expect(pages.length + 5).toBe(WEB_PAGES.filter((p) => !p.vertical).length);
-  });
-
-  it('a cafe shop sells on its Orders tab and sees its other cafe pages (wave 7)', () => {
-    const pages = menuGroups('cafe').flatMap((g) => g.pages);
-    const paths = pages.map((p) => p.path);
-    expect(paths).not.toContain('/dashboard/cafe-orders');
-    expect(paths).not.toContain('/dashboard/menu-sell');
-    expect(paths).not.toContain('/dashboard/scan-sell');
-    const cafe = pages.filter((p) => p.vertical === 'cafe').map((p) => [p.path, p.target]);
-    expect(cafe).toEqual([
-      ['/dashboard/menu', { kind: 'screen', screen: 'CafeSoldOut' }],
-      ['/dashboard/cafe-tables', { kind: 'screen', screen: 'CafeTables' }],
-      ['/dashboard/cafe-recipes', { kind: 'web' }],
-      ['/dashboard/cafe-count', { kind: 'screen', screen: 'CafeCount' }],
-      ['/dashboard/cafe-throw-away', { kind: 'screen', screen: 'CafeThrowAway' }],
-    ]);
-    expect(canSellOnPhone('cafe')).toBe(true);
-    expect(canSellOnPhone('grocery')).toBe(true);
-  });
-
-  it('groups keep the web menu order and never repeat', () => {
-    const groups = menuGroups('grocery').map((g) => g.group);
-    expect(new Set(groups).size).toBe(groups.length);
-  });
-
-  it('wave 1 to 6 pages open phone screens; the rest open the web', () => {
-    const pages = menuGroups('grocery').flatMap((g) => g.pages);
-    const native = pages.filter((p) => p.target.kind === 'screen').map((p) => p.path);
-    expect(native).toEqual([
-      '/dashboard/profile',
-      '/dashboard/product-entry',
-      '/dashboard/entry-estimates',
-      '/dashboard/barcodes',
-      '/dashboard/stock-corrections',
-      '/dashboard/restock',
-      // wave 2
-      '/dashboard/estimates',
-      '/dashboard/history',
-      '/dashboard/pricing',
-      '/dashboard/refund',
-      '/dashboard/vendor-return',
-      // wave 3
-      '/dashboard/customers',
-      '/dashboard/vendors',
-      '/dashboard/reminders',
-      '/dashboard/inventory-alert',
-      // --- wave 4 ---
-      '/dashboard/analytics',
-      '/dashboard/mis/vendor-money',
-      '/dashboard/mis/customer-money',
-      '/dashboard/mis/stock',
-      '/dashboard/accounting',
-      '/dashboard/accounting/journal',
-      '/dashboard/accounting/ledger',
-      '/dashboard/accounting/trial-balance',
-      '/dashboard/taxes',
-      // wave 5: staff
-      '/dashboard/hr/employees',
-      '/dashboard/hr/attendance',
-      '/dashboard/hr/leave',
-      '/dashboard/hr/payroll',
-      '/dashboard/hr/advances',
-      '/dashboard/hr/notices',
-      '/dashboard/hr/settings',
-      // wave 6
-      '/dashboard/invitations',
-      '/dashboard/my-invitations',
-      '/dashboard/join-requests',
-      '/dashboard/shop-users',
-      '/dashboard/plan-status',
-      '/dashboard/plan-payment',
-      '/dashboard/referrals',
-    ]);
-    expect(pages.find((p) => p.path === '/dashboard/join-requests')?.target).toEqual({
-      kind: 'screen',
-      screen: 'Team',
-      params: { start: 'requests' },
-    });
-    expect(pages.find((p) => p.path === '/dashboard/access-control')?.target).toEqual({
-      kind: 'web',
-    });
-    expect(pages.find((p) => p.path === '/dashboard/whatsapp-marketing')?.target).toEqual({
-      kind: 'web',
-    });
-    expect(pages.find((p) => p.path === '/dashboard/accounting/chart-of-accounts')?.target).toEqual(
-      { kind: 'web' },
-    );
-  });
-
-  it('wave 3: Contacts and Reminders & Alerts open their phone screens', () => {
-    const pages = menuGroups('grocery').flatMap((g) => g.pages);
-    const target = (path: string) => pages.find((p) => p.path === path)?.target;
-    expect(target('/dashboard/customers')).toEqual({ kind: 'screen', screen: 'Customers' });
-    expect(target('/dashboard/vendors')).toEqual({ kind: 'screen', screen: 'Vendors' });
-    expect(target('/dashboard/reminders')).toEqual({ kind: 'screen', screen: 'Reminders' });
-    expect(target('/dashboard/inventory-alert')).toEqual({ kind: 'screen', screen: 'LowStock' });
-  });
-
-  it('wave 2: History, returns, Sell Estimate and Pricing open phone screens', () => {
-    const target = (vertical: string, path: string) =>
-      menuGroups(vertical)
-        .flatMap((g) => g.pages)
-        .find((p) => p.path === path)?.target;
-    expect(target('grocery', '/dashboard/history')).toEqual({ kind: 'screen', screen: 'History' });
-    expect(target('grocery', '/dashboard/refund')).toEqual({
-      kind: 'screen',
-      screen: 'ReturnToCustomer',
-    });
-    expect(target('grocery', '/dashboard/vendor-return')).toEqual({
-      kind: 'screen',
-      screen: 'ReturnToVendor',
-    });
-    expect(target('grocery', '/dashboard/estimates')).toEqual({
-      kind: 'screen',
-      screen: 'SellEstimates',
-    });
-    expect(target('grocery', '/dashboard/pricing')).toEqual({ kind: 'screen', screen: 'Pricing' });
-    // The web hides Sell Estimate and Pricing for cafe shops; History stays.
-    expect(target('cafe', '/dashboard/estimates')).toBeUndefined();
-    expect(target('cafe', '/dashboard/pricing')).toBeUndefined();
-    expect(target('cafe', '/dashboard/history')).toBeTruthy();
-  });
-
   it('webLink joins the web address and the path', () => {
     expect(webLink('https://stockkart.co.in/', { path: '/dashboard/taxes' })).toBe(
       'https://stockkart.co.in/dashboard/taxes',
     );
   });
 
-  // --- wave 4: gates ---
-  it('wave 4: a page the user cannot open is left out of the menu', () => {
-    const noTaxes = menuGroups('grocery', (p) => p.module !== 'taxes').flatMap((g) =>
-      g.pages.map((p) => p.path),
-    );
-    expect(noTaxes).not.toContain('/dashboard/taxes');
-    expect(noTaxes).toContain('/dashboard/accounting');
-    const gated = WEB_PAGES.filter((p) => p.planFeature === 'ACCOUNTING').map((p) => p.path);
-    expect(gated.every((p) => p.startsWith('/dashboard/accounting'))).toBe(true);
+  it('every vertical sells on the phone', () => {
+    expect(canSellOnPhone('cafe')).toBe(true);
+    expect(canSellOnPhone('grocery')).toBe(true);
+  });
+});
+
+describe('featureMap: the phone menu', () => {
+  it('every entry has a name, a known icon and group, and a unique id', () => {
+    const ids = new Set<string>();
+    const groups = new Set(MENU_GROUPS.map((g) => g.id));
+    for (const entry of PHONE_ENTRIES) {
+      expect(STRINGS_EN[entry.label], entry.id).toBeTruthy();
+      if (entry.short) expect(STRINGS_EN[entry.short], entry.id).toBeTruthy();
+      expect(ICON_NAMES, entry.id).toContain(entry.icon);
+      if (entry.group) expect(groups.has(entry.group), entry.id).toBe(true);
+      expect(ids.has(entry.id), entry.id).toBe(false);
+      ids.add(entry.id);
+      for (const word of entry.keywords ?? []) expect(word, entry.id).toBe(word.toLowerCase());
+    }
+    for (const group of MENU_GROUPS) expect(STRINGS_EN[group.label], group.id).toBeTruthy();
+  });
+
+  it('every web page is a tab, one phone entry, or a page that stays on the computer', () => {
+    const owner = new Map<string, string>();
+    for (const entry of PHONE_ENTRIES) {
+      for (const path of entry.paths) {
+        expect(owner.has(path), `${path} is in two entries`).toBe(false);
+        owner.set(path, entry.id);
+      }
+    }
+    const known = new Set(WEB_PAGES.map((p) => p.path));
+    for (const path of owner.keys()) expect(known.has(path), path).toBe(true);
+    for (const page of WEB_PAGES) {
+      if (page.screen) expect(owner.has(page.path), `${page.path} has no entry`).toBe(true);
+      else if (!page.phone) expect(owner.has(page.path), page.path).toBe(false);
+    }
+  });
+
+  it('an entry for one web page opens that page’s screen', () => {
+    const byPath = new Map(WEB_PAGES.map((p) => [p.path, p]));
+    for (const entry of PHONE_ENTRIES) {
+      if (entry.paths.length !== 1 || entry.target.kind !== 'screen') continue;
+      const page = byPath.get(entry.paths[0]);
+      if (page?.screen) expect(entry.target.screen, entry.id).toBe(page.screen);
+    }
+  });
+
+  it('labels are the screens’ own titles, not the website’s menu names (audit S7)', () => {
+    const label = (id: string) => {
+      const entry = PHONE_ENTRIES.find((e) => e.id === id);
+      return entry ? STRINGS_EN[entry.label] : undefined;
+    };
+    expect(label('addStock')).toBe('Add stock');
+    expect(label('lowStock')).toBe('Low stock');
+    expect(label('journal')).toBe('Entries');
+    expect(label('gst')).toBe('GST returns');
+    expect(label('team')).toBe('Team');
+    expect(label('staff')).toBe('Staff');
+  });
+
+  it('a retail shop gets the phone groups in order, one Staff and one Team entry', () => {
+    const menu = phoneMenu('grocery');
+    expect(menu.groups.map((g) => g.id)).toEqual([
+      'stock',
+      'sales',
+      'people',
+      'money',
+      'reports',
+      'accounts',
+      'staff',
+      'team',
+      'shop',
+    ]);
+    expect(menu.groups.find((g) => g.id === 'staff')?.entries.map((e) => e.id)).toEqual(['staff']);
+    expect(menu.groups.find((g) => g.id === 'team')?.entries.map((e) => e.id)).toEqual([
+      'team',
+      'myInvitations',
+      'myPlan',
+      'referrals',
+    ]);
+    expect(menu.groups.find((g) => g.id === 'shop')?.entries.map((e) => e.id)).toEqual([
+      'profile',
+      'shopProfile',
+    ]);
+    // "All" is a shortcut only: offered in the chooser, not drawn in the Menu.
+    expect(menu.entries.map((e) => e.id)).toContain('all');
+    expect(menu.groups.flatMap((g) => g.entries).some((e) => e.id === 'all')).toBe(false);
+  });
+
+  it('pages that only open the website are one separate list', () => {
+    expect(paths(phoneMenu('grocery').computer)).toEqual([
+      '/dashboard/accounting/vendors',
+      '/dashboard/accounting/customers',
+      '/dashboard/accounting/chart-of-accounts',
+      '/dashboard/access-control',
+      '/dashboard/whatsapp-marketing',
+    ]);
+    expect(paths(phoneMenu('cafe').computer)).toContain('/dashboard/cafe-recipes');
+  });
+
+  it('a cafe shop gets its cafe group first and no Sell estimates or Pricing (wave 7)', () => {
+    const menu = phoneMenu('cafe');
+    expect(menu.groups[0].id).toBe('cafe');
+    expect(menu.groups[0].entries.map((e) => [e.id, e.target])).toEqual([
+      ['cafeTables', { kind: 'screen', screen: 'CafeTables' }],
+      ['cafeSoldOut', { kind: 'screen', screen: 'CafeSoldOut' }],
+      ['cafeCount', { kind: 'screen', screen: 'CafeCount' }],
+      ['cafeThrowAway', { kind: 'screen', screen: 'CafeThrowAway' }],
+    ]);
+    const ids = entryIds('cafe');
+    expect(ids).not.toContain('sellEstimates');
+    expect(ids).not.toContain('pricing');
+    expect(ids).toContain('history');
+    expect(entryIds('grocery').some((id) => id.startsWith('cafe'))).toBe(false);
+    expect(entryIds('grocery')).toContain('pricing');
+  });
+
+  it('wave 4: a page the user cannot open is left out', () => {
+    const ids = entryIds('grocery', (p) => p.module !== 'taxes' && p.module !== 'analytics');
+    expect(ids).not.toContain('gst');
+    expect(ids).not.toContain('analytics');
+    expect(ids).toContain('books');
+    const noBooks = phoneMenu('grocery', (p) => p.planFeature !== 'ACCOUNTING');
+    expect(noBooks.groups.find((g) => g.id === 'accounts')?.entries.map((e) => e.id)).toEqual([
+      'gst',
+    ]);
+    expect(paths(noBooks.computer)).not.toContain('/dashboard/accounting/chart-of-accounts');
+  });
+
+  it('an entry’s test id is its first web page, as the old More rows had', () => {
+    const id = (entry: string) => entryTestId(PHONE_ENTRIES.find((e) => e.id === entry)!);
+    expect(id('addStock')).toBe('more-page-/dashboard/product-entry');
+    expect(id('team')).toBe('more-page-/dashboard/shop-users');
+    expect(id('myPlan')).toBe('more-page-/dashboard/plan-status');
+    expect(id('staff')).toBe('more-page-/dashboard/hr/attendance');
+    expect(id('all')).toBe('more-entry-all');
+  });
+
+  it('the usual shortcuts exist for the shop’s vertical and fit Home', () => {
+    for (const vertical of ['grocery', 'cafe']) {
+      const usual = defaultShortcuts(vertical);
+      const ids = entryIds(vertical);
+      expect(usual.length).toBe(MAX_SHORTCUTS);
+      for (const id of usual) expect(ids, `${vertical} ${id}`).toContain(id);
+      expect(usual[usual.length - 1]).toBe('all');
+    }
+    expect(defaultShortcuts('grocery').slice(0, 3)).toEqual(['addStock', 'history', 'customers']);
+    expect(defaultShortcuts('cafe').slice(0, 4)).toEqual([
+      'cafeTables',
+      'cafeSoldOut',
+      'cafeCount',
+      'cafeThrowAway',
+    ]);
+  });
+});
+
+describe('featureMap: search', () => {
+  it('finds a page by its phone name, from the start of any word', () => {
+    expect(found('grocery', 'add')[0]).toBe('addStock');
+    expect(found('grocery', 'low st')).toEqual(['lowStock']);
+    expect(found('grocery', 'GST')[0]).toBe('gst');
+    expect(found('grocery', '  ')).toEqual([]);
+    expect(found('grocery', 'zzzqq')).toEqual([]);
+  });
+
+  it('finds a page by its old website name', () => {
+    expect(found('grocery', 'product entry')).toEqual(['addStock']);
+    expect(found('grocery', 'inventory alert')).toEqual(['lowStock']);
+    expect(found('grocery', 'journal')).toEqual(['journal']);
+    expect(found('grocery', 'taxes')).toEqual(['gst']);
+    expect(found('grocery', 'shop users')).toEqual(['team']);
+    expect(found('grocery', 'payroll')).toEqual(['staff']);
+    expect(found('grocery', 'attendance')).toEqual(['staff']);
+  });
+
+  it('finds a page by everyday words', () => {
+    expect(found('grocery', 'purchase')).toContain('addStock');
+    expect(found('grocery', 'bill')).toEqual(expect.arrayContaining(['addStock', 'history']));
+    expect(found('grocery', 'salary')).toEqual(['staff']);
+    expect(found('grocery', 'supplier')).toContain('vendors');
+    expect(found('grocery', 'sign out')).toEqual(['profile']);
+    expect(found('grocery', 'dark')).toEqual(['profile']);
+    expect(found('cafe', 'waste')).toEqual(['cafeThrowAway']);
+    expect(found('cafe', 'menu')).toContain('cafeSoldOut');
+  });
+
+  it('a page whose own name matches comes before a keyword match', () => {
+    const hits = found('grocery', 'stock');
+    expect(hits.slice(0, 4).sort()).toEqual(['addStock', 'corrections', 'lowStock', 'stockValue']);
+    expect(hits.indexOf('barcodes')).toBeGreaterThan(3);
+  });
+
+  it('only searches what the user can open, and lists matching computer pages apart', () => {
+    const menu = phoneMenu('grocery', (p) => p.module !== 'taxes');
+    expect(searchMenu(menu, 'gst').entries.map((e) => e.id)).not.toContain('gst');
+    expect(paths(searchMenu(phoneMenu('grocery'), 'whatsapp').computer)).toEqual([
+      '/dashboard/whatsapp-marketing',
+    ]);
+    expect(searchMenu(phoneMenu('grocery'), 'chart').entries.map((e) => e.id)).toEqual([]);
+    expect(paths(searchMenu(phoneMenu('grocery'), 'chart').computer)).toEqual([
+      '/dashboard/accounting/chart-of-accounts',
+    ]);
   });
 });

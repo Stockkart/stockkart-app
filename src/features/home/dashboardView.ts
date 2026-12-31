@@ -4,11 +4,14 @@
  * - the change from yesterday is "↑ 12% from yesterday", "↓ 5% …" or "Same as yesterday"; with no
  *   sales yesterday there is no percentage to give, so no line;
  * - the seven bars are the server's last 7 days in order, labelled by weekday, today highlighted;
+ *   each day also carries the line shown when it is tapped ("Thu, 31 Dec · ₹ 1,504.00 · 9 bills");
  * - low stock lists the server's items as sent (it already sorts them).
  */
 import type { DashboardResponse } from '../../api/contracts';
-import { t, type StringId } from '../../i18n';
+import { t, tn, type StringId } from '../../i18n';
+import { dayShortText } from '../../lib/dateText';
 import { count, rupees } from '../../lib/money';
+import { dotJoin, nb } from '../../lib/text';
 
 const WEEKDAYS: readonly StringId[] = [
   'day.sun',
@@ -20,13 +23,24 @@ const WEEKDAYS: readonly StringId[] = [
   'day.sat',
 ];
 
+export interface WeekDay {
+  key: string;
+  /** Under the bar ("Thu"). */
+  label: string;
+  value: number;
+  /** Today, the last day. */
+  highlight: boolean;
+  /** What the chart says when this day is chosen: day, amount, bills. */
+  detail: string;
+}
+
 export interface DashboardView {
   salesToday: string;
   billsToday: string;
   averageBill: string;
   /** Null when there is nothing to compare with. */
   change: { text: string; tone: 'success' | 'danger' | 'neutral' } | null;
-  week: Array<{ key: string; label: string; value: number; highlight: boolean }>;
+  week: WeekDay[];
   /** TalkBack text for the chart: every day's amount. */
   weekSummary: string;
   lowStock: Array<{ id: string; name: string; line: string }>;
@@ -60,12 +74,23 @@ export function dashboardView(data: DashboardResponse): DashboardView {
   const metrics = data.keyMetrics;
   const revenue = data.revenueBreakdown;
   const days = data.salesTrend?.last7Days ?? [];
-  const week = days.map((d, i) => ({
-    key: d.date,
-    label: weekdayOf(d.date),
-    value: Number(d.revenue) || 0,
-    highlight: i === days.length - 1,
-  }));
+  const week = days.map((d, i): WeekDay => {
+    const label = weekdayOf(d.date);
+    const value = Number(d.revenue) || 0;
+    const today = i === days.length - 1;
+    const date = dayShortText(d.date);
+    return {
+      key: d.date,
+      label,
+      value,
+      highlight: today,
+      detail: dotJoin(
+        today ? t('home.today') : date ? t('home.chartDay', { day: label, date }) : label,
+        rupees(value),
+        nb(tn('home.chartBills', Number(d.orderCount) || 0)),
+      ),
+    };
+  });
   const lowStock = (data.lowStockItems ?? []).map((item) => ({
     id: item.inventoryId,
     name: item.name ?? t('common.unnamed'),
@@ -84,4 +109,14 @@ export function dashboardView(data: DashboardResponse): DashboardView {
     lowStock,
     lowStockCount: metrics?.lowStockItemsCount ?? lowStock.length,
   };
+}
+
+/** The smallest bar of a day that sold something, so a small day is still seen. */
+const MIN_BAR = 4;
+
+/** Bar heights in a chart `height` dp tall: the best day is full height, a day of nothing is 0. */
+export function weekBarHeights(values: readonly number[], height: number): number[] {
+  const clean = values.map((v) => (Number.isFinite(v) && v > 0 ? v : 0));
+  const max = Math.max(0, ...clean);
+  return clean.map((v) => (v === 0 ? 0 : Math.max(MIN_BAR, Math.round((v / max) * height))));
 }

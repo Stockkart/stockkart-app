@@ -27,6 +27,7 @@ export type TabParams = {
   Sell: { query?: string; nonce?: number } | undefined;
   Products: undefined;
   Credit: undefined;
+  /** The Menu tab (every other page, with search). The route keeps its first name. */
   More: undefined;
 };
 
@@ -75,6 +76,10 @@ export type RootParams = {
   Referrals: undefined;
   ShopProfile: undefined;
   EditShopProfile: undefined;
+  /** Account actions: switch shop, theme, sign out (from Home's icon and the Menu). */
+  Profile: undefined;
+  /** The chooser for Home's shortcuts. */
+  EditShortcuts: undefined;
 
   // --- wave 2: sales ---
   History: undefined;

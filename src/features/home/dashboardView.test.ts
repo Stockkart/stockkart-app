@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { DashboardResponse } from '../../api/contracts';
-import { changeLine, dashboardView, weekdayOf } from './dashboardView';
+import { changeLine, dashboardView, weekBarHeights, weekdayOf } from './dashboardView';
 
 /** The answer the throwaway stack gave on 31 Dec 2026, cut down. */
 const DASHBOARD: DashboardResponse = {
@@ -71,6 +71,9 @@ describe('dashboardView', () => {
       false,
       true,
     ]);
+    expect(view.week[0].detail).toBe('Fri, 25\u00a0Dec\u00a0· ₹\u00a0844.00\u00a0· 5\u00a0bills');
+    expect(view.week[5].detail).toBe('Wed, 30\u00a0Dec\u00a0· ₹\u00a027.00\u00a0· 1\u00a0bill');
+    expect(view.week[6].detail).toBe('Today\u00a0· ₹\u00a0686.00\u00a0· 4\u00a0bills');
     expect(view.weekSummary.startsWith('Fri ₹\u00a0844.00, Sat ₹\u00a01,175.00')).toBe(true);
   });
 
@@ -105,5 +108,18 @@ describe('changeLine', () => {
 
   it('weekdayOf keeps text it cannot read', () => {
     expect(weekdayOf('yesterday')).toBe('yesterday');
+  });
+});
+
+describe('weekBarHeights', () => {
+  it('the best day is full height and the others in proportion', () => {
+    expect(weekBarHeights([50, 100, 25], 96)).toEqual([48, 96, 24]);
+  });
+
+  it('a day with nothing sold has no bar; a small day is still seen', () => {
+    expect(weekBarHeights([0, 0, 3430], 96)).toEqual([0, 0, 96]);
+    expect(weekBarHeights([1, 10000], 96)).toEqual([4, 96]);
+    expect(weekBarHeights([0, 0], 96)).toEqual([0, 0]);
+    expect(weekBarHeights([Number.NaN, -5, 10], 96)).toEqual([0, 0, 96]);
   });
 });

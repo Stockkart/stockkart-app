@@ -33,6 +33,7 @@ import { TrialBalanceScreen } from '../features/reports/TrialBalanceScreen';
 import { CreditDetailScreen } from '../features/credit/CreditDetailScreen';
 import { CreditScreen } from '../features/credit/CreditScreen';
 import { RecordPaymentScreen } from '../features/credit/RecordPaymentScreen';
+import { EditShortcutsScreen } from '../features/home/EditShortcutsScreen';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { MoreScreen } from '../features/more/MoreScreen';
 import { ProductDetailScreen } from '../features/products/ProductDetailScreen';
@@ -75,6 +76,7 @@ import { MyPlanScreen } from '../features/plan/MyPlanScreen';
 import { PlanExpiredSheet } from '../features/plan/PlanExpiredSheet';
 import { PlanFeaturesScreen } from '../features/plan/PlanFeaturesScreen';
 import { EditShopProfileScreen } from '../features/profile/EditShopProfileScreen';
+import { ProfileScreen } from '../features/profile/ProfileScreen';
 import { ShopProfileScreen } from '../features/profile/ShopProfileScreen';
 import { ReferralsScreen } from '../features/referrals/ReferralsScreen';
 import { InviteScreen } from '../features/team/InviteScreen';
@@ -240,6 +242,8 @@ export function RootNavigator() {
               <Stack.Screen name="Referrals" component={ReferralsScreen} />
               <Stack.Screen name="ShopProfile" component={ShopProfileScreen} />
               <Stack.Screen name="EditShopProfile" component={EditShopProfileScreen} />
+              <Stack.Screen name="Profile" component={ProfileScreen} />
+              <Stack.Screen name="EditShortcuts" component={EditShortcutsScreen} />
               {/* --- wave 2: sales --- */}
               <Stack.Screen name="History" component={HistoryScreen} />
               <Stack.Screen name="ReturnToCustomer" component={ReturnToCustomerScreen} />
