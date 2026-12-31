@@ -43,6 +43,12 @@ const SCREEN_ICON: Record<PhoneScreen, IconName> = {
   MyPlan: 'plan',
   Referrals: 'gift',
   ShopProfile: 'store',
+  // --- wave 2: sales ---
+  History: 'history',
+  ReturnToCustomer: 'returns',
+  ReturnToVendor: 'returns',
+  SellEstimates: 'document',
+  Pricing: 'price',
 };
 
 const THEMES: readonly Choice<ThemeOverride>[] = [

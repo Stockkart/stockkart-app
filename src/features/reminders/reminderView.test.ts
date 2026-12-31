@@ -148,7 +148,13 @@ describe('low stock', () => {
       canSetThreshold({
         role: 'MANAGER',
         owner: false,
-        productSearch: { canView: true, canEdit: true, editMode: 'FULL_EDIT' },
+        productSearch: {
+          canView: true,
+          canEdit: true,
+          editMode: 'FULL_EDIT',
+          canEditAll: true,
+          editableFields: [],
+        },
       }),
     ).toBe(true);
     const limited = {
@@ -158,6 +164,7 @@ describe('low stock', () => {
         canView: true,
         canEdit: true,
         editMode: 'PERMISSION_BASED' as const,
+        canEditAll: false,
         editableFields: ['priceToRetail'],
       },
     };

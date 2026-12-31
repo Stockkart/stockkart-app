@@ -174,6 +174,31 @@ export function fakeClient(overrides: Partial<Record<keyof ShopClient, unknown>>
     }),
     activeShop: never,
     updateActiveShop: never,
+    // --- wave 2: sales ---
+    invoiceSettings: async () => ({ defaultPrinterType: 'NORMAL' }),
+    sales: async () => ({ purchases: [], page: 1, limit: 20, total: 0, totalPages: 0 }),
+    vendorBills: async () => ({
+      invoices: [],
+      page: { page: 0, size: 20, totalItems: 0, totalPages: 0 },
+    }),
+    vendorBill: never,
+    lotsByIds: async () => [],
+    customerReturns: async () => ({ refunds: [], page: 1, limit: 20, total: 0, totalPages: 0 }),
+    returnToCustomer: never,
+    creditNotePdf: (id: string) => ({ url: `https://api.test/refund/${id}/pdf`, headers: {} }),
+    vendorReturns: async () => ({ returns: [], page: 1, limit: 20, total: 0, totalPages: 0 }),
+    returnToVendor: never,
+    debitNotePdf: (id: string) => ({
+      url: `https://api.test/vendor-purchase-returns/${id}/pdf`,
+      headers: {},
+    }),
+    sellEstimates: async () => ({ estimates: [], page: 0, size: 20, total: 0, totalPages: 0 }),
+    sellEstimate: never,
+    createSellEstimate: never,
+    lockSellEstimate: never,
+    convertSellEstimate: never,
+    discardSellEstimate: async () => undefined,
+    updatePrices: never,
     ...overrides,
   };
   const client = {} as Record<string, unknown>;

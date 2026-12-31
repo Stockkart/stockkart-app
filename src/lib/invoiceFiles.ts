@@ -17,18 +17,25 @@ export interface InvoiceFileSystem {
   clear(): Promise<void>;
 }
 
+/** What the PDF is: the file name starts with it (`CreditNote-CN-12.pdf`). */
+export type PdfKind = 'Invoice' | 'CreditNote' | 'DebitNote' | 'Estimate';
+
 export interface InvoiceFiles {
-  share(source: { url: string; headers: Record<string, string> }, invoiceNo: string): Promise<void>;
+  share(
+    source: { url: string; headers: Record<string, string> },
+    invoiceNo: string,
+    kind?: PdfKind,
+  ): Promise<void>;
   clear(): Promise<void>;
 }
 
 /** `Invoice-INV-0042.pdf`: letters, digits, `-` and `_` only. */
-export function invoiceFileName(invoiceNo: string): string {
+export function invoiceFileName(invoiceNo: string, kind: PdfKind = 'Invoice'): string {
   const safe = invoiceNo
     .trim()
     .replace(/[^A-Za-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `Invoice-${safe || 'bill'}.pdf`;
+  return `${kind}-${safe || 'bill'}.pdf`;
 }
 
 /** The native download's "not signed in" answer. */
@@ -39,8 +46,8 @@ export function isUnauthorizedDownload(error: unknown): boolean {
 
 export function invoiceFilesOver(fs: InvoiceFileSystem): InvoiceFiles {
   return {
-    async share(source, invoiceNo) {
-      const name = invoiceFileName(invoiceNo);
+    async share(source, invoiceNo, kind) {
+      const name = invoiceFileName(invoiceNo, kind);
       const uri = await fs.download(source.url, source.headers, name);
       await fs.share(uri, name);
     },

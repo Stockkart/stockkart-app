@@ -29,7 +29,13 @@ export type PhoneScreen =
   | 'MyInvitations'
   | 'MyPlan'
   | 'Referrals'
-  | 'ShopProfile';
+  | 'ShopProfile'
+  // --- wave 2: sales ---
+  | 'History'
+  | 'ReturnToCustomer'
+  | 'ReturnToVendor'
+  | 'SellEstimates'
+  | 'Pricing';
 
 export interface WebPage {
   /** The web route, opened as `<WEB_URL><path>`. */
@@ -47,6 +53,8 @@ export interface WebPage {
   computerOnly?: boolean;
   /** Only shops of this vertical have the page (cafe pages). */
   vertical?: 'cafe';
+  /** Shops of this vertical do not have the page (the web hides it for menu-billing shops). */
+  notVertical?: 'cafe';
 }
 
 export const WEB_PAGES: readonly WebPage[] = [
@@ -92,12 +100,35 @@ export const WEB_PAGES: readonly WebPage[] = [
     screen: 'StockCorrections',
   },
   { path: '/dashboard/restock', label: 'web.restock', group: 'webGroup.sales', screen: 'Restock' },
-  { path: '/dashboard/estimates', label: 'web.sellEstimate', group: 'webGroup.sales' },
-  { path: '/dashboard/history', label: 'web.history', group: 'webGroup.sales' },
-  { path: '/dashboard/pricing', label: 'web.pricing', group: 'webGroup.sales' },
+  // wave 2: sales (Sell Estimate and Pricing are hidden for cafe shops, `capabilityNav.ts`)
+  {
+    path: '/dashboard/estimates',
+    label: 'web.sellEstimate',
+    group: 'webGroup.sales',
+    screen: 'SellEstimates',
+    notVertical: 'cafe',
+  },
+  { path: '/dashboard/history', label: 'web.history', group: 'webGroup.sales', screen: 'History' },
+  {
+    path: '/dashboard/pricing',
+    label: 'web.pricing',
+    group: 'webGroup.sales',
+    screen: 'Pricing',
+    notVertical: 'cafe',
+  },
   // Returns
-  { path: '/dashboard/refund', label: 'web.returnToCustomer', group: 'webGroup.returns' },
-  { path: '/dashboard/vendor-return', label: 'web.returnToVendor', group: 'webGroup.returns' },
+  {
+    path: '/dashboard/refund',
+    label: 'web.returnToCustomer',
+    group: 'webGroup.returns',
+    screen: 'ReturnToCustomer',
+  },
+  {
+    path: '/dashboard/vendor-return',
+    label: 'web.returnToVendor',
+    group: 'webGroup.returns',
+    screen: 'ReturnToVendor',
+  },
   // Credit
   { path: '/dashboard/credit', label: 'web.credit', group: 'webGroup.credit', phone: 'Credit' },
   // Contacts
@@ -263,6 +294,7 @@ export function menuGroups(verticalId: string): MenuGroup[] {
   const groups: MenuGroup[] = [];
   for (const page of WEB_PAGES) {
     if (page.vertical && page.vertical !== verticalId) continue;
+    if (page.notVertical && page.notVertical === verticalId) continue;
     const onTab = page.phone !== undefined && !(isCafe && page.phone === 'Sell');
     if (onTab) continue;
     const target: MenuTarget = page.screen

@@ -10,9 +10,14 @@ import type {
   CreditAccount,
   CustomerFull,
   InventoryItem,
+  LotDetail,
   ReminderRow,
+  SaleSummary,
+  VendorBill,
+  VendorBillSummary,
   VendorFull,
 } from '../api/contracts';
+import type { CountBill } from '../features/sales/countBill';
 
 export type TabParams = {
   Home: undefined;
@@ -54,7 +59,8 @@ export type RootParams = {
   StockLine: { key: string };
   VendorPicker: undefined;
   EntryEstimates: undefined;
-  StockCorrections: undefined;
+  /** From a purchase bill's "Count this bill": its batches start on the count list. */
+  StockCorrections: { bill?: CountBill } | undefined;
   Barcodes: undefined;
   Restock: undefined;
   // --- wave 6: team, plan and profile ---
@@ -67,6 +73,28 @@ export type RootParams = {
   Referrals: undefined;
   ShopProfile: undefined;
   EditShopProfile: undefined;
+
+  // --- wave 2: sales ---
+  History: undefined;
+  /** History on Sales, to pick the bill a customer is returning from. */
+  ReturnToCustomer: undefined;
+  /** History on Purchases, to pick the bill going back to the supplier. */
+  ReturnToVendor: undefined;
+  SaleDetail: { sale: SaleSummary };
+  CustomerReturn: { sale: SaleSummary };
+  VendorBill: { id: string; summary?: VendorBillSummary };
+  VendorReturn: { bill: VendorBill; lots: LotDetail[] };
+  ReturnDone: {
+    kind: 'customer' | 'vendor';
+    id: string;
+    number: string | null;
+    amount: number;
+  };
+  SellEstimates: undefined;
+  EstimateDetail: { id: string };
+  EstimateEdit: { id: string };
+  Pricing: undefined;
+  PriceEdit: { item: InventoryItem };
 };
 
 export type RootNavigation = NativeStackNavigationProp<RootParams>;

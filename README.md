@@ -20,6 +20,21 @@ leaves setup, bulk entry and reports to the web app.
 | More → Referrals & Wallet | Referral code with Share invite link, rewards, wallet balance and activity                                                                                 | `/referrals/me`, `/referrals/rewards`, `/plans/shop/wallet`            |
 | More → Profile            | Shop details; the owner edits tagline and address                                                                                                          | `GET` / `PATCH /shops/active-shop`                                     |
 
+More lists the whole web menu. These pages open phone screens; the rest still open the website.
+
+| From More                                                                 | What it does                                                                                                                  | API                                                                                     |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Add stock, Entry estimates, Stock corrections, Barcodes, Restock (wave 1) | Product entry with vendor bills, drafts, shelf counts, barcode pool, what to buy                                              | `/inventory/bulk`, `/stock-entry-estimates`, `/inventory-corrections`, …                |
+| History (wave 2)                                                          | Sales by day and invoice/customer, purchase bills, customer and supplier returns; a sale shares its invoice PDF               | `/purchases/search`, `/vendor-purchase-invoices`, `/refund`, `/vendor-purchase-returns` |
+| Return to customer (wave 2)                                               | Pick a paid bill, choose items (whole units, minus earlier returns), Cash / UPI / Credit; share the credit note               | `POST /refund`, `/refund/{id}/pdf`                                                      |
+| Return to vendor (wave 2)                                                 | Pick a purchase bill, choose items (capped at what is on hand), Cash / UPI / Credit; share the debit note                     | `POST /vendor-purchase-returns`, `/inventory/by-ids`                                    |
+| Count this bill (wave 2)                                                  | From a purchase bill: its batches go onto Stock corrections, and the count names the bill                                     | `POST /inventory-corrections`                                                           |
+| Sell Estimate (wave 2)                                                    | Open / Locked / Converted list, new estimate, add items like Sell, lock, share PDF, turn into a bill paid on Sell, throw away | `/estimates`, `/cart/upsert`, `/invoices/{id}/pdf`                                      |
+| Pricing (wave 2)                                                          | Every batch's selling price and MRP; change PTR, MRP or cost where the user's product-edit access allows                      | `/inventory/search`, `PUT /inventory/{id}`                                              |
+
+Invoices, credit notes, debit notes and estimates are shared in the shop's A4 or 3-inch layout
+(`printerType` is always sent, so a dot-matrix default never reaches the phone).
+
 Product decisions and the full requirements: `.kiro/specs/shop-app/` in the StockKart workspace
 (outside this repository).
 
@@ -38,7 +53,7 @@ src/config.ts                EXPO_PUBLIC_* values, checked at load
 src/api/                     transport (fetch → value or one of three errors), shopClient (every call), contracts (types copied from the web)
 src/state/                   sessionStore (secure store), sessionController (sign in → shop → ready)
 src/app/                     services context (deps.ts builds the real ones), the shop's bill
-src/features/                one folder per tab: auth, home, sell, products, credit, more; featureMap.ts
+src/features/                one folder per tab: auth, home, sell, products, credit, more; stock (wave 1), sales (wave 2); featureMap.ts
 src/navigation/              routes and the navigator
 src/components/              the component kit (most of it from the Team app)
 src/theme/                   tokens (web brand colours), type scale, theme provider, haptics
@@ -79,9 +94,11 @@ pnpm prebuild:android && pnpm android   # a device build (Expo Go cannot run the
 ## Not in this version
 
 Push notifications (reminders ring in the web app's bell, not on the phone), offline billing, split
-payments, price or discount changes on a bill line, cafe billing, returns, history. In Contacts: the
-online GSTIN lookup, a vendor's business type, and hand-entered vendor charges or write-offs stay on
-the computer. In Team and plan: paying inside the app (the web's payment page opens in
-the browser), changing a member's role or removing a member, Access control, WhatsApp Marketing
-(the web page is a preview with no send), and the Profile tabs other than Shop stay on the
-computer. See the spec's decisions for why.
+payments, price or discount changes on a bill line, cafe billing. From wave 2: split (mixed) refunds,
+a return amount before Confirm (the API has no preview), rate tiers / default rate / GST / sale
+discount edits in Pricing, bulk price update, dot-matrix printing, amending a vendor bill, camera
+scan inside the sell-estimate editor. In Contacts: the online GSTIN lookup, a vendor's business
+type, and hand-entered vendor charges or write-offs. In Team and plan: paying inside the app (the
+web's payment page opens in the browser), changing a member's role or removing a member, Access
+control, WhatsApp Marketing (the web page is a preview with no send), and the Profile tabs other
+than Shop. These stay on the computer; see the spec's decisions for why.

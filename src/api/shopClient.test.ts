@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createShopClient, SEARCH_PAGE_SIZE } from './shopClient';
-import { NotAuthenticated, type Transport } from './transport';
+import { NotAuthenticated, ServerRefusal, type Transport } from './transport';
 
 interface Sent {
   method: string;
@@ -148,5 +148,88 @@ describe('shopClient', () => {
       data: [{ shopId: 's', shopName: 'S', role: 'OWNER', relationship: 'OWNER' }],
     }));
     await expect(client.myShops()).resolves.toHaveLength(1);
+  });
+});
+
+describe('shopClient wave 2: sales', () => {
+  it('a PDF can ask for a layout, so a dot-matrix default never reaches the phone', () => {
+    const { client } = setup();
+    expect(client.invoicePdf('p1', 'THERMAL_3INCH').url).toBe(
+      'https://api.test/api/v1/invoices/p1/pdf?printerType=THERMAL_3INCH',
+    );
+    expect(client.creditNotePdf('r1', 'NORMAL').url).toBe(
+      'https://api.test/api/v1/refund/r1/pdf?printerType=NORMAL',
+    );
+    expect(client.debitNotePdf('d 1', 'NORMAL').url).toBe(
+      'https://api.test/api/v1/vendor-purchase-returns/d%201/pdf?printerType=NORMAL',
+    );
+  });
+
+  it('sales search is 1-based, skips empty filters and strips regex characters', async () => {
+    const { client, sent } = setup(() => ({ purchases: [] }));
+    await client.sales({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      invoiceNo: 'INV-1(2',
+      customer: ' ',
+    });
+    expect(sent[0].url).toBe(
+      'https://api.test/api/v1/purchases/search?page=1&limit=20&from=2026-12-01&to=2026-12-31&invoiceNo=INV-1%202',
+    );
+  });
+
+  it('vendor bills are 0-based with an escaped text; returns lists are 1-based', async () => {
+    const { client, sent } = setup(() => ({}));
+    await client.vendorBills('a.*b', 2);
+    await client.customerReturns({ invoiceNo: ' INV-9 ' });
+    await client.vendorReturns(3);
+    expect(sent.map((s) => s.url)).toEqual([
+      'https://api.test/api/v1/vendor-purchase-invoices?page=2&size=20&q=a%20b',
+      'https://api.test/api/v1/refund?page=1&limit=20&invoiceNo=INV-9',
+      'https://api.test/api/v1/vendor-purchase-returns?page=3&limit=20',
+    ]);
+  });
+
+  it('lots by ids tags each answer with its batch id; a short answer is read one by one', async () => {
+    const { client, sent } = setup(() => [{ lotId: 'bill' }, { lotId: 'bill' }]);
+    await expect(client.lotsByIds([])).resolves.toEqual([]);
+    await expect(client.lotsByIds(['a', 'b', 'a'])).resolves.toEqual([
+      { lotId: 'bill', inventoryId: 'a' },
+      { lotId: 'bill', inventoryId: 'b' },
+    ]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ method: 'POST', body: { inventoryIds: ['a', 'b'] } });
+
+    const short = setup((call) =>
+      call.method === 'POST'
+        ? [{ lotId: 'bill' }]
+        : call.url.endsWith('/gone')
+        ? new ServerRefusal(404, 'Inventory not found')
+        : { lotId: 'bill', name: 'kept' },
+    );
+    await expect(short.client.lotsByIds(['gone', 'kept'])).resolves.toEqual([
+      { lotId: 'bill', name: 'kept', inventoryId: 'kept' },
+    ]);
+  });
+
+  it('sell estimates: list, create, lock, convert, discard, prices', async () => {
+    const { client, sent } = setup(() => ({}));
+    await client.sellEstimates('OPEN', 'meena');
+    await client.sellEstimates(null);
+    await client.createSellEstimate({ businessType: 'GROCERY' });
+    await client.lockSellEstimate('e1');
+    await client.convertSellEstimate('e1');
+    await client.discardSellEstimate('e1');
+    await client.updatePrices('l1', { priceToRetail: 20 });
+    expect(sent.map((s) => `${s.method} ${s.url.replace('https://api.test/api/v1', '')}`)).toEqual([
+      'GET /estimates?state=OPEN&q=meena&page=0&size=20',
+      'GET /estimates?page=0&size=20',
+      'POST /estimates',
+      'POST /estimates/e1/lock',
+      'POST /estimates/e1/convert',
+      'DELETE /estimates/e1',
+      'PUT /inventory/l1',
+    ]);
+    expect(sent[6].body).toEqual({ priceToRetail: 20 });
   });
 });

@@ -7,6 +7,7 @@ describe('invoiceFiles', () => {
     expect(invoiceFileName('INV-00040')).toBe('Invoice-INV-00040.pdf');
     expect(invoiceFileName(' A/B 12 ')).toBe('Invoice-A-B-12.pdf');
     expect(invoiceFileName('')).toBe('Invoice-bill.pdf');
+    expect(invoiceFileName('CN-12', 'CreditNote')).toBe('CreditNote-CN-12.pdf');
   });
 
   it('downloads with the given headers, then shares that file', async () => {

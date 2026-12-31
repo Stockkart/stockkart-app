@@ -3,7 +3,7 @@
  * share sheet: WhatsApp, e-mail, a printer app) and "New bill". Back also starts a new bill.
  */
 import { useNavigation } from '@react-navigation/native';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { BackHandler, View } from 'react-native';
 
 import { useBill, useServices } from '../../app/services';
@@ -18,10 +18,10 @@ import {
 } from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
-import { isUnauthorizedDownload } from '../../lib/invoiceFiles';
 import { rupees } from '../../lib/money';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
+import { useSharePdf } from '../sales/useSharePdf';
 
 const DONE_ICON = 56;
 
@@ -38,12 +38,12 @@ export function paidWith(method: string | null | undefined): string {
 }
 
 export function DoneScreen() {
-  const { client, invoices, session } = useServices();
+  const { client } = useServices();
   const { bill, state } = useBill();
   const navigation = useNavigation<RootNavigation>();
   const { tokens } = useTheme();
-  const [sharing, setSharing] = useState(false);
-  const [failure, setFailure] = useState<unknown>(null);
+  // The invoice in the phone's layout (the shop's A4 or 3-inch default, never dot-matrix).
+  const { share: sharePdf, sharing, failure } = useSharePdf();
   const paid = state.paid;
 
   function finish() {
@@ -62,16 +62,11 @@ export function DoneScreen() {
 
   async function share() {
     if (!paid) return;
-    setSharing(true);
-    setFailure(null);
-    try {
-      await invoices.share(client.invoicePdf(paid.purchaseId), paid.invoiceNo ?? paid.purchaseId);
-    } catch (error) {
-      if (isUnauthorizedDownload(error)) session.sessionEnded();
-      else setFailure(error);
-    } finally {
-      setSharing(false);
-    }
+    await sharePdf(
+      (printer) => client.invoicePdf(paid.purchaseId, printer),
+      paid.invoiceNo ?? paid.purchaseId,
+      'Invoice',
+    );
   }
 
   const failureText = failure ? errorText(failure) : null;

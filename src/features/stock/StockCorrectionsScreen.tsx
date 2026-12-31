@@ -7,8 +7,11 @@
  *
  * A count is the number on the shelf, not a change (inventory-api `InventoryCorrectionService`).
  * Only lines whose count differs from the system are sent.
+ *
+ * Opened from a purchase bill's "Count this bill" (wave 2), the bill's batches start on the count
+ * list and the correction names the bill (`vendorPurchaseInvoiceId`, `invoiceNo`, vendor).
  */
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
@@ -37,9 +40,10 @@ import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { count as countText, rupees } from '../../lib/money';
 import { useLoad } from '../../lib/useLoad';
-import type { RootNavigation } from '../../navigation/routes';
+import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { shortDate } from '../products/productView';
+import { correctionBillFields, type CountBill } from '../sales/countBill';
 import { SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
 import { num } from './stockDraft';
 
@@ -73,6 +77,7 @@ export function linesToSend(
 
 export function StockCorrectionsScreen() {
   const navigation = useNavigation<RootNavigation>();
+  const bill = useRoute<RouteProp<RootParams, 'StockCorrections'>>().params?.bill;
   const shopData = useShopData();
   const { tokens } = useTheme();
   const [tab, setTab] = useState<Tab>('count');
@@ -101,7 +106,7 @@ export function StockCorrectionsScreen() {
           testID="corrections-tabs"
         />
         {tab === 'count' ? (
-          <CountTab onSent={() => setTab('pending')} />
+          <CountTab bill={bill} onSent={() => setTab('pending')} />
         ) : tab === 'pending' ? (
           <PendingTab canApprove={canApprove} />
         ) : (
@@ -112,12 +117,16 @@ export function StockCorrectionsScreen() {
   );
 }
 
-function CountTab({ onSent }: { onSent: () => void }) {
+function CountTab({ bill, onSent }: { bill?: CountBill; onSent: () => void }) {
   const { client } = useServices();
   const { tokens } = useTheme();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<InventoryItem[] | null>(null);
-  const [rows, setRows] = useState<CountRow[]>([]);
+  const [rows, setRows] = useState<CountRow[]>(() =>
+    (bill?.items ?? []).map((item) => ({ item, counted: '' })),
+  );
+  // The bill this count started from; cleared once its count is sent.
+  const [fromBill, setFromBill] = useState<CountBill | undefined>(bill);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -159,9 +168,18 @@ function CountTab({ onSent }: { onSent: () => void }) {
     setFailure(null);
     setMessage(null);
     try {
-      await client.createCorrection({ note: note.trim() || t('corrections.defaultNote'), lines });
+      await client.createCorrection({
+        note:
+          note.trim() ||
+          (fromBill?.invoiceNo
+            ? t('corrections.billNote', { number: fromBill.invoiceNo })
+            : t('corrections.defaultNote')),
+        lines,
+        ...(fromBill ? correctionBillFields(fromBill) : {}),
+      });
       setRows([]);
       setNote('');
+      setFromBill(undefined);
       onSent();
     } catch (error) {
       setFailure(error);
@@ -177,6 +195,13 @@ function CountTab({ onSent }: { onSent: () => void }) {
         <Notice tone="danger" title={errorText(failure).title} testID="count-error" />
       ) : null}
       {message ? <Notice tone="info" title={message} testID="count-message" /> : null}
+      {fromBill ? (
+        <Notice
+          tone="info"
+          title={t('corrections.fromBill', { number: fromBill.invoiceNo ?? '' })}
+          testID="count-from-bill"
+        />
+      ) : null}
       <SearchField
         value={query}
         onChangeText={setQuery}

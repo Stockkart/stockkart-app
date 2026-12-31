@@ -61,6 +61,11 @@ import {
   Wallet,
   WifiOff,
   X,
+  // wave 2: sales
+  EllipsisVertical,
+  History,
+  Tag,
+  Undo2,
   type LucideIcon,
 } from 'lucide-react-native';
 import { View } from 'react-native';
@@ -123,6 +128,11 @@ const GLYPHS = {
   mail: Mail,
   plan: Crown,
   gift: Gift,
+  // --- wave 2: sales ---
+  history: History,
+  returns: Undo2,
+  price: Tag,
+  moreActions: EllipsisVertical,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof GLYPHS;
