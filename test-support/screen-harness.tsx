@@ -79,6 +79,34 @@ export function fakeClient(overrides: Partial<Record<keyof ShopClient, unknown>>
     creditAccounts: async () => [],
     creditEntries: async () => ({ entries: [], page: 0, size: 30, totalItems: 0, totalPages: 0 }),
     recordSettlement: never,
+    // --- wave 3: contacts and reminders ---
+    customerList: async () => ({ data: [], page: 0, limit: 30, total: 0, totalPages: 0 }),
+    createCustomer: never,
+    updateCustomer: never,
+    vendorList: async () => ({ data: [], page: 0, limit: 30, total: 0, totalPages: 0 }),
+    vendorFull: never,
+    updateVendor: never,
+    reminders: async () => ({
+      data: [],
+      meta: { page: 0, size: 50, totalItems: 0, totalPages: 0 },
+    }),
+    reminder: never,
+    createReminder: never,
+    updateReminder: never,
+    deleteReminder: async () => 1,
+    expiryBuckets: async () => ({
+      expired: 0,
+      expiringWithin7Days: 0,
+      expiringWithinSoonDays: 0,
+      expiringSoonTotal: 0,
+      expiringSoonDays: 30,
+    }),
+    lowStock: async () => ({
+      data: [],
+      page: { page: 0, size: 50, totalItems: 0, totalPages: 0 },
+    }),
+    setThreshold: never,
+    // --- end wave 3 ---
     shopAccess: async () => ({
       role: 'OWNER',
       owner: true,

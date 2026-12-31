@@ -9,6 +9,21 @@
 import type { PackagingUnit } from '@stockkart/shop-rules';
 
 import type {
+  CreateReminderRequest,
+  CustomerFull,
+  CustomerFullList,
+  CustomerInput,
+  ExpiryBuckets,
+  LowStockPage,
+  ReminderPage,
+  ReminderRow,
+  ReminderWritten,
+  UpdateReminderRequest,
+  VendorFull,
+  VendorFullList,
+  VendorInput,
+} from './contracts';
+import type {
   AddToCartRequest,
   BarcodeItem,
   BarcodeStatus,
@@ -91,6 +106,25 @@ export interface ShopClient {
   creditEntries(accountId: string, page?: number, size?: number): Promise<CreditEntriesPage>;
   recordSettlement(request: CreateSettlementRequest): Promise<CreditEntry>;
 
+  // --- wave 3: contacts and reminders ---
+  /** `GET /customers` one page; `q` has regex characters taken out. */
+  customerList(query: string, page?: number, limit?: number): Promise<CustomerFullList>;
+  createCustomer(body: CustomerInput): Promise<CustomerFull>;
+  updateCustomer(customerId: string, body: CustomerInput): Promise<CustomerFull>;
+  /** `GET /vendors` one page; `q` has regex characters taken out. */
+  vendorList(query: string, page?: number, limit?: number): Promise<VendorFullList>;
+  vendorFull(vendorId: string): Promise<VendorFull>;
+  updateVendor(vendorId: string, body: VendorInput): Promise<VendorFull>;
+  reminders(page?: number, size?: number): Promise<ReminderPage>;
+  reminder(id: string): Promise<ReminderRow>;
+  createReminder(body: CreateReminderRequest): Promise<ReminderWritten>;
+  updateReminder(id: string, body: UpdateReminderRequest): Promise<ReminderWritten>;
+  deleteReminder(id: string): Promise<number>;
+  expiryBuckets(expiringSoonDays?: number): Promise<ExpiryBuckets>;
+  lowStock(page?: number, size?: number): Promise<LowStockPage>;
+  setThreshold(inventoryId: string, thresholdCount: number): Promise<InventoryItem>;
+  // --- end wave 3 ---
+
   // --- wave 1: stock ---
   shopAccess(): Promise<ShopAccess>;
   shopCapabilities(): Promise<ShopCapabilities>;
@@ -139,6 +173,12 @@ export function plainSearchText(text: string): string {
     .replace(/[\\^$.*+?()[\]{}|]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** `&q=<text>` for a list search (regex characters taken out), or nothing for a blank search. */
+function searchParam(query: string): string {
+  const q = plainSearchText(query);
+  return q ? `&q=${encodeURIComponent(q)}` : '';
 }
 
 export function createShopClient(deps: ShopClientDeps): ShopClient {
@@ -228,7 +268,10 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
     }),
 
     customers: (query) =>
-      call<CustomerListResponse>('GET', `/customers?page=0&limit=20&q=${enc(query.trim())}`),
+      call<CustomerListResponse>(
+        'GET',
+        `/customers?page=0&limit=20&q=${enc(plainSearchText(query))}`,
+      ),
 
     async creditAccounts() {
       const accounts = await call<CreditAccount[]>('GET', '/credit/accounts');
@@ -242,6 +285,32 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
       ),
 
     recordSettlement: (request) => call<CreditEntry>('POST', '/credit/settlement', request),
+
+    // --- wave 3: contacts and reminders ---
+    customerList: (query, page = 0, limit = 30) =>
+      call<CustomerFullList>('GET', `/customers?page=${page}&limit=${limit}${searchParam(query)}`),
+    createCustomer: (body) => call<CustomerFull>('POST', '/customers', body),
+    updateCustomer: (customerId, body) =>
+      call<CustomerFull>('PATCH', `/customers/${enc(customerId)}`, body),
+    vendorList: (query, page = 0, limit = 30) =>
+      call<VendorFullList>('GET', `/vendors?page=${page}&limit=${limit}${searchParam(query)}`),
+    vendorFull: (vendorId) => call<VendorFull>('GET', `/vendors/${enc(vendorId)}`),
+    updateVendor: (vendorId, body) => call<VendorFull>('PATCH', `/vendors/${enc(vendorId)}`, body),
+    reminders: (page = 0, size = 50) =>
+      call<ReminderPage>('GET', `/reminders/details?page=${page}&size=${Math.max(1, size)}`),
+    reminder: (id) => call<ReminderRow>('GET', `/reminders/${enc(id)}/details`),
+    createReminder: (body) => call<ReminderWritten>('POST', '/reminders', body),
+    updateReminder: (id, body) => call<ReminderWritten>('PUT', `/reminders/${enc(id)}`, body),
+    async deleteReminder(id) {
+      return Number(await call<number>('DELETE', `/reminders/${enc(id)}`)) || 0;
+    },
+    expiryBuckets: (expiringSoonDays = 30) =>
+      call<ExpiryBuckets>('GET', `/reminders/expiry-buckets?expiringSoonDays=${expiringSoonDays}`),
+    lowStock: (page = 0, size = 50) =>
+      call<LowStockPage>('GET', `/inventory/low-stock?page=${page}&size=${Math.max(1, size)}`),
+    setThreshold: (inventoryId, thresholdCount) =>
+      call<InventoryItem>('PUT', `/inventory/${enc(inventoryId)}`, { thresholdCount }),
+    // --- end wave 3 ---
 
     shopAccess: () => call<ShopAccess>('GET', '/shops/me/access'),
     shopCapabilities: () => call<ShopCapabilities>('GET', '/shops/me/capabilities'),

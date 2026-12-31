@@ -26,6 +26,12 @@ import { menuGroups, webLink, type PhoneScreen } from '../featureMap';
 import { roleLabel } from './roles';
 
 const SCREEN_ICON: Record<PhoneScreen, IconName> = {
+  // wave 3: contacts and reminders
+  Customers: 'person',
+  Vendors: 'vendor',
+  Reminders: 'bell',
+  LowStock: 'warning',
+  // wave 1: stock
   StockEntry: 'addStock',
   EntryEstimates: 'document',
   StockCorrections: 'count',

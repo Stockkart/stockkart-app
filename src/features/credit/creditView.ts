@@ -1,8 +1,8 @@
 /**
  * How credit balances read on the phone, the same rules as the web's `presentCreditBalance`
  * (`core/credit/src/model/credit-utils.ts`): for a customer, a balance above zero "owes you", below
- * zero "paid ahead", zero is settled. The list shows customers only (vendors are paid from the
- * computer), those who owe first and the biggest amount first. Pure.
+ * zero "paid ahead", zero is settled. The list shows customers only (vendors are paid from More →
+ * Vendors, `contacts/contactsView.ts`), those who owe first and the biggest amount first. Pure.
  */
 import type { CreditAccount, CreditEntry } from '../../api/contracts';
 import { t } from '../../i18n';

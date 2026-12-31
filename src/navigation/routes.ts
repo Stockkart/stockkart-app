@@ -6,7 +6,13 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import type { CreditAccount, InventoryItem } from '../api/contracts';
+import type {
+  CreditAccount,
+  CustomerFull,
+  InventoryItem,
+  ReminderRow,
+  VendorFull,
+} from '../api/contracts';
 
 export type TabParams = {
   Home: undefined;
@@ -27,6 +33,21 @@ export type RootParams = {
   ProductDetail: { item: InventoryItem } | { id: string };
   CreditDetail: { account: CreditAccount };
   RecordPayment: { account: CreditAccount };
+  // --- wave 3: contacts and reminders ---
+  Customers: undefined;
+  /** Drawn from the row it was opened from (there is no `GET /customers/{id}`). */
+  CustomerDetail: { customer: CustomerFull };
+  /** New customer without params; editing with the customer. */
+  CustomerForm: { customer?: CustomerFull } | undefined;
+  Vendors: undefined;
+  /** `name` is drawn while the vendor loads. */
+  VendorDetail: { vendorId: string; name?: string };
+  VendorForm: { vendor?: VendorFull } | undefined;
+  Reminders: undefined;
+  ReminderDetail: { reminder: ReminderRow };
+  ReminderForm: { reminder?: ReminderRow } | undefined;
+  LowStock: undefined;
+  // --- end wave 3 ---
   /** The stock entry being typed (a new one starts from the Products tab or More). */
   StockEntry: undefined;
   /** One line of the stock entry, by its local key. */

@@ -13,6 +13,12 @@ export type PhoneTab = 'Home' | 'Sell' | 'Products' | 'Credit' | 'More';
 
 /** Phone screens a menu page opens (pushed over the tabs). */
 export type PhoneScreen =
+  // wave 3: contacts and reminders
+  | 'Customers'
+  | 'Vendors'
+  | 'Reminders'
+  | 'LowStock'
+  // wave 1: stock
   | 'StockEntry'
   | 'EntryEstimates'
   | 'StockCorrections'
@@ -82,11 +88,31 @@ export const WEB_PAGES: readonly WebPage[] = [
   // Credit
   { path: '/dashboard/credit', label: 'web.credit', group: 'webGroup.credit', phone: 'Credit' },
   // Contacts
-  { path: '/dashboard/customers', label: 'web.customers', group: 'webGroup.contacts' },
-  { path: '/dashboard/vendors', label: 'web.vendors', group: 'webGroup.contacts' },
+  {
+    path: '/dashboard/customers',
+    label: 'web.customers',
+    group: 'webGroup.contacts',
+    screen: 'Customers',
+  },
+  {
+    path: '/dashboard/vendors',
+    label: 'web.vendors',
+    group: 'webGroup.contacts',
+    screen: 'Vendors',
+  },
   // Reminders & Alerts
-  { path: '/dashboard/reminders', label: 'web.reminders', group: 'webGroup.reminders' },
-  { path: '/dashboard/inventory-alert', label: 'web.inventoryAlert', group: 'webGroup.reminders' },
+  {
+    path: '/dashboard/reminders',
+    label: 'web.reminders',
+    group: 'webGroup.reminders',
+    screen: 'Reminders',
+  },
+  {
+    path: '/dashboard/inventory-alert',
+    label: 'web.inventoryAlert',
+    group: 'webGroup.reminders',
+    screen: 'LowStock',
+  },
   // Reports
   { path: '/dashboard/analytics', label: 'web.analytics', group: 'webGroup.reports' },
   { path: '/dashboard/mis/vendor-money', label: 'web.misVendor', group: 'webGroup.reports' },

@@ -300,6 +300,192 @@ export interface CreateSettlementRequest {
   sourceKey?: string;
 }
 
+// --- wave 3: contacts and reminders ---------------------------------------------------------
+// Customers and vendors: `core/user/src/model/party.types.ts` (`CustomerDto`, `VendorDto`,
+// `Create/UpdateCustomerRequest`, `UpdateVendorRequest`, `PostalAddress`). Reminders:
+// `core/reminders/src/model/types.ts`, with the server's real field names (the details list has
+// `id` / `endDate`, the write answers `reminderId` / `expiryDate`). Low stock: `InventorySummaryDto`.
+
+export type CustomerPartyType = 'CONSUMER' | 'RETAILER' | 'DISTRIBUTOR' | 'WHOLESALER';
+
+/** (`PostalAddress`) `stateCode` is the 2-digit GST state code. */
+export interface PostalAddress {
+  line1?: string | null;
+  line2?: string | null;
+  city?: string | null;
+  district?: string | null;
+  stateCode?: string | null;
+  pincode?: string | null;
+}
+
+/** (`CustomerDto`) The whole customer. `pan` is typed; `panNo` is worked out from the GSTIN. */
+export interface CustomerFull extends Customer {
+  email?: string | null;
+  address?: string | null;
+  postalAddress?: PostalAddress | null;
+  gstin?: string | null;
+  gstinStatus?: string | null;
+  dlNo?: string | null;
+  pan?: string | null;
+  panNo?: string | null;
+  partyType?: CustomerPartyType | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface CustomerFullList {
+  data: CustomerFull[];
+  page: number;
+  limit: number;
+  /** Counts the hidden general customer too (no `q`), so a page can come back short. */
+  total: number;
+  totalPages: number;
+}
+
+/**
+ * (`CreateCustomerRequest` / `UpdateCustomerRequest`) On update a missing field stays as it is and
+ * a blank one is cleared, the name included: never send a blank name.
+ */
+export interface CustomerInput {
+  name?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  postalAddress?: PostalAddress;
+  gstin?: string;
+  dlNo?: string;
+  pan?: string;
+  partyType?: CustomerPartyType;
+}
+
+/** (`VendorDto`) `businessType` is free text (a custom type comes back upper-cased). */
+export interface VendorFull extends Vendor {
+  address?: string | null;
+  postalAddress?: PostalAddress | null;
+  dlNo?: string | null;
+  businessType?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface VendorFullList {
+  data: VendorFull[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+/** (`UpdateVendorRequest`) A blank name is ignored; a blank text field is cleared. */
+export interface VendorInput {
+  name?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  companyName?: string;
+  address?: string;
+  postalAddress?: PostalAddress;
+  gstinUin?: string;
+  dlNo?: string;
+  businessType?: string;
+}
+
+export type ReminderStatus = 'PENDING' | 'SENT' | 'SNOOZED' | 'COMPLETED' | 'CANCELLED';
+export type ReminderType = 'EXPIRY' | 'CUSTOM';
+
+/** (`InventorySummary` inside a reminder) The product a reminder is about. */
+export interface ReminderProduct {
+  id?: string | null;
+  lotId?: string | null;
+  name?: string | null;
+  companyName?: string | null;
+  location?: string | null;
+  batchNo?: string | null;
+}
+
+/** (`ReminderDetailListResponse`) One reminder as the list and `/{id}/details` send it. */
+export interface ReminderRow {
+  id: string;
+  reminderAt: string;
+  endDate?: string | null;
+  notes?: string | null;
+  status: ReminderStatus;
+  type?: ReminderType | null;
+  inventory?: ReminderProduct | null;
+}
+
+/** (`ReminderDetailListWrapper`) Sorted by `reminderAt`, every status together. */
+export interface ReminderPage {
+  data: ReminderRow[];
+  meta: { page: number; size: number; totalItems: number; totalPages: number };
+}
+
+/** (`ReminderResponse`) What create and update answer. */
+export interface ReminderWritten {
+  reminderId: string;
+  reminderAt: string;
+  expiryDate?: string | null;
+  notes?: string | null;
+  status: ReminderStatus;
+  type?: ReminderType | null;
+}
+
+/** (`CreateReminderRequest`) Instants are full ISO strings with a zone. Always `CUSTOM`. */
+export interface CreateReminderRequest {
+  reminderAt: string;
+  endDate?: string;
+  notes?: string;
+  type: 'CUSTOM';
+}
+
+/** (`UpdateReminderRequest`) A null field is left alone, so an end date cannot be cleared. */
+export interface UpdateReminderRequest {
+  reminderAt?: string;
+  endDate?: string;
+  notes?: string;
+  status: 'PENDING' | 'COMPLETED';
+}
+
+/** (`ReminderExpiryBucketsResponse`) */
+export interface ExpiryBuckets {
+  expired: number;
+  expiringWithin7Days: number;
+  expiringWithinSoonDays: number;
+  /** Within 7 days plus within `expiringSoonDays`. */
+  expiringSoonTotal: number;
+  expiringSoonDays: number;
+}
+
+/** (`InventorySummaryDto` from `/inventory/low-stock`) `thresholdCount` is always filled. */
+export interface LowStockItem {
+  id: string;
+  lotId?: string | null;
+  name?: string | null;
+  barcode?: string | null;
+  companyName?: string | null;
+  currentCount?: number | null;
+  currentBaseCount?: number | null;
+  baseUnit?: string | null;
+  thresholdCount: number;
+}
+
+/** `totalItems` / `totalPages` count every lot of the shop, not the low ones. */
+export interface LowStockPage {
+  data: LowStockItem[];
+  page: { page: number; size: number; totalItems: number; totalPages: number };
+}
+
+/** (`ShopAccessResponse.ProductSearchAccessDto`) Who may change product fields. */
+export interface ProductSearchAccess {
+  canView: boolean;
+  canEdit: boolean;
+  editMode?: 'FULL_EDIT' | 'PERMISSION_BASED' | null;
+  editableFields?: string[] | null;
+}
+
+/** `/shops/me/access` with the product-edit part wave 3 reads. */
+export type ShopAccessWithProducts = ShopAccess & { productSearch?: ProductSearchAccess | null };
+// --- end wave 3 -----------------------------------------------------------------------------
+
 // --- shop access and capabilities: `platform/access`, `platform/session` (`ShopAccessResponse`, `ShopCapabilitiesResponse`) ---
 
 /** (`GET /shops/me/access`) Only the parts the app reads. */

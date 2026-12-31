@@ -1,7 +1,8 @@
 /**
  * Credit: the customers who owe the shop money (`GET /credit/accounts`), the biggest first, with
- * the total owed on top. Tap a customer to see their entries and record a payment. Vendors and
- * write-offs stay on the computer. A shop whose plan has no credit sees the server's reason.
+ * the total owed on top. Tap a customer to see their entries and record a payment. Vendors are
+ * paid from More → Vendors; write-offs stay on the computer. A shop whose plan has no credit sees
+ * the server's reason.
  */
 import { useNavigation } from '@react-navigation/native';
 import { FlatList, RefreshControl, View } from 'react-native';

@@ -53,10 +53,13 @@ export function RecordPaymentScreen() {
   // One key for this screen: pressing Save again after a lost answer cannot post twice.
   const sourceKey = useRef(attemptId()).current;
   const owed = Math.max(0, account.currentBalance);
+  // Wave 3: the same screen pays a vendor, in vendor words (a vendor's balance > 0 = you owe).
+  const vendor = account.partyType === 'VENDOR';
   const typed = parseAmount(amount);
   const extra = typed !== null && typed - owed >= BALANCE_EPS ? typed - owed : 0;
 
   async function save() {
+    if (saving) return;
     const value = parseAmount(amount);
     setAmountError(value === null ? t('payment.amountInvalid') : undefined);
     if (value === null) return;
@@ -84,7 +87,7 @@ export function RecordPaymentScreen() {
 
   return (
     <Screen
-      title={t('payment.title')}
+      title={vendor ? t('vendorPayment.title') : t('payment.title')}
       onBack={() => navigation.goBack()}
       backTestID="payment-back"
       scroll
@@ -100,7 +103,9 @@ export function RecordPaymentScreen() {
     >
       <View style={{ gap: tokens.space.md }}>
         <AppText color="textSecondary">
-          {t('payment.owes', { name: account.partyDisplayName, amount: rupees(owed) })}
+          {vendor
+            ? t('vendorPayment.owes', { name: account.partyDisplayName, amount: rupees(owed) })
+            : t('payment.owes', { name: account.partyDisplayName, amount: rupees(owed) })}
         </AppText>
         {failureText ? (
           <Notice
@@ -111,22 +116,28 @@ export function RecordPaymentScreen() {
           />
         ) : null}
         <FormField
-          label={t('payment.amount')}
+          label={vendor ? t('vendorPayment.amount') : t('payment.amount')}
           value={amount}
           onChangeText={setAmount}
           keyboardType="decimal-pad"
           error={amountError}
-          helper={extra > 0 ? t('payment.extra', { amount: rupees(extra) }) : undefined}
+          helper={
+            extra > 0
+              ? vendor
+                ? t('vendorPayment.extra', { amount: rupees(extra) })
+                : t('payment.extra', { amount: rupees(extra) })
+              : undefined
+          }
           testID="payment-amount"
         />
         <AppText variant="heading" accessibilityRole="header">
-          {t('payment.how')}
+          {vendor ? t('vendorPayment.how') : t('payment.how')}
         </AppText>
         <ChoiceChips
           choices={METHODS}
           value={method}
           onChange={setMethod}
-          label={t('payment.how')}
+          label={vendor ? t('vendorPayment.how') : t('payment.how')}
           testID="payment-method"
         />
         <FormField

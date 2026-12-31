@@ -12,6 +12,12 @@ import { ShopDataProvider } from '../app/shopData';
 import { Icon, type IconName } from '../components';
 import { NoShopScreen, ShopPickerScreen, StartingScreen } from '../features/auth/ShopPickerScreen';
 import { SignInScreen } from '../features/auth/SignInScreen';
+import { CustomerDetailScreen } from '../features/contacts/CustomerDetailScreen';
+import { CustomerFormScreen } from '../features/contacts/CustomerFormScreen';
+import { CustomersScreen } from '../features/contacts/CustomersScreen';
+import { VendorDetailScreen } from '../features/contacts/VendorDetailScreen';
+import { VendorFormScreen } from '../features/contacts/VendorFormScreen';
+import { VendorsScreen } from '../features/contacts/VendorsScreen';
 import { CreditDetailScreen } from '../features/credit/CreditDetailScreen';
 import { CreditScreen } from '../features/credit/CreditScreen';
 import { RecordPaymentScreen } from '../features/credit/RecordPaymentScreen';
@@ -19,6 +25,10 @@ import { HomeScreen } from '../features/home/HomeScreen';
 import { MoreScreen } from '../features/more/MoreScreen';
 import { ProductDetailScreen } from '../features/products/ProductDetailScreen';
 import { ProductsScreen } from '../features/products/ProductsScreen';
+import { LowStockScreen } from '../features/reminders/LowStockScreen';
+import { ReminderDetailScreen } from '../features/reminders/ReminderDetailScreen';
+import { ReminderFormScreen } from '../features/reminders/ReminderFormScreen';
+import { RemindersScreen } from '../features/reminders/RemindersScreen';
 import { CustomerScreen } from '../features/sell/CustomerScreen';
 import { DoneScreen } from '../features/sell/DoneScreen';
 import { PayScreen } from '../features/sell/PayScreen';
@@ -116,6 +126,18 @@ export function RootNavigator() {
               <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
               <Stack.Screen name="CreditDetail" component={CreditDetailScreen} />
               <Stack.Screen name="RecordPayment" component={RecordPaymentScreen} />
+              {/* wave 3: contacts and reminders */}
+              <Stack.Screen name="Customers" component={CustomersScreen} />
+              <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
+              <Stack.Screen name="CustomerForm" component={CustomerFormScreen} />
+              <Stack.Screen name="Vendors" component={VendorsScreen} />
+              <Stack.Screen name="VendorDetail" component={VendorDetailScreen} />
+              <Stack.Screen name="VendorForm" component={VendorFormScreen} />
+              <Stack.Screen name="Reminders" component={RemindersScreen} />
+              <Stack.Screen name="ReminderDetail" component={ReminderDetailScreen} />
+              <Stack.Screen name="ReminderForm" component={ReminderFormScreen} />
+              <Stack.Screen name="LowStock" component={LowStockScreen} />
+              {/* end wave 3 */}
               <Stack.Screen name="StockEntry" component={StockEntryScreen} />
               <Stack.Screen name="StockLine" component={StockLineScreen} />
               <Stack.Screen name="VendorPicker" component={VendorPickerScreen} />

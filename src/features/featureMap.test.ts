@@ -58,8 +58,22 @@ describe('featureMap', () => {
       '/dashboard/barcodes',
       '/dashboard/stock-corrections',
       '/dashboard/restock',
+      // wave 3
+      '/dashboard/customers',
+      '/dashboard/vendors',
+      '/dashboard/reminders',
+      '/dashboard/inventory-alert',
     ]);
     expect(pages.find((p) => p.path === '/dashboard/taxes')?.target).toEqual({ kind: 'web' });
+  });
+
+  it('wave 3: Contacts and Reminders & Alerts open their phone screens', () => {
+    const pages = menuGroups('grocery').flatMap((g) => g.pages);
+    const target = (path: string) => pages.find((p) => p.path === path)?.target;
+    expect(target('/dashboard/customers')).toEqual({ kind: 'screen', screen: 'Customers' });
+    expect(target('/dashboard/vendors')).toEqual({ kind: 'screen', screen: 'Vendors' });
+    expect(target('/dashboard/reminders')).toEqual({ kind: 'screen', screen: 'Reminders' });
+    expect(target('/dashboard/inventory-alert')).toEqual({ kind: 'screen', screen: 'LowStock' });
   });
 
   it('webLink joins the web address and the path', () => {

@@ -3,13 +3,17 @@
 The phone app for shop owners and counter staff. It does the daily counter work on the phone and
 leaves setup, bulk entry and reports to the web app.
 
-| Tab      | What it does                                                                             | API                                                  |
-| -------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Home     | Sales, bills and average bill today, change from yesterday, last 7 days, low stock       | `GET /dashboard`                                     |
-| Sell     | Camera scan or search, bill with − / +, customer, Cash / UPI / Credit, share invoice PDF | `/inventory/search`, `/cart/*`, `/invoices/{id}/pdf` |
-| Products | Search by name, company or barcode; stock, prices, batch, expiry, HSN, GST               | `/inventory/search`, `GET /inventory/{id}`           |
-| Credit   | Customers who owe, their entries, record a payment                                       | `/credit/accounts`, `/credit/settlement`             |
-| More     | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)   | `/users/me/shops`, `/users/me/active-shop`           |
+| Tab              | What it does                                                                             | API                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Home             | Sales, bills and average bill today, change from yesterday, last 7 days, low stock       | `GET /dashboard`                                     |
+| Sell             | Camera scan or search, bill with − / +, customer, Cash / UPI / Credit, share invoice PDF | `/inventory/search`, `/cart/*`, `/invoices/{id}/pdf` |
+| Products         | Search by name, company or barcode; stock, prices, batch, expiry, HSN, GST               | `/inventory/search`, `GET /inventory/{id}`           |
+| Credit           | Customers who owe, their entries, record a payment                                       | `/credit/accounts`, `/credit/settlement`             |
+| More             | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)   | `/users/me/shops`, `/users/me/active-shop`           |
+| More → Customers | Search, detail with what they owe, Sell to this customer, new / edit                     | `/customers`, `/credit/accounts`                     |
+| More → Vendors   | Search, All / You owe, detail with recent entries, Pay vendor, new / edit                | `/vendors`, `/credit/accounts`, `/credit/settlement` |
+| More → Reminders | To do / Done / All, expiry summary, mark done, remind me again, new / edit               | `/reminders/*`                                       |
+| More → Low stock | Products at or below their alert level, critical first, Set alert                        | `/inventory/low-stock`, `PUT /inventory/{id}`        |
 
 Product decisions and the full requirements: `.kiro/specs/shop-app/` in the StockKart workspace
 (outside this repository).
@@ -69,5 +73,7 @@ pnpm prebuild:android && pnpm android   # a device build (Expo Go cannot run the
 
 ## Not in this version
 
-Push notifications, offline billing, split payments, price or discount changes on a bill line, cafe
-billing, returns, history. See the spec's decisions for why.
+Push notifications (reminders ring in the web app's bell, not on the phone), offline billing, split
+payments, price or discount changes on a bill line, cafe billing, returns, history. In Contacts: the
+online GSTIN lookup, a vendor's business type, and hand-entered vendor charges or write-offs stay on
+the computer. See the spec's decisions for why.
