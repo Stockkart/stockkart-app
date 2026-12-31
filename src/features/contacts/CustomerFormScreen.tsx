@@ -29,6 +29,7 @@ import { errorText } from '../../lib/errors';
 import { GST_STATES } from '../../lib/gstStates';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
+import { GstinLookupLine } from './GstinLookupLine';
 import {
   CUSTOMER_TYPES,
   customerCreateBody,
@@ -180,6 +181,12 @@ export function CustomerFormScreen() {
               maxLength={15}
               {...errors.field('gstin')}
               testID="customer-form-gstin"
+            />
+            <GstinLookupLine
+              gstin={form.gstin}
+              party="customer"
+              onUse={(fill) => set(fill)}
+              testID="customer-form-gstin-lookup"
             />
             <FormField
               label={t('contacts.addressOptional')}

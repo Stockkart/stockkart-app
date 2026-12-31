@@ -5,7 +5,7 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { Linking, View } from 'react-native';
 
-import { useServices } from '../../app/services';
+import { useServices, useShop } from '../../app/services';
 import {
   AppText,
   Card,
@@ -24,10 +24,12 @@ import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
+import { canAdjustCredit } from './creditAdjust';
 import { balanceView, entryView } from './creditView';
 
 export function CreditDetailScreen() {
   const { client } = useServices();
+  const shop = useShop();
   const navigation = useNavigation<RootNavigation>();
   const route = useRoute<RouteProp<RootParams, 'CreditDetail'>>();
   const { tokens } = useTheme();
@@ -117,6 +119,32 @@ export function CreditDetailScreen() {
                 />
               );
             })}
+          </ListCard>
+        ) : null}
+        {canAdjustCredit(shop.role) ? (
+          <ListCard testID="credit-detail-adjust">
+            <ListRow
+              icon="plus"
+              label={t('adjust.chargeTitle')}
+              line={t('adjust.chargeCustomerRow')}
+              onPress={() =>
+                navigation.navigate('CreditAdjust', { account: fresh, kind: 'charge' })
+              }
+              last={balance.tone !== 'owes'}
+              testID="credit-detail-charge"
+            />
+            {balance.tone === 'owes' ? (
+              <ListRow
+                icon="minus"
+                label={t('adjust.writeOffTitle')}
+                line={t('adjust.writeOffCustomerRow')}
+                onPress={() =>
+                  navigation.navigate('CreditAdjust', { account: fresh, kind: 'writeOff' })
+                }
+                last
+                testID="credit-detail-write-off"
+              />
+            ) : null}
           </ListCard>
         ) : null}
       </View>

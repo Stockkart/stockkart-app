@@ -119,6 +119,13 @@ export function ShopProfileScreen() {
             ) : null}
             <ListCard>
               <ListRow
+                icon="document"
+                label={t('profile.printSettings')}
+                line={t('profile.printSettingsLine')}
+                onPress={() => navigation.navigate('InvoiceSettings')}
+                testID="profile-print-settings"
+              />
+              <ListRow
                 icon="computer"
                 label={t('profile.onComputer')}
                 line={t('profile.onComputerLine')}

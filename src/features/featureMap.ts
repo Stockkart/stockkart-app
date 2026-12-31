@@ -351,12 +351,13 @@ export const WEB_PAGES: readonly WebPage[] = [
     screen: 'Team',
     screenParams: { start: 'people' },
   },
-  // Owner only on the web (a member × module grid): stays on the computer.
+  // Owner only on the web (a member × module grid). Parity: on the phone it is Team → a person
+  // (role and access switches, one member at a time).
   {
     path: '/dashboard/access-control',
     label: 'web.accessControl',
     group: 'webGroup.team',
-    computerOnly: true,
+    screen: 'Team',
   },
   {
     path: '/dashboard/whatsapp-marketing',
@@ -793,8 +794,24 @@ export const PHONE_ENTRIES: readonly PhoneEntry[] = [
     icon: 'invite',
     group: 'team',
     target: screen('Team'),
-    paths: ['/dashboard/shop-users', '/dashboard/invitations', '/dashboard/join-requests'],
-    keywords: ['invite', 'cashier', 'manager', 'role', 'members', 'login', 'add user'],
+    paths: [
+      '/dashboard/shop-users',
+      '/dashboard/invitations',
+      '/dashboard/join-requests',
+      '/dashboard/access-control',
+    ],
+    keywords: [
+      'invite',
+      'cashier',
+      'manager',
+      'role',
+      'members',
+      'login',
+      'add user',
+      'access',
+      'permissions',
+      'change role',
+    ],
   },
   {
     id: 'myInvitations',
@@ -812,7 +829,17 @@ export const PHONE_ENTRIES: readonly PhoneEntry[] = [
     group: 'team',
     target: screen('MyPlan'),
     paths: ['/dashboard/plan-status', '/dashboard/plan-payment'],
-    keywords: ['subscription', 'renew', 'upgrade', 'billing', 'recharge', 'pay'],
+    keywords: [
+      'subscription',
+      'renew',
+      'upgrade',
+      'billing',
+      'recharge',
+      'pay',
+      'receipt',
+      'past payments',
+      'add-ons',
+    ],
   },
   {
     id: 'referrals',
@@ -843,6 +870,9 @@ export const PHONE_ENTRIES: readonly PhoneEntry[] = [
       'account',
       'version',
       'settings',
+      'password',
+      'my name',
+      'my phone',
     ],
   },
   {
@@ -852,7 +882,19 @@ export const PHONE_ENTRIES: readonly PhoneEntry[] = [
     group: 'shop',
     target: screen('ShopProfile'),
     paths: ['/dashboard/profile'],
-    keywords: ['address', 'gstin', 'shop name', 'logo', 'invoice details', 'settings'],
+    keywords: [
+      'address',
+      'gstin',
+      'shop name',
+      'logo',
+      'invoice details',
+      'settings',
+      'printed bills',
+      'printer',
+      'bill footer',
+      'terms',
+      'invoice settings',
+    ],
   },
   // Only a Home shortcut: the whole Menu.
   {

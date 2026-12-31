@@ -37,7 +37,6 @@ import {
   PickerField,
   PrimaryButton,
   Screen,
-  SecondaryButton,
   SkeletonList,
   SummaryBar,
   talkbackLabel,
@@ -75,6 +74,8 @@ import {
   type DraftLine,
   type StockDraft,
 } from './stockDraft';
+import { asBillDraft } from './estimateBill';
+import { StockSaved, type SavedStock } from './StockSaved';
 import { usePreview } from './usePreview';
 
 const TREATMENTS: readonly Option[] = [
@@ -149,41 +150,9 @@ export function StockEntryScreen() {
   }, [state.restoring, state.draft, ctx, drafts]);
 
   const [saved, setSaved] = useState<Saved | null>(null);
-  const { tokens } = useTheme();
 
   const back = () => navigation.goBack();
-  if (saved) {
-    return (
-      <Screen
-        title={t('stock.savedTitle')}
-        onBack={back}
-        testID="stock-saved"
-        footer={
-          <View style={{ gap: tokens.space.sm }}>
-            <PrimaryButton
-              label={t('stock.addMore')}
-              icon="plus"
-              onPress={() => setSaved(null)}
-              testID="stock-add-more"
-            />
-            <SecondaryButton label={t('common.done')} onPress={back} testID="stock-done" />
-          </View>
-        }
-      >
-        <Card>
-          <View style={{ alignItems: 'center', gap: tokens.space.sm }}>
-            <Icon name="check" size={56} color="success" />
-            <AppText variant="title" align="center">
-              {t('stock.savedLine', { count: saved.count })}
-            </AppText>
-            <AppText color="textSecondary" align="center">
-              {t('stock.savedTotal', { amount: rupees(saved.total) })}
-            </AppText>
-          </View>
-        </Card>
-      </Screen>
-    );
-  }
+  if (saved) return <StockSaved saved={saved} onBack={back} onAddMore={() => setSaved(null)} />;
   if (shopData.state.status === 'failed') {
     const text = errorText(shopData.state.error);
     return (
@@ -208,10 +177,7 @@ export function StockEntryScreen() {
   return <StockEntryForm draft={state.draft} ctx={ctx} onSaved={setSaved} />;
 }
 
-interface Saved {
-  count: number;
-  total: number;
-}
+type Saved = SavedStock;
 
 type Sheet = null | 'bill' | 'charges' | 'payment' | 'treatment' | 'estimateGst' | 'more';
 
@@ -334,6 +300,8 @@ function StockEntryForm({
       onSaved({
         count: answer.createdCount ?? answer.totalCreated ?? answer.items.length,
         total: preview.invoiceTotal,
+        barcodes: answer.items.map((i) => i.barcode ?? '').filter(Boolean),
+        estimateNo: draft.estimateId ? draft.estimateNo : null,
       });
       await drafts.clear();
     } catch (error) {
@@ -361,6 +329,27 @@ function StockEntryForm({
       if (lock) await client.lockEntryEstimate(saved.id);
       await drafts.clear();
       navigation.replace('EntryEstimates');
+    } catch (error) {
+      setFailure(error);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Estimate editor → "Turn into a bill": the estimate is saved as typed, then checked. */
+  async function turnIntoBill() {
+    setTriedSave(true);
+    setNotice(null);
+    if (draft.lines.length === 0 || busy !== null) return;
+    setBusy('lock');
+    setFailure(null);
+    try {
+      const saved = await client.saveEntryEstimate(
+        draft.estimateId,
+        draftToEstimate(draft, ctx, preview),
+      );
+      drafts.update((d) => asBillDraft(d, { id: saved.id, estimateNo: saved.estimateNo }));
+      navigation.replace('EstimateToBill');
     } catch (error) {
       setFailure(error);
     } finally {
@@ -459,8 +448,12 @@ function StockEntryForm({
 
   const moreOptions: Option[] = [
     ...(lineCount > 0 ? [{ value: 'scan', label: t('stock.scanBill') }] : []),
-    ...(estimate
-      ? [{ value: 'lock', label: t('stock.lockEstimate'), line: t('stock.lockEstimateLine') }]
+    ...(estimate && lineCount > 0
+      ? [{ value: 'toBill', label: t('estimates.convert'), line: t('stock.toBillLine') }]
+      : []),
+    // The server's lock: only an estimate without GST gains from it (stock for estimate sales).
+    ...(estimate && !draft.withGst
+      ? [{ value: 'lock', label: t('estimates.keep'), line: t('estimates.keepLine') }]
       : []),
     {
       value: 'discard',
@@ -977,6 +970,7 @@ function StockEntryForm({
         onPick={(v) => {
           close();
           if (v === 'scan') setPhotoSource(true);
+          else if (v === 'toBill') void turnIntoBill();
           else if (v === 'lock') void saveEstimate(true);
           else setConfirmDiscard(true);
         }}

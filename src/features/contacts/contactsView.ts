@@ -241,6 +241,15 @@ export interface VendorForm {
   line1: string;
   pincode: string;
   dlNo: string;
+  /** `RETAIL`, `MANUFACTURER`, `DISTRIBUTOR`, `C&F`, or the shop's own word; empty = not set. */
+  businessType: string;
+}
+
+/** The web's vendor business types; anything else is the shop's own word ("Other"). */
+export const VENDOR_BUSINESS_TYPES = ['RETAIL', 'MANUFACTURER', 'DISTRIBUTOR', 'C&F'] as const;
+
+export function isPresetBusinessType(value: string): boolean {
+  return (VENDOR_BUSINESS_TYPES as readonly string[]).includes(value.trim().toUpperCase());
 }
 
 export type VendorFormErrors = Partial<Record<keyof VendorForm, string>>;
@@ -257,13 +266,19 @@ export function vendorFormOf(vendor?: VendorFull | null): VendorForm {
     line1: trim(vendor?.postalAddress?.line1),
     pincode: trim(vendor?.postalAddress?.pincode),
     dlNo: trim(vendor?.dlNo),
+    businessType: trim(vendor?.businessType).toUpperCase(),
   };
 }
 
 export function vendorHasMore(form: VendorForm): boolean {
-  return [form.email, form.companyName, form.line1, form.pincode, form.dlNo].some(
-    (v) => v.trim() !== '',
-  );
+  return [
+    form.email,
+    form.companyName,
+    form.line1,
+    form.pincode,
+    form.dlNo,
+    form.businessType,
+  ].some((v) => v.trim() !== '');
 }
 
 /**
@@ -323,6 +338,7 @@ export function vendorCreateBody(form: VendorForm): VendorInput & { name: string
   if (form.companyName.trim()) body.companyName = form.companyName.trim();
   if (form.gstin.trim()) body.gstinUin = form.gstin.trim().toUpperCase();
   if (form.dlNo.trim()) body.dlNo = form.dlNo.trim();
+  if (form.businessType.trim()) body.businessType = form.businessType.trim().toUpperCase();
   const address = vendorAddress(form);
   if (address) body.postalAddress = address;
   return body;
@@ -340,6 +356,10 @@ export function vendorUpdateBody(original: VendorFull, form: VendorForm): Vendor
     body.gstinUin = form.gstin.trim().toUpperCase();
   }
   if (form.dlNo.trim() !== was.dlNo) body.dlNo = form.dlNo.trim();
+  // Never sent blank: the server would clear it, and the form has no "none".
+  if (form.businessType.trim() && form.businessType.trim().toUpperCase() !== was.businessType) {
+    body.businessType = form.businessType.trim().toUpperCase();
+  }
   const address = vendorAddress(form, original.postalAddress, body.gstinUin !== undefined);
   const before = original.postalAddress ?? null;
   const same =

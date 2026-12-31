@@ -229,6 +229,21 @@ export function HomeScreen() {
             </Card>
           ) : null}
 
+          {view.periods.length > 0 ? (
+            <Card testID="home-periods">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space.md }}>
+                {view.periods.map((period) => (
+                  <View key={period.key} style={{ flexGrow: 1, minWidth: 96 }}>
+                    <AppText variant="secondary" color="textSecondary">
+                      {period.label}
+                    </AppText>
+                    <AppText testID={`home-period-${period.key}`}>{period.value}</AppText>
+                  </View>
+                ))}
+              </View>
+            </Card>
+          ) : null}
+
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.sm }}>
             <AppText variant="heading" accessibilityRole="header" style={{ flex: 1 }}>
               {t('home.lowStock', { count: view.lowStockCount })}
@@ -261,6 +276,33 @@ export function HomeScreen() {
               ))}
             </ListCard>
           )}
+
+          {view.shopNumbers.length > 0 ? (
+            <>
+              <AppText variant="heading" accessibilityRole="header">
+                {t('home.shopNumbers')}
+              </AppText>
+              <ListCard testID="home-numbers">
+                {view.shopNumbers.map((row, i, rows) => (
+                  <ListRow
+                    key={row.key}
+                    label={row.label}
+                    trailing={
+                      <AppText
+                        color="textSecondary"
+                        align="right"
+                        testID={`home-number-${row.key}`}
+                      >
+                        {row.value}
+                      </AppText>
+                    }
+                    last={i === rows.length - 1}
+                    testID={`home-number-row-${row.key}`}
+                  />
+                ))}
+              </ListCard>
+            </>
+          ) : null}
         </>
       ) : state.status === 'loading' ? (
         <SkeletonList rows={3} />

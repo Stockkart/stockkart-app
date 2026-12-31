@@ -159,6 +159,9 @@ import { type CafeClient, cafeClientMethods } from './cafeClient';
 // --- parity: search and products ---
 import { createSearchCalls, type SearchCalls } from './searchCalls';
 // --- end parity: search and products ---
+// --- parity: setup ---
+import { createSetupCalls, type SetupCalls } from './setupCalls';
+// --- end parity: setup ---
 
 export interface ShopClientDeps {
   transport: Transport;
@@ -183,7 +186,7 @@ export function isPlanExpiredRefusal(error: unknown): boolean {
 export const SEARCH_PAGE_SIZE = 20;
 
 /** wave 7: the cafe calls live in `cafeClient.ts`. */
-export interface ShopClient extends TeamPlanCalls, CafeClient, SalesCalls, SearchCalls {
+export interface ShopClient extends TeamPlanCalls, CafeClient, SalesCalls, SearchCalls, SetupCalls {
   login(request: LoginRequest): Promise<LoginResponse>;
   logout(request: LogoutRequest): Promise<void>;
   myShops(): Promise<ShopMembership[]>;
@@ -1031,5 +1034,15 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
     // --- parity: search and products (`searchCalls.ts`) ---
     ...createSearchCalls({ call }),
     // --- end parity: search and products ---
+    // --- parity: setup ---
+    ...createSetupCalls({
+      call: (method, path, body) => call(method, path, body),
+      download: (path, accept) => ({
+        url: `${baseUrl}${path}`,
+        headers: { ...headers(), Accept: accept },
+      }),
+      shopId: deps.shopId,
+    }),
+    // --- end parity: setup ---
   };
 }

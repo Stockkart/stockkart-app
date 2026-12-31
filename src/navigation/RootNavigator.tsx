@@ -115,6 +115,14 @@ import {
   VendorBillAmendScreen,
 } from '../features/sales/parityScreens';
 // --- end parity: sales ---
+// --- parity: setup ---
+import { CreditAdjustScreen } from '../features/credit/CreditAdjustScreen';
+import { PlanPaymentsScreen } from '../features/plan/PlanPaymentsScreen';
+import { InvoiceSettingsScreen } from '../features/profile/InvoiceSettingsScreen';
+import { MyAccountScreen } from '../features/profile/MyAccountScreen';
+import { EstimateToBillScreen } from '../features/stock/EstimateToBillScreen';
+import { TeamMemberScreen } from '../features/team/TeamMemberScreen';
+// --- end parity: setup ---
 import { t, type StringId } from '../i18n';
 import { fontFamily, useTheme } from '../theme';
 import type { RootParams, TabParams } from './routes';
@@ -327,6 +335,14 @@ export function RootNavigator() {
               {/* --- parity: search and products --- */}
               <Stack.Screen name="ProductEdit" component={ProductEditScreen} />
               {/* --- end parity: search and products --- */}
+              {/* --- parity: setup --- */}
+              <Stack.Screen name="EstimateToBill" component={EstimateToBillScreen} />
+              <Stack.Screen name="CreditAdjust" component={CreditAdjustScreen} />
+              <Stack.Screen name="TeamMember" component={TeamMemberScreen} />
+              <Stack.Screen name="InvoiceSettings" component={InvoiceSettingsScreen} />
+              <Stack.Screen name="MyAccount" component={MyAccountScreen} />
+              <Stack.Screen name="PlanPayments" component={PlanPaymentsScreen} />
+              {/* --- end parity: setup --- */}
             </Stack.Navigator>
           </StockDraftProvider>
         </BillProvider>
