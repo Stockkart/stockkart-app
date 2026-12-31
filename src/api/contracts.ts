@@ -166,6 +166,20 @@ export interface CartLine {
   totalAmount: number | null;
   sgst?: string | null;
   cgst?: string | null;
+  // --- wave 7: a cafe dish line (`PurchaseItem`); absent on retail lines ---
+  /** Aims a change at this line when two lines share one ref. */
+  lineRef?: string | null;
+  /** `menu` for a dish, `sku` for a stock lot. */
+  sellMode?: 'menu' | 'sku' | string | null;
+  menuItemId?: string | null;
+  /** Whole plates on the bill; `quantity` can be 0 while a cancellation waits for the kitchen. */
+  baseQuantity?: number | null;
+  /** What the kitchen has been sent; null until the first ticket. */
+  kotSentQuantity?: number | null;
+  department?: string | null;
+  note?: string | null;
+  extras?: Array<{ groupId: string | null; name: string; price: number | null }> | null;
+  // --- end wave 7 ---
 }
 
 export type BillStatus = 'CREATED' | 'PENDING' | 'COMPLETED' | string;
@@ -186,22 +200,32 @@ export interface CartResponse {
   customerName?: string | null;
   customerPhone?: string | null;
   paymentMethod?: string | null;
+  // --- wave 7: cafe bills ---
+  /** The day's token number of a cafe bill ("12"). */
+  tokenNo?: string | null;
+  /** Table bills: paid from the guest's phone already; then `amountToCollect` is what is left. */
+  prepaidAmount?: number | null;
+  amountToCollect?: number | null;
+  amountToReturn?: number | null;
+  // --- end wave 7 ---
 }
 
 /** (`CreateQuotationRequest`) Opens a new empty bill. */
 export interface CreateBillRequest {
   businessType: string;
+  /** wave 7: a cafe table's bill (the server may answer with the table's existing bill). */
+  cafeTableId?: string;
 }
 
 /**
  * (`AddToCartRequest.CartItem`) `quantity` is a change: +1 adds one, −1 takes one off. A retail
  * line is named by its batch id in `id` (the server answers "ID is required for item" to a
- * `sellableRef` alone outside the cafe; the web's Scan & Sell sends `id` too).
+ * `sellableRef` alone outside the cafe; the web's Scan & Sell sends `id` too). A cafe dish line is
+ * named by its `sellableRef` only (`menu:<item>[@<portion>][~<group>=<option>…]`), wave 7.
  */
-export interface CartItemChange {
-  id: string;
-  quantity: number;
-}
+export type CartItemChange =
+  | { id: string; quantity: number }
+  | { sellableRef: string; quantity: number; lineRef?: string };
 
 /** (`AddToCartRequest`) */
 export interface AddToCartRequest {

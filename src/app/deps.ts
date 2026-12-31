@@ -14,6 +14,8 @@ import { expoInvoiceFiles } from '../lib/expoInvoiceFiles';
 import { createSessionController, type SessionController } from '../state/sessionController';
 import { expoSecureStorage } from '../state/expoStorage';
 import { createSessionStore } from '../state/sessionStore';
+// wave 7: cafe
+import { punchKeyStore } from '../features/cafe/punchKeys';
 import type { Services } from './services';
 
 export function createServices(): Services {
@@ -40,5 +42,6 @@ export function createServices(): Services {
     webUrl: WEB_URL,
     googleSignIn: nativeGoogleSignIn,
     appVersion: Constants.expoConfig?.version ?? '',
+    punchKeys: punchKeyStore(expoSecureStorage),
   };
 }

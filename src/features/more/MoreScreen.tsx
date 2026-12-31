@@ -31,6 +31,11 @@ const SCREEN_ICON: Record<PhoneScreen, IconName> = {
   StockCorrections: 'count',
   Barcodes: 'barcode',
   Restock: 'sell',
+  // --- wave 7: cafe ---
+  CafeSoldOut: 'dish',
+  CafeTables: 'table',
+  CafeCount: 'count',
+  CafeThrowAway: 'waste',
 };
 
 const THEMES: readonly Choice<ThemeOverride>[] = [

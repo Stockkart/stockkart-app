@@ -11,6 +11,17 @@ leaves setup, bulk entry and reports to the web app.
 | Credit   | Customers who owe, their entries, record a payment                                       | `/credit/accounts`, `/credit/settlement`             |
 | More     | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)   | `/users/me/shops`, `/users/me/active-shop`           |
 
+Cafe shops (wave 7):
+
+| Where             | What it does                                                                                                                                                                                                                                                                                         | API                                                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Orders (Sell)     | Tables two to a row with filter chips, read every 5 s (no tables or no Dine In: straight to the menu); an order with one main button: Send to kitchen (N) → Pay → Served → Free table; guest phone orders (payment, send, served, turn down, hand back); kitchen ticket PDFs through the share sheet | `/cafe/tables/board`, `/cafe/table-orders*`, `/shops/me/sell-catalog`, `/cart/*`, `/cafe/purchases/{id}/kots`, `/cafe/kots/{id}/document` |
+| Menu (Sell)       | Two-column dishes, section and veg chips, a sheet for portions and extras                                                                                                                                                                                                                            | `/shops/me/sell-catalog`, `POST /cart/upsert` (`sellableRef`)                                                                             |
+| More → Menu       | Sold out / On sale switch per dish, any staff                                                                                                                                                                                                                                                        | `GET /shops/me/menu`, `PATCH /shops/me/menu/availability`                                                                                 |
+| More → Tables     | List, Taking orders on/off, rename, add                                                                                                                                                                                                                                                              | `/cafe/tables`                                                                                                                            |
+| More → Count      | Owner and managers: count sheet, loss per line, past counts                                                                                                                                                                                                                                          | `/cafe/counts/sheet`, `/cafe/counts`                                                                                                      |
+| More → Throw away | Ingredient, whole amount, reason, note                                                                                                                                                                                                                                                               | `/products/suggest`, `POST /cafe/waste`                                                                                                   |
+
 Product decisions and the full requirements: `.kiro/specs/shop-app/` in the StockKart workspace
 (outside this repository).
 
@@ -69,5 +80,11 @@ pnpm prebuild:android && pnpm android   # a device build (Expo Go cannot run the
 
 ## Not in this version
 
-Push notifications, offline billing, split payments, price or discount changes on a bill line, cafe
-billing, returns, history. See the spec's decisions for why.
+Push notifications, offline billing, split payments, price or discount changes on a bill line,
+returns, history. See the spec's decisions for why.
+
+Cafe (wave 7) jobs that stay on the computer: menu prices and the menu editor (portions, extras,
+stations, photos, sections; the whole-menu save), Recipes, QR codes and their printing, guest
+ordering settings, deleting a table, moving or merging guests, editing a phone order, split
+payments, the count report, Bluetooth printing to a kitchen printer (tickets are shared as PDFs),
+a sound for new phone orders, and a second guest's bill on a table that already has one.

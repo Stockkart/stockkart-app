@@ -18,17 +18,22 @@ export interface InvoiceFileSystem {
 }
 
 export interface InvoiceFiles {
-  share(source: { url: string; headers: Record<string, string> }, invoiceNo: string): Promise<void>;
+  /** `prefix` names the file (`Invoice-…`; wave 7 kitchen tickets use `KOT`). */
+  share(
+    source: { url: string; headers: Record<string, string> },
+    invoiceNo: string,
+    prefix?: string,
+  ): Promise<void>;
   clear(): Promise<void>;
 }
 
 /** `Invoice-INV-0042.pdf`: letters, digits, `-` and `_` only. */
-export function invoiceFileName(invoiceNo: string): string {
+export function invoiceFileName(invoiceNo: string, prefix = 'Invoice'): string {
   const safe = invoiceNo
     .trim()
     .replace(/[^A-Za-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `Invoice-${safe || 'bill'}.pdf`;
+  return `${prefix}-${safe || 'bill'}.pdf`;
 }
 
 /** The native download's "not signed in" answer. */
@@ -39,8 +44,8 @@ export function isUnauthorizedDownload(error: unknown): boolean {
 
 export function invoiceFilesOver(fs: InvoiceFileSystem): InvoiceFiles {
   return {
-    async share(source, invoiceNo) {
-      const name = invoiceFileName(invoiceNo);
+    async share(source, invoiceNo, prefix) {
+      const name = invoiceFileName(invoiceNo, prefix);
       const uri = await fs.download(source.url, source.headers, name);
       await fs.share(uri, name);
     },

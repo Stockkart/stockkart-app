@@ -124,10 +124,10 @@ describe('SellScreen', () => {
     await waitFor(() => expect(client.discardBill).toHaveBeenCalledWith('p1'));
   });
 
-  it('a cafe shop is told its billing is on the computer', () => {
+  it('a cafe shop gets its Orders tab (wave 7)', async () => {
     renderScreen(<SellScreen />, {
       state: { phase: 'ready', user: USER, shop: { ...SHOP, verticalId: 'cafe' } },
     });
-    expect(screen.getByTestId('sell-cafe').textContent).toContain('on the computer');
+    expect(await screen.findByTestId('orders')).toBeTruthy();
   });
 });

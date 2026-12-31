@@ -98,4 +98,7 @@ export const {
   X,
 } = icons;
 
+// wave 7: cafe
+export const { Armchair, ChefHat, CircleDot, Ellipsis, Trash2, Utensils } = icons;
+
 export type LucideIcon = ReturnType<typeof fakeIcon>;
