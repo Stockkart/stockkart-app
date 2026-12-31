@@ -11,8 +11,8 @@ import type {
   SaleSummary,
 } from '../../api/contracts';
 import { t, type StringId } from '../../i18n';
-import { dateTimeText } from '../../lib/dateText';
-import { addDays } from '../../lib/today';
+import { dateShortText, dateText, dateTimeText, dayShortText, dayText } from '../../lib/dateText';
+import { addDays, todayIst } from '../../lib/today';
 
 export type HistoryTab = 'sales' | 'purchases' | 'returns';
 export type DateRange = 'today' | 'week' | 'month' | 'all';
@@ -108,6 +108,19 @@ export function phonePrinterType(settings: InvoiceSettings | null | undefined): 
 export function dateTimeIst(value: string | null | undefined): string {
   if (!value) return '';
   return dateTimeText(value) || value;
+}
+
+/**
+ * A day on a list row: `31 Dec` in the current year, `31 Dec 2025` in another one, so a row's
+ * detail line stays on one line. Takes a plain day (`2026-12-31`) or a server instant.
+ */
+export function rowDay(value: string | null | undefined, today: string = todayIst()): string {
+  if (!value) return '';
+  const plain = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const full = plain ? dayText(value) : dateText(value);
+  if (!full) return value;
+  const short = plain ? dayShortText(value) : dateShortText(value);
+  return full.endsWith(today.slice(0, 4)) && short ? short : full;
 }
 
 /** Rows of a later page added after the ones on screen, without repeating any (by `key`). */

@@ -7,17 +7,14 @@
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
 
 import type { ReminderRow } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
 import {
   AppText,
   Card,
-  Chip,
   ChoiceChips,
   EmptyState,
-  ListCard,
   ListRow,
   Notice,
   PrimaryButton,
@@ -28,14 +25,16 @@ import {
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { count } from '../../lib/money';
+import { dotJoin, nb } from '../../lib/text';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import { usePagedList } from '../../lib/usePagedList';
 import type { RootNavigation } from '../../navigation/routes';
-import { useTheme } from '../../theme';
+import { GroupedList } from '../sales/GroupedList';
 import {
   filterReminders,
   isOpen,
+  noteIsTitle,
   reminderDue,
   reminderTitle,
   statusLabel,
@@ -51,17 +50,25 @@ const FILTERS: readonly Choice<ReminderFilter>[] = [
   { value: 'all', label: t('reminders.filterAll') },
 ];
 
-/** One row's second line: when it is due (or its status), the time, the note. */
+/**
+ * One row's second line: when it is due (or its status) and the time. The note is the row's title;
+ * it is printed here only when the title is a product's name.
+ */
 export function reminderLine(row: ReminderRow, now: Date = new Date()): string {
-  const due = isOpen(row.status) ? reminderDue(row.reminderAt, now).text : statusLabel(row.status);
-  return [due, whenText(row.reminderAt, now), row.notes?.trim()].filter(Boolean).join(' · ');
+  const due = nb(
+    isOpen(row.status) ? reminderDue(row.reminderAt, now).text : statusLabel(row.status),
+  );
+  return dotJoin(
+    due,
+    nb(whenText(row.reminderAt, now)),
+    noteIsTitle(row) ? null : row.notes?.trim(),
+  );
 }
 
 export function RemindersScreen() {
   const { client } = useServices();
   const shop = useShop();
   const navigation = useNavigation<RootNavigation>();
-  const { tokens } = useTheme();
   const [filter, setFilter] = useState<ReminderFilter>('open');
   const list = usePagedList<ReminderRow>(
     async (_q, page) => {
@@ -101,24 +108,17 @@ export function RemindersScreen() {
         )
       }
     >
-      <FlatList
-        data={list.status === 'loading' ? [] : rows}
-        keyExtractor={(r) => r.id}
-        refreshControl={
-          <RefreshControl
-            refreshing={list.refreshing}
-            onRefresh={() => {
-              list.reload();
-              buckets.reload();
-            }}
-            colors={[tokens.color.brand]}
-          />
-        }
+      <GroupedList
+        rows={list.status === 'loading' ? [] : rows}
+        keyOf={(r) => r.id}
+        refreshing={list.refreshing}
+        onRefresh={() => {
+          list.reload();
+          buckets.reload();
+        }}
         onEndReached={list.loadMore}
-        onEndReachedThreshold={0.5}
-        ItemSeparatorComponent={() => <View style={{ height: tokens.space.sm }} />}
-        ListHeaderComponent={
-          <View style={{ gap: tokens.space.md, marginBottom: tokens.space.md }}>
+        header={
+          <>
             {failure ? (
               <Notice
                 tone={failure.line ? 'warning' : 'danger'}
@@ -132,38 +132,25 @@ export function RemindersScreen() {
                 testID="reminders-error"
               />
             ) : null}
-            {b ? (
-              <Card testID="reminders-expiry">
-                <AppText variant="secondary" color="textSecondary">
-                  {t('reminders.expiryTitle')}
-                </AppText>
-                <AppText testID="reminders-expiry-line">
-                  {t('reminders.expiryLine', {
-                    expired: count(b.expired),
-                    week: count(b.expiringWithin7Days),
-                    soon: count(b.expiringSoonTotal),
-                    days: b.expiringSoonDays || 30,
-                  })}
-                </AppText>
-              </Card>
-            ) : null}
             {failure && !failure.retry ? null : (
               <ChoiceChips
                 choices={FILTERS}
                 value={filter}
                 onChange={setFilter}
                 label={t('reminders.title')}
+                layout="fill"
                 testID="reminders-filter"
               />
             )}
             {list.status === 'loading' ? (
               <SkeletonList rows={5} testID="reminders-loading" />
             ) : null}
-          </View>
+          </>
         }
-        ListEmptyComponent={
+        empty={
           list.status === 'ready' ? (
             <EmptyState
+              icon="bell"
               sentence={
                 filter === 'done'
                   ? t('reminders.noneDone')
@@ -175,30 +162,42 @@ export function RemindersScreen() {
             />
           ) : null
         }
-        ListFooterComponent={
-          list.loadingMore ? <SkeletonList rows={2} testID="reminders-more" /> : null
+        footer={
+          <>
+            {list.loadingMore ? <SkeletonList rows={2} testID="reminders-more" /> : null}
+            {b ? (
+              <Card testID="reminders-expiry">
+                <AppText variant="secondary" color="textSecondary">
+                  {t('reminders.expiryTitle')}
+                </AppText>
+                <AppText testID="reminders-expiry-line">
+                  {dotJoin(
+                    nb(t('reminders.expiryExpired', { count: count(b.expired) })),
+                    nb(t('reminders.expiryWeek', { count: count(b.expiringWithin7Days) })),
+                    nb(
+                      t('reminders.expirySoon', {
+                        count: count(b.expiringSoonTotal),
+                        days: b.expiringSoonDays || 30,
+                      }),
+                    ),
+                  )}
+                </AppText>
+              </Card>
+            ) : null}
+          </>
         }
-        renderItem={({ item }) => {
+        renderRow={(item, last) => {
           const open = isOpen(item.status);
           const overdue = open && reminderDue(item.reminderAt).days < 0;
           return (
-            <ListCard>
-              <ListRow
-                icon={item.type === 'EXPIRY' ? 'calendar' : 'bell'}
-                label={reminderTitle(item)}
-                line={reminderLine(item)}
-                trailing={
-                  !open ? (
-                    <Chip label={statusLabel(item.status)} tone="success" icon="check" />
-                  ) : overdue ? (
-                    <Chip label={t('reminders.overdueChip')} tone="danger" />
-                  ) : undefined
-                }
-                onPress={() => navigation.navigate('ReminderDetail', { reminder: item })}
-                last
-                testID={`reminders-row-${item.id}`}
-              />
-            </ListCard>
+            <ListRow
+              label={reminderTitle(item)}
+              line={reminderLine(item)}
+              lineTone={overdue ? 'danger' : 'secondary'}
+              onPress={() => navigation.navigate('ReminderDetail', { reminder: item })}
+              last={last}
+              testID={`reminders-row-${item.id}`}
+            />
           );
         }}
         testID="reminders-list"

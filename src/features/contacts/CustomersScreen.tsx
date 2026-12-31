@@ -6,14 +6,11 @@
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
 
 import type { CustomerFull } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
 import {
-  Chip,
   EmptyState,
-  ListCard,
   ListRow,
   Notice,
   PrimaryButton,
@@ -24,11 +21,12 @@ import {
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { usePagedList } from '../../lib/usePagedList';
 import type { RootNavigation } from '../../navigation/routes';
-import { useTheme } from '../../theme';
 import { BALANCE_EPS } from '../credit/creditView';
+import { GroupedList } from '../sales/GroupedList';
 import { accountsByParty, partyTypeLabel } from './contactsView';
 import { useCreditAccounts } from './useCreditAccounts';
 
@@ -38,7 +36,6 @@ export function CustomersScreen() {
   const { client } = useServices();
   const shop = useShop();
   const navigation = useNavigation<RootNavigation>();
-  const { tokens } = useTheme();
   const [query, setQuery] = useState('');
   const list = usePagedList<CustomerFull>(
     async (q, page) => {
@@ -75,25 +72,17 @@ export function CustomersScreen() {
         />
       }
     >
-      <FlatList
-        data={list.status === 'loading' ? [] : list.rows}
-        keyExtractor={(c) => c.customerId}
-        refreshControl={
-          <RefreshControl
-            refreshing={list.refreshing}
-            onRefresh={() => {
-              list.reload();
-              credit.reload();
-            }}
-            colors={[tokens.color.brand]}
-          />
-        }
+      <GroupedList
+        rows={list.status === 'loading' ? [] : list.rows}
+        keyOf={(c) => c.customerId}
+        refreshing={list.refreshing}
+        onRefresh={() => {
+          list.reload();
+          credit.reload();
+        }}
         onEndReached={list.loadMore}
-        onEndReachedThreshold={0.5}
-        keyboardShouldPersistTaps="handled"
-        ItemSeparatorComponent={() => <View style={{ height: tokens.space.sm }} />}
-        ListHeaderComponent={
-          <View style={{ gap: tokens.space.md, marginBottom: tokens.space.md }}>
+        header={
+          <>
             <SearchField
               value={query}
               onChangeText={setQuery}
@@ -118,48 +107,36 @@ export function CustomersScreen() {
             {list.status === 'loading' ? (
               <SkeletonList rows={5} testID="customers-loading" />
             ) : null}
-          </View>
+          </>
         }
-        ListEmptyComponent={
+        empty={
           list.status === 'ready' ? (
             <EmptyState
+              icon="person"
               sentence={query.trim() ? t('customer.noneFound') : t('customers.none')}
               testID="customers-none"
             />
           ) : null
         }
-        ListFooterComponent={
-          list.loadingMore ? <SkeletonList rows={2} testID="customers-more" /> : null
-        }
-        renderItem={({ item }) => {
+        footer={list.loadingMore ? <SkeletonList rows={2} testID="customers-more" /> : null}
+        renderRow={(item, last) => {
           const account = owed.get(item.customerId);
           const owes = account && account.currentBalance >= BALANCE_EPS;
-          const line = [
+          const line = dotJoin(
             item.phone,
             item.partyType && item.partyType !== 'CONSUMER' ? partyTypeLabel(item.partyType) : null,
-          ]
-            .filter(Boolean)
-            .join(' · ');
+          );
           return (
-            <ListCard>
-              <ListRow
-                icon="person"
-                label={item.name ?? t('common.unnamed')}
-                line={line || undefined}
-                trailing={
-                  owes ? (
-                    <Chip
-                      label={t('customers.owes', { amount: rupees(account.currentBalance) })}
-                      tone="danger"
-                      testID={`customer-${item.customerId}-owes`}
-                    />
-                  ) : undefined
-                }
-                onPress={() => navigation.navigate('CustomerDetail', { customer: item })}
-                last
-                testID={`customers-row-${item.customerId}`}
-              />
-            </ListCard>
+            <ListRow
+              label={item.name ?? t('common.unnamed')}
+              line={line || undefined}
+              amount={owes ? rupees(account.currentBalance) : undefined}
+              amountLine={owes ? t('credit.owesYou') : undefined}
+              amountTone="danger"
+              onPress={() => navigation.navigate('CustomerDetail', { customer: item })}
+              last={last}
+              testID={`customers-row-${item.customerId}`}
+            />
           );
         }}
         testID="customers-list"

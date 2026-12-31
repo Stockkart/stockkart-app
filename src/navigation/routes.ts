@@ -78,8 +78,8 @@ export type RootParams = {
 
   // --- wave 2: sales ---
   History: undefined;
-  /** History on Sales, to pick the bill a customer is returning from. */
-  ReturnToCustomer: undefined;
+  /** History on Sales, to pick the bill a customer is returning from; `search` starts the search box (a customer's phone or name). */
+  ReturnToCustomer: { search?: string } | undefined;
   /** History on Purchases, to pick the bill going back to the supplier. */
   ReturnToVendor: undefined;
   SaleDetail: { sale: SaleSummary };

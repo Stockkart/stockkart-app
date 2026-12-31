@@ -10,12 +10,11 @@
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import type { InventoryItem } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
 import {
-  AppText,
   BottomSheet,
   Card,
   EmptyState,
@@ -27,18 +26,20 @@ import {
   Screen,
   SearchField,
   SkeletonList,
+  SummaryBar,
+  useFormErrors,
 } from '../../components';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { actionRefused, itemAdded } from '../../theme/haptics';
 import { createBillController, lineItemId } from '../sell/billController';
 import { normalisePhone } from '../sell/CustomerScreen';
 import { looksLikeBarcode, pickDirectAddMatch, SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
-import { stockLine } from '../products/productView';
-import { BillLine, TotalRow, type Results } from '../sell/SellScreen';
+import { BillLine, itemCount, resultLine, TotalRow, type Results } from '../sell/SellScreen';
 import { estimateStore } from './estimateView';
 
 export function EstimateEditScreen() {
@@ -137,19 +138,26 @@ export function EstimateEditScreen() {
 
   return (
     <Screen
-      title={estimate?.estimateNo ?? t('sellEstimates.editTitle')}
+      title={t('sellEstimates.editTitle')}
       onBack={() => navigation.goBack()}
       backTestID="estimate-edit-back"
       testID="estimate-edit"
       footer={
         searching ? undefined : (
-          <PrimaryButton
-            label={t('common.done')}
-            icon="check"
-            disabled={state.busy}
-            onPress={() => navigation.goBack()}
-            testID="estimate-edit-done"
-          />
+          <SummaryBar
+            text={dotJoin(estimate?.estimateNo, tn('sell.itemCount', itemCount(lines)))}
+            amount={rupees(estimate?.grandTotal)}
+            loading={state.busy}
+            testID="estimate-edit-bar"
+          >
+            <PrimaryButton
+              label={t('common.done')}
+              icon="check"
+              disabled={state.busy}
+              onPress={() => navigation.goBack()}
+              testID="estimate-edit-done"
+            />
+          </SummaryBar>
         )
       }
     >
@@ -166,13 +174,6 @@ export function EstimateEditScreen() {
               testID="estimate-edit-search"
             />
           </View>
-          {state.busy ? (
-            <ActivityIndicator
-              color={tokens.color.brand}
-              accessibilityLabel={t('sell.saving')}
-              testID="estimate-edit-busy"
-            />
-          ) : null}
         </View>
         {failureText ? (
           <Notice
@@ -226,7 +227,6 @@ export function EstimateEditScreen() {
                 <Card testID="estimate-edit-totals">
                   <TotalRow label={t('sell.subTotal')} value={rupees(estimate?.subTotal)} />
                   <TotalRow label={t('sell.gst')} value={rupees(estimate?.taxTotal)} />
-                  <TotalRow label={t('sell.total')} value={rupees(estimate?.grandTotal)} strong />
                 </Card>
               </>
             )}
@@ -267,14 +267,8 @@ function Picks({ results, onPick }: { results: Results; onPick: (item: Inventory
             key={item.id}
             icon="plus"
             label={item.name ?? t('common.unnamed')}
-            line={[
-              item.companyName,
-              stockLine(item),
-              item.batchNo ? t('sell.batch', { batch: item.batchNo }) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-            trailing={<AppText>{rupees(item.priceToRetail)}</AppText>}
+            line={resultLine(item)}
+            amount={rupees(item.priceToRetail)}
             onPress={() => onPick(item)}
             accessibilityLabel={t('sell.addItem', {
               name: item.name ?? t('common.unnamed'),
@@ -305,24 +299,24 @@ function CustomerSheet({
   const { tokens } = useTheme();
   const [name, setName] = useState(startName);
   const [phone, setPhone] = useState(startPhone);
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+  const form = useFormErrors<'name' | 'phone'>();
+  const clearAll = form.clearAll;
   useEffect(() => {
     if (visible) {
       setName(startName);
       setPhone(startPhone);
-      setErrors({});
+      clearAll();
     }
-  }, [visible, startName, startPhone]);
+  }, [visible, startName, startPhone, clearAll]);
 
   function save() {
     const trimmed = name.trim();
     const ten = phone.trim() ? normalisePhone(phone) : null;
-    const next = {
-      ...(trimmed ? {} : { name: t('customer.nameMissing') }),
-      ...(phone.trim() && !ten ? { phone: t('customer.phoneInvalid') } : {}),
-    };
-    setErrors(next);
-    if (next.name || next.phone) return;
+    const ok = form.show({
+      name: trimmed ? undefined : t('customer.nameMissing'),
+      phone: phone.trim() && !ten ? t('customer.phoneInvalid') : undefined,
+    });
+    if (!ok) return;
     onSave(trimmed, ten);
   }
 
@@ -338,18 +332,18 @@ function CustomerSheet({
         <FormField
           label={t('customer.name')}
           value={name}
-          onChangeText={setName}
+          onChangeText={form.changing('name', setName)}
           autoCapitalize="words"
-          error={errors.name}
+          {...form.field('name')}
           testID="estimate-customer-name"
         />
         <FormField
           label={t('sellEstimates.phoneOptional')}
           value={phone}
-          onChangeText={setPhone}
+          onChangeText={form.changing('phone', setPhone)}
           keyboardType="phone-pad"
           maxLength={14}
-          error={errors.phone}
+          {...form.field('phone')}
           testID="estimate-customer-phone"
         />
         <PrimaryButton

@@ -94,7 +94,10 @@ export function SignInScreen() {
         <FormField
           label={t('signIn.email')}
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(v) => {
+            setEmail(v);
+            setEmailError(undefined);
+          }}
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
@@ -107,7 +110,10 @@ export function SignInScreen() {
         <FormField
           label={t('signIn.password')}
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(v) => {
+            setPassword(v);
+            setPasswordError(undefined);
+          }}
           secureTextEntry
           autoCapitalize="none"
           autoComplete="password"

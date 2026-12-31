@@ -1,13 +1,18 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { InventoryItem, RestockItem } from '../../api/contracts';
+import type { BarcodeItem, InventoryItem, RestockItem } from '../../api/contracts';
 import { navigation } from '../../../test-support/navigation';
 import { fakeClient, renderScreen } from '../../../test-support/screen-harness';
-import { generateCount } from './BarcodesScreen';
+import { barcodeLine, BarcodesScreen, generateCount, rowActions } from './BarcodesScreen';
 import { EntryEstimatesScreen } from './EntryEstimatesScreen';
-import { buyText, byVendor, orderText } from './RestockScreen';
-import { countImpact, linesToSend, StockCorrectionsScreen } from './StockCorrectionsScreen';
+import { buyShort, buyText, byVendor, orderText } from './RestockScreen';
+import {
+  changeText,
+  countImpact,
+  linesToSend,
+  StockCorrectionsScreen,
+} from './StockCorrectionsScreen';
 import { newVendorErrors, VendorPickerScreen } from './VendorPickerScreen';
 
 const LOT = {
@@ -47,7 +52,7 @@ describe('stock corrections', () => {
     fireEvent.change(await screen.findByTestId('count-search'), { target: { value: 'mag' } });
     fireEvent.click(await screen.findByTestId('count-result-i1'));
     fireEvent.change(screen.getByTestId('count-row-0-counted-input'), { target: { value: '8' } });
-    expect(screen.getByTestId('count-row-0-impact').textContent).toContain('-2');
+    expect(screen.getByTestId('count-row-0-counted-helper').textContent).toContain('2 less');
     fireEvent.click(screen.getByTestId('count-send'));
     await waitFor(() =>
       expect(client.createCorrection).toHaveBeenCalledWith({
@@ -185,5 +190,125 @@ describe('barcodes and restock', () => {
     expect(orderText('Sharma Store', groups[0])).toBe(
       'Order from Sharma Store\nTo: Karnataka Traders\n\n1. Maggi — 3 BOX (36 PIECES)',
     );
+  });
+});
+
+// --- UI pass (screens 1): Barcodes, Stock corrections and Restock rows ---
+describe('barcodes, corrections and restock rows', () => {
+  const code = (over: Partial<BarcodeItem>): BarcodeItem =>
+    ({ code: 'SK4E565SHR03UT', source: 'GENERATED', status: 'UNUSED', ...over } as BarcodeItem);
+
+  it('a barcode row says where it is; a tap offers what can be done with it', () => {
+    expect(barcodeLine(code({}))).toBe('Not used');
+    expect(
+      barcodeLine(code({ status: 'ATTACHED', labelName: 'Tata Salt', batchId: 'shelf A' })),
+    ).toBe('On a product\u00a0· Tata Salt\u00a0· Batch shelf A');
+    expect(rowActions(code({}), true).map((a) => a.key)).toEqual(['attach', 'remove']);
+    expect(rowActions(code({}), false).map((a) => a.key)).toEqual(['attach', 'ask']);
+    expect(
+      rowActions(code({ deleteRequestedAt: '2026-12-31T10:00:00Z' }), true).map((a) => a.key),
+    ).toEqual(['attach', 'keep', 'remove']);
+    expect(rowActions(code({ status: 'ATTACHED' }), true)).toEqual([]);
+    expect(rowActions(code({ source: 'EXISTING' }), true)).toEqual([]);
+  });
+
+  it('the list comes first; Make new barcodes is pinned and never a dead button', async () => {
+    const client = fakeClient({
+      barcodes: async () => [code({})],
+      generateBarcodes: async () => [code({}), code({ code: 'B2' })],
+    });
+    renderScreen(<BarcodesScreen />, { client });
+    expect(await screen.findByTestId('barcode-SK4E565SHR03UT')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('barcodes-make-open'));
+    fireEvent.change(screen.getByTestId('barcodes-count-input'), { target: { value: '0' } });
+    fireEvent.click(screen.getByTestId('barcodes-make'));
+    expect(screen.getByTestId('barcodes-count-error').textContent).toBe('Enter 1 to 500.');
+    expect(client.generateBarcodes).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('barcodes-count-input'), { target: { value: '2' } });
+    expect(screen.queryByTestId('barcodes-count-error')).toBeNull();
+    fireEvent.click(screen.getByTestId('barcodes-make'));
+    await waitFor(() => expect(client.generateBarcodes).toHaveBeenCalledWith(2, ''));
+    expect((await screen.findByTestId('barcodes-message')).textContent).toBe('2 barcodes made.');
+    // A tap on an unused code: put it on a product, or remove it.
+    fireEvent.click(screen.getByTestId('barcode-SK4E565SHR03UT'));
+    expect(screen.getByTestId('barcode-sheet-attach')).toBeTruthy();
+  });
+
+  it('a count change reads in plain words', () => {
+    expect(changeText(10, 12)).toBe('System\u00a010\u00a0· Counted\u00a012\u00a0· 2\u00a0more');
+    expect(changeText(12, 11)).toBe('System\u00a012\u00a0· Counted\u00a011\u00a0· 1\u00a0less');
+    expect(changeText(10, 10)).toBe('System\u00a010\u00a0· Counted\u00a010\u00a0· No\u00a0change');
+  });
+
+  it('history shows approved and rejected differently', async () => {
+    const client = fakeClient({
+      corrections: async () => ({
+        corrections: [
+          {
+            id: 'c1',
+            status: 'APPROVED',
+            lines: [
+              {
+                lineId: 'l1',
+                inventoryId: 'i1',
+                productName: 'Maggi',
+                previousCurrentCount: 10,
+                requestedCurrentCount: 12,
+                status: 'APPROVED',
+              },
+              {
+                lineId: 'l2',
+                inventoryId: 'i2',
+                productName: 'Salt',
+                previousCurrentCount: 12,
+                requestedCurrentCount: 11,
+                status: 'REJECTED',
+              },
+            ],
+          },
+        ],
+        page: { page: 0, size: 80, totalItems: 1, totalPages: 1 },
+      }),
+    });
+    renderScreen(<StockCorrectionsScreen />, { client });
+    fireEvent.click(await screen.findByTestId('corrections-tabs-history'));
+    expect((await screen.findByTestId('history-l1-status')).textContent).toBe('Approved');
+    expect(screen.getByTestId('history-l2-status').textContent).toBe('Rejected');
+    expect(screen.getByTestId('history-l1').textContent).toContain('2\u00a0more');
+    expect(screen.getByTestId('history-l2').textContent).toContain('Stays at 12 (counted 11)');
+  });
+
+  it('the send button is always live and says what is missing', async () => {
+    const client = fakeClient({
+      search: async () => ({
+        data: [LOT],
+        page: { page: 0, size: 20, totalItems: 1, totalPages: 1 },
+      }),
+    });
+    renderScreen(<StockCorrectionsScreen />, { client });
+    fireEvent.change(await screen.findByTestId('count-search'), { target: { value: 'mag' } });
+    fireEvent.click(await screen.findByTestId('count-result-i1'));
+    expect(screen.getByTestId('count-send').hasAttribute('disabled')).toBe(false);
+    fireEvent.click(screen.getByTestId('count-send'));
+    expect(screen.getByTestId('count-message').textContent).toContain('differs from the system');
+    expect(client.createCorrection).not.toHaveBeenCalled();
+  });
+
+  it('a restock row shows what to buy in everyday words', () => {
+    const item = {
+      productId: 'p',
+      name: 'Maggi',
+      status: 'LOW',
+      suggestedQuantity: 36,
+      suggestedPacks: 3,
+      packSize: 12,
+      packUnitLabel: 'BOX',
+      baseUnitLabel: 'PIECES',
+    } as RestockItem;
+    expect(buyShort(item)).toEqual({ amount: '3\u00a0box', line: '36\u00a0pieces' });
+    expect(buyShort({ ...item, packSize: null, suggestedPacks: null })).toEqual({
+      amount: '36\u00a0pieces',
+      line: 'to buy',
+    });
   });
 });

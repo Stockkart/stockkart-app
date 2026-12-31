@@ -3,7 +3,9 @@
  * latest entries in vendor words ("You paid them", "You owe more"), and Pay vendor (the record
  * payment screen in vendor words, `POST /credit/settlement` with `partyType: VENDOR`; paying more
  * than is owed is allowed, as on the web, and the screen says the extra stays with the vendor).
- * Also Call, Edit, and "Add stock from this vendor". Returns to a vendor stay on the computer.
+ * Also Call, Edit, "Add stock from this vendor", "Return items to this vendor" (the phone's
+ * Return to vendor screen) and "See all in Vendor money" (the phone's report). The top bar says
+ * "Vendor"; the name heads the first card.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { Linking, View } from 'react-native';
@@ -29,7 +31,6 @@ import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
-import { webLink } from '../featureMap';
 import { emptyDraft } from '../stock/stockDraft';
 import { useStockDraft } from '../stock/StockDraftContext';
 import { addressLine, vendorBalanceView, vendorEntryView, vendorPayAccount } from './contactsView';
@@ -39,7 +40,7 @@ import { useCreditAccounts } from './useCreditAccounts';
 const RECENT = 10;
 
 export function VendorDetailScreen() {
-  const { client, openUrl, webUrl } = useServices();
+  const { client } = useServices();
   const navigation = useNavigation<RootNavigation>();
   const route = useRoute<RouteProp<RootParams, 'VendorDetail'>>();
   const { drafts, state: draftState } = useStockDraft();
@@ -76,7 +77,7 @@ export function VendorDetailScreen() {
 
   return (
     <Screen
-      title={name}
+      title={t('vendors.detailTitle')}
       onBack={() => navigation.goBack()}
       backTestID="vendor-detail-back"
       action={
@@ -118,13 +119,20 @@ export function VendorDetailScreen() {
             testID="vendor-detail-error"
           />
         ) : null}
-        {credit.allowed ? (
-          <Card testID="vendor-detail-balance">
-            {credit.settled ? (
-              <>
-                <AppText variant="secondary" color="textSecondary">
-                  {balance.headline}
-                </AppText>
+        <Card testID="vendor-detail-balance">
+          <AppText variant="heading" testID="vendor-detail-name">
+            {name}
+          </AppText>
+          {!credit.allowed ? null : credit.settled ? (
+            <>
+              <AppText
+                variant="secondary"
+                color="textSecondary"
+                style={{ marginTop: tokens.space.sm }}
+              >
+                {balance.headline}
+              </AppText>
+              {balance.tone === 'settled' ? null : (
                 <AppText
                   variant="display"
                   color={balance.tone === 'owes' ? 'danger' : 'textPrimary'}
@@ -132,14 +140,16 @@ export function VendorDetailScreen() {
                 >
                   {balance.amount}
                 </AppText>
-              </>
-            ) : (
+              )}
+            </>
+          ) : (
+            <View style={{ marginTop: tokens.space.sm }}>
               <Skeleton testID="vendor-detail-balance-loading">
                 <SkeletonBlock width="60%" height={40} />
               </Skeleton>
-            )}
-          </Card>
-        ) : null}
+            </View>
+          )}
+        </Card>
         {!vendor && loaded.state.status === 'loading' ? (
           <SkeletonList rows={4} testID="vendor-detail-loading" />
         ) : null}
@@ -173,36 +183,28 @@ export function VendorDetailScreen() {
             <AppText variant="heading" accessibilityRole="header">
               {t('vendors.recent')}
             </AppText>
-            <AppText variant="secondary" color="textSecondary">
-              {t('vendors.recentLine')}
-            </AppText>
-            <Card flush testID="vendor-detail-entries">
+            <ListCard testID="vendor-detail-entries">
               {list.map((entry, i) => {
                 const row = vendorEntryView(entry);
                 return (
-                  <View
+                  <ListRow
                     key={entry.id}
-                    style={{
-                      flexDirection: 'row',
-                      gap: tokens.space.md,
-                      padding: tokens.space.md,
-                      borderBottomWidth: i === list.length - 1 ? 0 : 1,
-                      borderBottomColor: tokens.color.borderDefault,
-                    }}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <AppText>{row.title}</AppText>
-                      <AppText variant="secondary" color="textSecondary">
-                        {row.line}
-                      </AppText>
-                    </View>
-                    <AppText color={row.tone === 'paid' ? 'success' : 'textPrimary'}>
-                      {row.amount}
-                    </AppText>
-                  </View>
+                    label={row.title}
+                    line={row.line}
+                    amount={row.amount}
+                    amountTone={row.tone === 'paid' ? 'success' : 'default'}
+                    testID={`vendor-detail-entry-${i}`}
+                  />
                 );
               })}
-            </Card>
+              <ListRow
+                icon="document"
+                label={t('vendors.seeAll')}
+                onPress={() => navigation.navigate('VendorMoney')}
+                last
+                testID="vendor-detail-money"
+              />
+            </ListCard>
           </>
         ) : null}
         <ListCard>
@@ -215,10 +217,10 @@ export function VendorDetailScreen() {
             />
           ) : null}
           <ListRow
-            icon="computer"
-            label={t('vendors.returnOnComputer')}
-            line={t('more.opensWebsite')}
-            onPress={() => openUrl(webLink(webUrl, { path: '/dashboard/vendor-return' }))}
+            icon="returns"
+            label={t('vendors.returnItems')}
+            line={t('vendors.returnItemsLine')}
+            onPress={() => navigation.navigate('ReturnToVendor')}
             last
             testID="vendor-detail-return"
           />

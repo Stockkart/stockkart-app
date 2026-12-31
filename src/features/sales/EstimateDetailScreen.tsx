@@ -2,10 +2,14 @@
  * One sell estimate: its state, customer, lines and the server's totals, with the actions its state
  * allows (`estimateActions`):
  *
- * - Open: "Lock to share" (no more changes after it), More → Change items, Turn into a bill, Throw
- *   away. An empty one goes to adding items first.
- * - Locked: "Share estimate" (the PDF the web prints), More → Turn into a bill, Throw away.
+ * - Open: "Lock and share" (no more changes after it; the PDF opens once it is locked), and as
+ *   rows under the totals: Change items, Turn into a bill, Throw away. An empty one goes to adding
+ *   items first.
+ * - Locked: "Share estimate" (the PDF the web prints); rows: Turn into a bill, Throw away.
  * - Converted: "Share estimate".
+ *
+ * The top bar says "Estimate"; the card is headed by the estimate's number with its state as a
+ * badge, then the customer. Nothing hides behind a "More" button.
  *
  * Turn into a bill (`POST /estimates/{id}/convert`) makes a new open bill owned by this user and
  * opens it on the Sell tab, where it is paid like any other. It waits while Sell already has items
@@ -19,22 +23,26 @@ import { useBill, useServices, useShop } from '../../app/services';
 import {
   AppText,
   Card,
+  Chip,
   ConfirmSheet,
+  ListCard,
+  ListRow,
   Notice,
   PrimaryButton,
   Screen,
   SkeletonList,
+  type ChipTone,
   type IconName,
 } from '../../components';
 import { t, type StringId } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { TotalRow } from '../sell/SellScreen';
-import { ActionSheet } from './ActionSheet';
 import {
   estimateActions,
   estimateStateLabel,
@@ -55,6 +63,12 @@ const ACTION: Record<EstimateAction, { label: StringId; icon: IconName }> = {
 
 type Asking = 'lock' | 'convert' | 'discard' | null;
 
+const STATE_TONE: Record<string, ChipTone> = {
+  OPEN: 'accent',
+  LOCKED: 'warning',
+  CONVERTED: 'success',
+};
+
 export function EstimateDetailScreen() {
   const navigation = useNavigation<RootNavigation>();
   const { id } = useRoute<RouteProp<RootParams, 'EstimateDetail'>>().params;
@@ -65,7 +79,6 @@ export function EstimateDetailScreen() {
   const { state, reload } = useLoad(() => client.sellEstimate(id), [client, id]);
   useFocusReload(reload);
   const pdf = useSharePdf();
-  const [more, setMore] = useState(false);
   const [asking, setAsking] = useState<Asking>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -125,6 +138,8 @@ export function EstimateDetailScreen() {
       void run(async () => {
         await client.lockSellEstimate(id);
         reload();
+        // Locked so it can be shared: go straight on to the PDF.
+        void pdf.share((p) => client.invoicePdf(id, p), number, 'Estimate');
       });
     } else if (what === 'discard') {
       void run(async () => {
@@ -154,19 +169,9 @@ export function EstimateDetailScreen() {
 
   return (
     <Screen
-      title={number}
+      title={t('sellEstimates.detailTitle')}
       onBack={() => navigation.goBack()}
       backTestID="estimate-back"
-      action={
-        actions.more.length > 0
-          ? {
-              icon: 'moreActions',
-              label: t('common.moreActions'),
-              onPress: () => setMore(true),
-              testID: 'estimate-more',
-            }
-          : undefined
-      }
       scroll
       testID="estimate"
       footer={
@@ -201,15 +206,30 @@ export function EstimateDetailScreen() {
         ) : estimate ? (
           <>
             <Card testID="estimate-head">
-              <AppText variant="heading">{estimateStateLabel(estimate.estimateState)}</AppText>
-              <AppText variant="secondary" color="textSecondary">
-                {[
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: tokens.space.sm,
+                }}
+              >
+                <AppText variant="heading" testID="estimate-number">
+                  {number}
+                </AppText>
+                <Chip
+                  label={estimateStateLabel(estimate.estimateState)}
+                  tone={STATE_TONE[estimate.estimateState ?? ''] ?? 'neutral'}
+                  testID="estimate-state"
+                />
+              </View>
+              <AppText color="textSecondary" style={{ marginTop: tokens.space.xs }}>
+                {dotJoin(
                   estimate.customerName || t('sellEstimates.noCustomer'),
                   estimate.customerPhone,
                   estimate.billingMode === 'BASIC' ? t('sellEstimates.basic') : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                )}
               </AppText>
               {estimate.estimateState === 'CONVERTED' ? (
                 <AppText variant="secondary" color="textSecondary" testID="estimate-converted">
@@ -240,21 +260,25 @@ export function EstimateDetailScreen() {
                 </Card>
               </>
             )}
+            {actions.more.length > 0 ? (
+              <ListCard testID="estimate-actions">
+                {actions.more.map((a, i) => (
+                  <ListRow
+                    key={a}
+                    icon={ACTION[a].icon}
+                    label={t(ACTION[a].label)}
+                    line={a === 'convert' ? t('sellEstimates.convertLine') : undefined}
+                    onPress={() => start(a)}
+                    disabled={busy}
+                    last={i === actions.more.length - 1}
+                    testID={`estimate-${a}`}
+                  />
+                ))}
+              </ListCard>
+            ) : null}
           </>
         ) : null}
       </View>
-      <ActionSheet
-        visible={more}
-        title={t('common.moreActions')}
-        actions={actions.more.map((a) => ({
-          key: a,
-          label: t(ACTION[a].label),
-          icon: ACTION[a].icon,
-          onPress: () => start(a),
-        }))}
-        onClose={() => setMore(false)}
-        testID="estimate-sheet"
-      />
       <ConfirmSheet
         visible={asking !== null}
         question={

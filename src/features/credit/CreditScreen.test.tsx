@@ -39,6 +39,26 @@ describe('CreditScreen', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('CreditDetail', { account: MEENA });
   });
 
+  it('a settled customer is folded under Settled, not listed under "owe you"', async () => {
+    const settled = { ...MEENA, id: 'acc-zero', partyDisplayName: 'Farah Khan', currentBalance: 0 };
+    const client = fakeClient({ creditAccounts: async () => [settled, ARJUN] });
+    renderScreen(<CreditScreen />, { client, bill: false });
+    expect(await screen.findByTestId('credit-row-acc-arjun')).toBeTruthy();
+    expect(screen.getByTestId('credit-owing').textContent).not.toContain('Farah Khan');
+    expect(screen.queryByTestId('credit-row-acc-zero')).toBeNull();
+    expect(screen.getByTestId('credit-total-count').textContent).toBe('from 1 customer');
+    fireEvent.click(screen.getByText('Settled'));
+    expect(screen.getByTestId('credit-row-acc-zero').textContent).not.toContain('₹');
+  });
+
+  it('a customer who owes nothing gets no "owes you ₹ 0.00" prompt', () => {
+    route.params = { account: { ...MEENA, currentBalance: 0 } };
+    renderScreen(<RecordPaymentScreen />, { bill: false });
+    const text = screen.getByTestId('payment').textContent ?? '';
+    expect(text).toContain('Meena Iyer owes you nothing right now');
+    expect(text).not.toContain('0.00');
+  });
+
   it("a plan without credit shows the server's reason and where to renew", async () => {
     const client = fakeClient({
       creditAccounts: async () => {

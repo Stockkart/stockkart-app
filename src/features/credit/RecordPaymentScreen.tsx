@@ -16,6 +16,7 @@ import {
   Notice,
   PrimaryButton,
   Screen,
+  useFormErrors,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
@@ -47,7 +48,7 @@ export function RecordPaymentScreen() {
   const [amount, setAmount] = useState(initialAmount(account.currentBalance));
   const [method, setMethod] = useState<SettlementMethod>('CASH');
   const [note, setNote] = useState('');
-  const [amountError, setAmountError] = useState<string | undefined>();
+  const form = useFormErrors<'amount'>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   // One key for this screen: pressing Save again after a lost answer cannot post twice.
@@ -61,7 +62,7 @@ export function RecordPaymentScreen() {
   async function save() {
     if (saving) return;
     const value = parseAmount(amount);
-    setAmountError(value === null ? t('payment.amountInvalid') : undefined);
+    if (!form.show({ amount: value === null ? t('payment.amountInvalid') : undefined })) return;
     if (value === null) return;
     setSaving(true);
     setFailure(null);
@@ -91,6 +92,7 @@ export function RecordPaymentScreen() {
       onBack={() => navigation.goBack()}
       backTestID="payment-back"
       scroll
+      scrollRef={form.scrollRef}
       testID="payment"
       footer={
         <PrimaryButton
@@ -103,7 +105,11 @@ export function RecordPaymentScreen() {
     >
       <View style={{ gap: tokens.space.md }}>
         <AppText color="textSecondary">
-          {vendor
+          {owed < BALANCE_EPS
+            ? vendor
+              ? t('vendorPayment.owesNothing', { name: account.partyDisplayName })
+              : t('payment.owesNothing', { name: account.partyDisplayName })
+            : vendor
             ? t('vendorPayment.owes', { name: account.partyDisplayName, amount: rupees(owed) })
             : t('payment.owes', { name: account.partyDisplayName, amount: rupees(owed) })}
         </AppText>
@@ -118,9 +124,10 @@ export function RecordPaymentScreen() {
         <FormField
           label={vendor ? t('vendorPayment.amount') : t('payment.amount')}
           value={amount}
-          onChangeText={setAmount}
-          keyboardType="decimal-pad"
-          error={amountError}
+          onChangeText={form.changing('amount', setAmount)}
+          numeric="decimal"
+          prefix={t('payment.rupeeSign')}
+          {...form.field('amount')}
           helper={
             extra > 0
               ? vendor

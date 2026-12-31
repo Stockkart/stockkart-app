@@ -77,7 +77,10 @@ describe('SellScreen', () => {
       items: [{ id: MAGGI.id, quantity: 1 }],
     });
     expect(screen.getByTestId('sell-line-0-total').textContent).toBe('₹\u00a014.00');
-    expect(screen.getByTestId('sell-pay').textContent).toContain('Pay ₹\u00a014.00');
+    // The total is pinned with the button, always in view.
+    expect(screen.getByTestId('sell-bar-amount').textContent).toBe('₹\u00a014.00');
+    expect(screen.getByTestId('sell-bar-text').textContent).toBe('1 item');
+    expect(screen.getByTestId('sell-pay').textContent).toContain('Pay');
     expect((screen.getByTestId('sell-search') as HTMLInputElement).value).toBe('');
   });
 

@@ -22,9 +22,10 @@ import {
   Screen,
   type Choice,
 } from '../../components';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { count } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { METHOD_LABEL } from './CustomerReturnScreen';
@@ -46,6 +47,7 @@ export function VendorReturnScreen() {
   const [reason, setReason] = useState('');
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  const [nothing, setNothing] = useState(false);
   const inFlight = useRef(false);
   const rows = vendorReturnRows(bill, lots);
   const methods: Choice<ReturnMethod>[] = returnMethods(true).map((m) => ({
@@ -56,7 +58,11 @@ export function VendorReturnScreen() {
 
   async function send() {
     const request = vendorReturnRequest(bill, rows, quantities, method, reason);
-    if (!request || inFlight.current) return;
+    if (!request) {
+      setNothing(true);
+      return;
+    }
+    if (inFlight.current) return;
     inFlight.current = true;
     setSending(true);
     setFailure(null);
@@ -79,19 +85,30 @@ export function VendorReturnScreen() {
   const failureText = failure ? errorText(failure) : null;
   return (
     <Screen
-      title={t('returns.vendorTitle', { vendor: bill.vendorName ?? '' })}
+      title={t('returns.vendorTitle')}
       onBack={() => navigation.goBack()}
       backTestID="vendor-return-back"
       scroll
       testID="vendor-return"
       footer={
-        <PrimaryButton
-          label={t('returns.send', { count: count(chosen) })}
-          onPress={() => void send()}
-          loading={sending}
-          disabled={chosen <= 0}
-          testID="vendor-return-send"
-        />
+        <View style={{ gap: tokens.space.sm }}>
+          {nothing && chosen <= 0 ? (
+            <AppText
+              variant="secondary"
+              color="danger"
+              accessibilityLiveRegion="polite"
+              testID="vendor-return-nothing"
+            >
+              {t('returns.chooseFirst')}
+            </AppText>
+          ) : null}
+          <PrimaryButton
+            label={chosen > 0 ? tn('returns.send', chosen) : t('returns.sendNone')}
+            onPress={() => void send()}
+            loading={sending}
+            testID="vendor-return-send"
+          />
+        </View>
       }
     >
       <View style={{ gap: tokens.space.md }}>
@@ -103,13 +120,22 @@ export function VendorReturnScreen() {
             testID="vendor-return-error"
           />
         ) : null}
+        <AppText color="textSecondary" testID="vendor-return-head">
+          {dotJoin(
+            bill.vendorName || t('history.noVendor'),
+            bill.synthetic || !bill.invoiceNo
+              ? t('history.autoBill')
+              : t('history.fromBill', { number: bill.invoiceNo }),
+          )}
+        </AppText>
         <Card flush testID="vendor-return-lines">
           {rows.map((row, i) => (
             <View
               key={row.key}
               style={{
-                padding: tokens.space.md,
-                gap: tokens.space.sm,
+                paddingHorizontal: tokens.space.md,
+                paddingTop: tokens.space.sm,
+                paddingBottom: row.max > 0 ? tokens.space.xs : tokens.space.sm,
                 borderBottomWidth: i === rows.length - 1 ? 0 : 1,
                 borderBottomColor: tokens.color.borderDefault,
               }}
@@ -161,6 +187,7 @@ export function VendorReturnScreen() {
           value={method}
           onChange={setMethod}
           label={t('returns.vendorPaysBack')}
+          layout="fill"
           testID="vendor-return-method"
         />
         <FormField

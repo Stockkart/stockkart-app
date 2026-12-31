@@ -162,8 +162,8 @@ describe('History', () => {
     fireEvent.click(await screen.findByTestId('bill-vb1'));
     expect(navigation.navigate).toHaveBeenCalledWith('VendorBill', { id: 'vb1', summary: BILL });
     fireEvent.click(screen.getByTestId('history-tabs-returns'));
+    // One tap shares the note: no one-action sheet in between.
     fireEvent.click(await screen.findByTestId('refund-r1'));
-    fireEvent.click(await screen.findByTestId('return-sheet-share'));
     await waitFor(() =>
       expect(services.invoices.share).toHaveBeenCalledWith(
         { url: 'https://api.test/refund/r1/pdf', headers: {} },
@@ -201,8 +201,10 @@ describe('a past sale', () => {
     fireEvent.click(screen.getByTestId('sale-share'));
     await waitFor(() => expect(services.invoices.share).toHaveBeenCalled());
     expect(client.invoicePdf).toHaveBeenCalledWith('p1', 'NORMAL');
-    fireEvent.click(await screen.findByTestId('sale-more'));
-    fireEvent.click(screen.getByTestId('sale-sheet-return'));
+    expect(screen.queryByTestId('sale-more')).toBeNull();
+    expect(screen.getByTestId('sale-top-bar').textContent).toContain('Sale bill');
+    expect(screen.getByTestId('sale-number').textContent).toBe(`Bill ${SALE.invoiceNo}`);
+    fireEvent.click(screen.getByTestId('sale-return'));
     expect(navigation.navigate).toHaveBeenCalledWith('CustomerReturn', { sale: SALE });
   });
 
@@ -252,6 +254,11 @@ describe('return to customer', () => {
     renderScreen(<CustomerReturnScreen />, { client });
     const line = await screen.findByTestId('customer-return-line-0');
     expect(line.textContent).toContain('1 already returned');
+    // Never a dead button: pressed with nothing chosen, it says what to do.
+    expect(screen.getByTestId('customer-return-send').hasAttribute('disabled')).toBe(false);
+    fireEvent.click(screen.getByTestId('customer-return-send'));
+    expect(screen.getByTestId('customer-return-nothing').textContent).toContain('Choose how many');
+    expect(client.returnToCustomer).not.toHaveBeenCalled();
     for (let i = 0; i < 4; i += 1)
       fireEvent.click(screen.getByTestId('customer-return-line-0-qty-plus'));
     fireEvent.click(screen.getByTestId('customer-return-method-CREDIT'));
@@ -296,12 +303,15 @@ describe('purchase bill and return to vendor', () => {
     route.params = { id: 'vb1' };
     const client = fakeClient({ vendorBill: async () => BILL, lotsByIds: async () => [LOT] });
     renderScreen(<VendorBillScreen />, { client });
-    expect((await screen.findByTestId('vendor-bill-lines')).textContent).toContain('Bought 4');
+    expect((await screen.findByTestId('vendor-bill-lines')).textContent).toContain(
+      '4 × ₹\u00a010.00',
+    );
+    expect(screen.getByTestId('vendor-bill-top-bar').textContent).toContain('Purchase bill');
+    expect(screen.getByTestId('vendor-bill-number').textContent).toBe('Bill KT-9');
     expect(client.lotsByIds).toHaveBeenCalledWith(['l1']);
     fireEvent.click(screen.getByTestId('vendor-bill-return'));
     expect(navigation.navigate).toHaveBeenCalledWith('VendorReturn', { bill: BILL, lots: [LOT] });
-    fireEvent.click(screen.getByTestId('vendor-bill-more'));
-    fireEvent.click(screen.getByTestId('vendor-bill-sheet-count'));
+    fireEvent.click(screen.getByTestId('vendor-bill-count'));
     expect(navigation.navigate).toHaveBeenCalledWith('StockCorrections', {
       bill: expect.objectContaining({ vendorPurchaseInvoiceId: 'vb1', invoiceNo: 'KT-9' }),
     });
@@ -406,11 +416,18 @@ describe('sell estimates', () => {
       sellEstimate: async () => ESTIMATE,
       lockSellEstimate: async () => ({ ...ESTIMATE, estimateState: 'LOCKED' }),
     });
-    renderScreen(<EstimateDetailScreen />, { client });
-    expect((await screen.findByTestId('estimate-primary')).textContent).toContain('Lock to share');
+    const { services } = renderScreen(<EstimateDetailScreen />, { client });
+    expect((await screen.findByTestId('estimate-primary')).textContent).toContain('Lock and share');
+    // The number heads the card, the state is a badge, and Change items is on the screen.
+    expect(screen.getByTestId('estimate-number').textContent).toBe(ESTIMATE.estimateNo);
+    expect(screen.getByTestId('estimate-state').textContent).toBe('Open');
+    fireEvent.click(screen.getByTestId('estimate-edit'));
+    expect(navigation.navigate).toHaveBeenCalledWith('EstimateEdit', { id: 'e1' });
     fireEvent.click(screen.getByTestId('estimate-primary'));
     fireEvent.click(await screen.findByTestId('estimate-confirm-confirm'));
     await waitFor(() => expect(client.lockSellEstimate).toHaveBeenCalledWith('e1'));
+    // Locked so it can be shared: the PDF follows.
+    await waitFor(() => expect(services.invoices.share).toHaveBeenCalled());
   });
 
   it('turning into a bill opens it on Sell', async () => {
@@ -425,8 +442,7 @@ describe('sell estimates', () => {
       bill: async () => ({ ...ESTIMATE, purchaseId: 's9', documentType: 'SALE' }),
     });
     const { storage } = renderScreen(<EstimateDetailScreen />, { client });
-    fireEvent.click(await screen.findByTestId('estimate-more'));
-    fireEvent.click(screen.getByTestId('estimate-sheet-convert'));
+    fireEvent.click(await screen.findByTestId('estimate-convert'));
     fireEvent.click(await screen.findByTestId('estimate-confirm-confirm'));
     await waitFor(() => expect(navigation.popTo).toHaveBeenCalledWith('Main', { screen: 'Sell' }));
     expect(await storage.getItemAsync('sk.bill.s1')).toBe('s9');

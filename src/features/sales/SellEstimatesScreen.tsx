@@ -11,9 +11,7 @@ import { View } from 'react-native';
 import type { SellEstimate, SellEstimateState } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
 import {
-  AppText,
   ChoiceChips,
-  ListCard,
   ListRow,
   Notice,
   PrimaryButton,
@@ -21,15 +19,16 @@ import {
   SearchField,
   type Choice,
 } from '../../components';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import { useFocusReload } from '../../lib/useFocusReload';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
-import { shortDate } from '../products/productView';
 import { SEARCH_DEBOUNCE_MS } from '../sell/directAdd';
 import { estimateStateLabel } from './estimateView';
+import { rowDay } from './salesView';
 import { PagedList } from './PagedList';
 import { useDebounced } from './useDebounced';
 import { usePaged } from './usePaged';
@@ -39,7 +38,7 @@ type Tab = SellEstimateState | 'ALL';
 const TABS: readonly Choice<Tab>[] = [
   { value: 'OPEN', label: t('sellEstimates.open') },
   { value: 'LOCKED', label: t('sellEstimates.locked') },
-  { value: 'CONVERTED', label: t('sellEstimates.converted') },
+  { value: 'CONVERTED', label: t('sellEstimates.tabConverted') },
   { value: 'ALL', label: t('sellEstimates.all') },
 ];
 
@@ -117,6 +116,7 @@ export function SellEstimatesScreen() {
                 value={tab}
                 onChange={setTab}
                 label={t('sellEstimates.title')}
+                layout="fill"
                 testID="sell-estimates-tabs"
               />
               <SearchField
@@ -130,25 +130,25 @@ export function SellEstimatesScreen() {
             </>
           }
           empty={t('sellEstimates.none')}
-          renderRow={(e: SellEstimate) => (
-            <ListCard>
-              <ListRow
-                icon="document"
-                label={e.estimateNo ?? t('sellEstimates.noNumber')}
-                line={[
-                  estimateStateLabel(e.estimateState),
-                  e.customerName,
-                  t('sellEstimates.items', { count: e.itemCount }),
-                  e.updatedAt ? shortDate(e.updatedAt) : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                trailing={<AppText>{rupees(e.grandTotal)}</AppText>}
-                onPress={() => navigation.navigate('EstimateDetail', { id: e.purchaseId })}
-                last
-                testID={`sell-estimate-${e.purchaseId}`}
-              />
-            </ListCard>
+          emptyIcon="document"
+          renderRow={(e: SellEstimate, last) => (
+            <ListRow
+              label={e.customerName || t('sellEstimates.noCustomer')}
+              line={dotJoin(
+                e.estimateNo ?? t('sellEstimates.noNumber'),
+                tab !== 'ALL'
+                  ? null
+                  : e.estimateState === 'CONVERTED'
+                  ? t('sellEstimates.tabConverted')
+                  : estimateStateLabel(e.estimateState),
+                rowDay(e.updatedAt),
+              )}
+              amount={rupees(e.grandTotal)}
+              amountLine={tn('sellEstimates.items', e.itemCount ?? 0)}
+              onPress={() => navigation.navigate('EstimateDetail', { id: e.purchaseId })}
+              last={last}
+              testID={`sell-estimate-${e.purchaseId}`}
+            />
           )}
           testID="sell-estimates-list"
         />

@@ -48,10 +48,12 @@ describe('reminders list', () => {
     });
     renderScreen(<RemindersScreen />, { client });
     expect((await screen.findByTestId('reminders-expiry-line')).textContent).toBe(
-      '3 expired · 5 in 7 days · 12 in 30 days',
+      '3\u00a0expired\u00a0· 5\u00a0in\u00a07\u00a0days\u00a0· 12\u00a0in\u00a030\u00a0days',
     );
     expect(await screen.findByTestId('reminders-row-r1')).toBeTruthy();
-    expect(screen.getByTestId('reminders-row-r2').textContent).toContain('2 days overdue');
+    expect(screen.getByTestId('reminders-row-r2').textContent).toContain(
+      '2\u00a0days\u00a0overdue',
+    );
     expect(screen.getByTestId('reminders-row-r2').textContent).toContain('Crocin 500');
     expect(screen.queryByTestId('reminders-row-r3')).toBeNull();
     fireEvent.click(screen.getByTestId('reminders-filter-done'));
@@ -144,9 +146,16 @@ describe('reminder form', () => {
     });
     renderScreen(<ReminderFormScreen />, { client });
     expect(screen.getByTestId('reminder-form-time').textContent).toContain('10:00\u00a0am');
+    // An empty reminder cannot be saved; the message goes when the note is typed.
+    fireEvent.click(screen.getByTestId('reminder-form-save'));
+    expect(screen.getByTestId('reminder-form-notes-error').textContent).toBe(
+      'Write what this reminder is about.',
+    );
+    expect(client.createReminder).not.toHaveBeenCalled();
     fireEvent.change(screen.getByTestId('reminder-form-notes-input'), {
       target: { value: 'Pay rent' },
     });
+    expect(screen.queryByTestId('reminder-form-notes-error')).toBeNull();
     fireEvent.click(screen.getByTestId('reminder-form-save'));
     await waitFor(() =>
       expect(client.createReminder).toHaveBeenCalledWith(
@@ -187,8 +196,10 @@ describe('low stock', () => {
     expect((await screen.findByTestId('low-stock-progress')).textContent).toContain(
       'Checked all 60 products.',
     );
-    expect(screen.getByTestId('low-stock-b-level').textContent).toBe('Critical');
-    expect(screen.getByTestId('low-stock-a-level').textContent).toBe('Low');
+    // One row per product; only a product with nothing left gets a badge.
+    expect(screen.queryByTestId('low-stock-b-level')).toBeNull();
+    expect(screen.queryByTestId('low-stock-a-level')).toBeNull();
+    expect(screen.getByTestId('low-stock-set-a')).toBeTruthy();
     expect(screen.getByTestId('low-stock-row-a').textContent).toContain('40 left · alert at 50');
     const list = screen.getByTestId('low-stock-list').textContent ?? '';
     expect(list.indexOf('Dolo 650')).toBeLessThan(list.indexOf('Maggi'));

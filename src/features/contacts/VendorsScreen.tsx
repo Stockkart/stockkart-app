@@ -7,15 +7,12 @@
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
 
 import type { VendorFull } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
 import {
-  Chip,
   ChoiceChips,
   EmptyState,
-  ListCard,
   ListRow,
   Notice,
   PrimaryButton,
@@ -27,12 +24,13 @@ import {
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { usePagedList } from '../../lib/usePagedList';
 import { plainSearchText } from '../../api/shopClient';
 import type { RootNavigation } from '../../navigation/routes';
-import { useTheme } from '../../theme';
 import { BALANCE_EPS } from '../credit/creditView';
+import { GroupedList } from '../sales/GroupedList';
 import { accountsByParty, owedVendors } from './contactsView';
 import { useCreditAccounts } from './useCreditAccounts';
 
@@ -66,7 +64,6 @@ export function VendorsScreen() {
   const { client } = useServices();
   const shop = useShop();
   const navigation = useNavigation<RootNavigation>();
-  const { tokens } = useTheme();
   const [query, setQuery] = useState('');
   const [view, setView] = useState<VendorView>('all');
   const list = usePagedList<VendorFull>(
@@ -95,7 +92,7 @@ export function VendorsScreen() {
     : list.rows.map((v) => ({
         vendorId: v.vendorId,
         name: v.name,
-        line: [v.companyName, v.contactPhone].filter(Boolean).join(' · ') || undefined,
+        line: dotJoin(v.companyName, v.contactPhone) || undefined,
         owed: byVendor.get(v.vendorId)?.currentBalance ?? 0,
       }));
   const loading = owe ? !credit.settled : list.status === 'loading';
@@ -120,22 +117,14 @@ export function VendorsScreen() {
         />
       }
     >
-      <FlatList
-        data={loading ? [] : rows}
-        keyExtractor={(r) => r.vendorId}
-        refreshControl={
-          <RefreshControl
-            refreshing={list.refreshing}
-            onRefresh={reloadAll}
-            colors={[tokens.color.brand]}
-          />
-        }
+      <GroupedList
+        rows={loading ? [] : rows}
+        keyOf={(r) => r.vendorId}
+        refreshing={list.refreshing}
+        onRefresh={reloadAll}
         onEndReached={owe ? undefined : list.loadMore}
-        onEndReachedThreshold={0.5}
-        keyboardShouldPersistTaps="handled"
-        ItemSeparatorComponent={() => <View style={{ height: tokens.space.sm }} />}
-        ListHeaderComponent={
-          <View style={{ gap: tokens.space.md, marginBottom: tokens.space.md }}>
+        header={
+          <>
             <SearchField
               value={query}
               onChangeText={setQuery}
@@ -150,6 +139,7 @@ export function VendorsScreen() {
                 value={view}
                 onChange={setView}
                 label={t('vendors.title')}
+                layout="fill"
                 testID="vendors-view"
               />
             ) : null}
@@ -167,11 +157,12 @@ export function VendorsScreen() {
               />
             ) : null}
             {loading ? <SkeletonList rows={5} testID="vendors-loading" /> : null}
-          </View>
+          </>
         }
-        ListEmptyComponent={
+        empty={
           !loading && !failure ? (
             <EmptyState
+              icon="vendor"
               sentence={
                 owe
                   ? t('vendors.noneOwed')
@@ -183,32 +174,24 @@ export function VendorsScreen() {
             />
           ) : null
         }
-        ListFooterComponent={
-          !owe && list.loadingMore ? <SkeletonList rows={2} testID="vendors-more" /> : null
-        }
-        renderItem={({ item }) => (
-          <ListCard>
+        footer={!owe && list.loadingMore ? <SkeletonList rows={2} testID="vendors-more" /> : null}
+        renderRow={(item, last) => {
+          const owes = credit.allowed && item.owed >= BALANCE_EPS;
+          return (
             <ListRow
-              icon="vendor"
               label={item.name}
               line={item.line}
-              trailing={
-                credit.allowed && item.owed >= BALANCE_EPS ? (
-                  <Chip
-                    label={t('vendors.oweAmount', { amount: rupees(item.owed) })}
-                    tone="warning"
-                    testID={`vendor-${item.vendorId}-owed`}
-                  />
-                ) : undefined
-              }
+              amount={owes ? rupees(item.owed) : undefined}
+              amountLine={owes ? t('vendors.youOwe') : undefined}
+              amountTone="danger"
               onPress={() =>
                 navigation.navigate('VendorDetail', { vendorId: item.vendorId, name: item.name })
               }
-              last
+              last={last}
               testID={`vendors-row-${item.vendorId}`}
             />
-          </ListCard>
-        )}
+          );
+        }}
         testID="vendors-list"
       />
     </Screen>

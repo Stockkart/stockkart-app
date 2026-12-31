@@ -9,7 +9,7 @@
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CartLine, InventoryItem } from '../../api/contracts';
@@ -27,13 +27,15 @@ import {
   SCREEN_PADDING,
   SearchField,
   SkeletonList,
+  SummaryBar,
   TextButton,
 } from '../../components';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import type { RootNavigation, TabParams } from '../../navigation/routes';
-import { useTheme } from '../../theme';
+import { typeScale, useTheme } from '../../theme';
 import { actionRefused, itemAdded } from '../../theme/haptics';
 // wave 7: cafe
 import { CafeOrdersTab } from '../cafe/CafeOrdersTab';
@@ -241,14 +243,6 @@ function SellCounter() {
                 {current?.discountTotal ? (
                   <TotalRow label={t('sell.discount')} value={rupees(current.discountTotal)} />
                 ) : null}
-                <View
-                  style={{
-                    height: 1,
-                    backgroundColor: tokens.color.borderDefault,
-                    marginVertical: tokens.space.sm,
-                  }}
-                />
-                <TotalRow label={t('sell.total')} value={rupees(current?.grandTotal)} strong />
               </Card>
               <TextButton
                 label={t('sell.discard')}
@@ -261,13 +255,28 @@ function SellCounter() {
       )}
 
       {!searching && lines.length > 0 ? (
-        <View style={{ paddingHorizontal: SCREEN_PADDING, paddingVertical: tokens.space.sm }}>
-          <PrimaryButton
-            label={t('sell.pay', { amount: rupees(current?.grandTotal) })}
-            onPress={() => navigation.navigate('Pay')}
-            disabled={state.busy}
-            testID="sell-pay"
-          />
+        <View
+          style={{
+            paddingHorizontal: SCREEN_PADDING,
+            paddingVertical: tokens.space.sm,
+            borderTopWidth: 1,
+            borderTopColor: tokens.color.borderDefault,
+            backgroundColor: tokens.color.bgCanvas,
+          }}
+        >
+          <SummaryBar
+            text={tn('sell.itemCount', itemCount(lines))}
+            amount={rupees(current?.grandTotal)}
+            loading={state.busy}
+            testID="sell-bar"
+          >
+            <PrimaryButton
+              label={t('sell.payNow')}
+              onPress={() => navigation.navigate('Pay')}
+              disabled={state.busy}
+              testID="sell-pay"
+            />
+          </SummaryBar>
         </View>
       ) : null}
 
@@ -295,7 +304,6 @@ function SearchResults({
   results: Results;
   onPick: (item: InventoryItem) => void;
 }) {
-  const { tokens } = useTheme();
   if (results.status === 'searching' || results.status === 'idle') {
     return (
       <View style={{ paddingHorizontal: SCREEN_PADDING }}>
@@ -315,38 +323,46 @@ function SearchResults({
     return <EmptyState sentence={t('sell.noMatch')} testID="sell-no-match" />;
   }
   return (
-    <FlatList
-      data={results.items}
-      keyExtractor={(item) => item.id}
+    <ScrollView
+      style={{ flex: 1 }}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING, paddingBottom: SCREEN_PADDING }}
-      ItemSeparatorComponent={() => <View style={{ height: tokens.space.sm }} />}
-      renderItem={({ item }) => (
-        <ListCard>
+      testID="sell-results"
+    >
+      <ListCard>
+        {results.items.map((item, i) => (
           <ListRow
-            icon="products"
+            key={item.id}
             label={item.name ?? t('common.unnamed')}
-            line={[
-              item.companyName,
-              stockLine(item),
-              item.batchNo ? t('sell.batch', { batch: item.batchNo }) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-            trailing={<AppText>{rupees(item.priceToRetail)}</AppText>}
+            line={resultLine(item)}
+            amount={rupees(item.priceToRetail)}
             onPress={() => onPick(item)}
             accessibilityLabel={t('sell.addItem', {
               name: item.name ?? t('common.unnamed'),
               price: rupees(item.priceToRetail),
             })}
-            last
+            last={i === results.items.length - 1}
             testID={`sell-result-${item.id}`}
           />
-        </ListCard>
-      )}
-      testID="sell-results"
-    />
+        ))}
+      </ListCard>
+    </ScrollView>
   );
+}
+
+/** A search row's second line: company, stock left, batch. */
+export function resultLine(item: InventoryItem): string {
+  return dotJoin(
+    item.companyName,
+    stockLine(item),
+    item.batchNo ? t('sell.batch', { batch: item.batchNo }) : null,
+  );
+}
+
+/** Units on the bill (2 Parle-G + 1 salt = 3), for the pinned bar. */
+export function itemCount(lines: readonly Pick<CartLine, 'quantity'>[]): number {
+  const units = lines.reduce((sum, line) => sum + (Number(line.quantity) || 0), 0);
+  return Math.round(units * 1000) / 1000;
 }
 
 export function BillLine({
@@ -366,19 +382,33 @@ export function BillLine({
   return (
     <View
       style={{
-        padding: tokens.space.md,
-        gap: tokens.space.sm,
+        paddingHorizontal: tokens.space.md,
+        paddingTop: tokens.space.sm,
+        paddingBottom: tokens.space.xs,
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: tokens.color.borderDefault,
       }}
       testID={`sell-line-${index}`}
     >
-      <View style={{ flexDirection: 'row', gap: tokens.space.sm }}>
+      <View style={{ flexDirection: 'row', gap: tokens.space.md }}>
         <AppText style={{ flex: 1 }}>{line.name}</AppText>
-        <AppText testID={`sell-line-${index}-total`}>{rupees(line.totalAmount)}</AppText>
+        <AppText
+          align="right"
+          style={{ fontFamily: typeScale.buttonPrimary.fontFamily }}
+          testID={`sell-line-${index}-total`}
+        >
+          {rupees(line.totalAmount)}
+        </AppText>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <AppText variant="secondary" color="textSecondary">
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: tokens.space.sm,
+        }}
+      >
+        <AppText variant="secondary" color="textSecondary" style={{ flex: 1 }}>
           {t('sell.each', { price: rupees(line.priceToRetail) })}
         </AppText>
         <QuantityStepper

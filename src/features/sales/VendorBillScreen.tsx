@@ -1,28 +1,37 @@
 /**
  * One purchase bill (vendor bill): vendor, number, date, total, payment and its lines (name,
  * count, cost). "Return to vendor" (when the shop allows supplier returns and the bill names its
- * batches) opens the return; More → Count this bill opens Stock corrections with the bill's
- * batches on the count list (the web's "by invoice" source).
+ * batches) opens the return; "Count this bill", a row under the totals, opens Stock corrections
+ * with the bill's batches on the count list (the web's "by invoice" source). The top bar says
+ * "Purchase bill"; the card on top says the vendor and the bill number, as a sale does.
  *
  * The batches come from `client.lotsByIds`, tagged with the batch id each was asked by (the
  * by-ids answer has no batch id of its own and skips ids it cannot find).
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useServices } from '../../app/services';
 import { useShopData } from '../../app/shopData';
-import { AppText, Card, Notice, PrimaryButton, Screen, SkeletonList } from '../../components';
+import {
+  AppText,
+  Card,
+  ListCard,
+  ListRow,
+  Notice,
+  PrimaryButton,
+  Screen,
+  SkeletonList,
+} from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { count, rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { shortDate } from '../products/productView';
 import { TotalRow } from '../sell/SellScreen';
-import { ActionSheet, type SheetAction } from './ActionSheet';
 import { countBillOf } from './countBill';
 import { useReturnFlags } from './HistoryScreen';
 import { billLotIds, vendorReturnRows } from './returnsView';
@@ -35,7 +44,6 @@ export function VendorBillScreen() {
   const shopData = useShopData();
   const { tokens } = useTheme();
   const flags = useReturnFlags();
-  const [more, setMore] = useState(false);
   const { state, reload } = useLoad(async () => {
     const bill = await client.vendorBill(id);
     const lots = await client.lotsByIds(billLotIds(bill));
@@ -50,35 +58,14 @@ export function VendorBillScreen() {
   const canCount =
     shopData.state.status === 'ready' &&
     shopData.state.data.access.stockCorrection?.canCreate !== false;
-  const actions: SheetAction[] =
-    countable && countable.items.length > 0 && canCount
-      ? [
-          {
-            key: 'count',
-            icon: 'count',
-            label: t('vendorBill.count'),
-            line: t('vendorBill.countLine'),
-            onPress: () => navigation.navigate('StockCorrections', { bill: countable }),
-          },
-        ]
-      : [];
+  const showCount = countable !== null && countable.items.length > 0 && canCount;
   const failure = state.status === 'failed' ? errorText(state.error) : null;
 
   return (
     <Screen
-      title={head?.vendorName || t('history.noVendor')}
+      title={t('vendorBill.title')}
       onBack={() => navigation.goBack()}
       backTestID="vendor-bill-back"
-      action={
-        actions.length > 0
-          ? {
-              icon: 'moreActions',
-              label: t('common.moreActions'),
-              onPress: () => setMore(true),
-              testID: 'vendor-bill-more',
-            }
-          : undefined
-      }
       scroll
       testID="vendor-bill"
       footer={
@@ -104,19 +91,24 @@ export function VendorBillScreen() {
         ) : null}
         {head ? (
           <Card testID="vendor-bill-head">
-            <AppText variant="heading">
-              {head.synthetic ? t('history.autoBill') : head.invoiceNo ?? ''}
+            <AppText variant="heading">{head.vendorName || t('history.noVendor')}</AppText>
+            <AppText testID="vendor-bill-number">
+              {head.synthetic || !head.invoiceNo
+                ? t('history.autoBill')
+                : t('history.fromBill', { number: head.invoiceNo })}
             </AppText>
-            <AppText variant="secondary" color="textSecondary">
-              {[
+            <AppText
+              variant="secondary"
+              color="textSecondary"
+              style={{ marginTop: tokens.space.xs }}
+            >
+              {dotJoin(
                 shortDate(head.invoiceDate ?? head.createdAt ?? ''),
                 methodLabel(head.paymentMethod),
                 head.paidAmount != null
                   ? t('vendorBill.paid', { amount: rupees(head.paidAmount) })
                   : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              )}
             </AppText>
           </Card>
         ) : null}
@@ -129,27 +121,20 @@ export function VendorBillScreen() {
             ) : null}
             <Card flush testID="vendor-bill-lines">
               {bill.lines.map((line, i) => (
-                <View
+                <ListRow
                   key={`${line.lineIndex}-${i}`}
-                  style={{
-                    padding: tokens.space.md,
-                    borderBottomWidth: i === bill.lines.length - 1 ? 0 : 1,
-                    borderBottomColor: tokens.color.borderDefault,
-                  }}
-                >
-                  <AppText>{line.name ?? t('common.unnamed')}</AppText>
-                  <AppText variant="secondary" color="textSecondary">
-                    {[
-                      t('vendorBill.lineCount', { count: count(line.count) }),
-                      line.costPrice != null
-                        ? t('vendorBill.lineCost', { price: rupees(line.costPrice) })
-                        : null,
-                      line.barcode,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </AppText>
-                </View>
+                  label={line.name ?? t('common.unnamed')}
+                  line={
+                    line.costPrice != null
+                      ? t('sale.lineQty', {
+                          count: count(line.count),
+                          price: rupees(line.costPrice),
+                        })
+                      : t('vendorBill.lineCount', { count: count(line.count) })
+                  }
+                  last={i === bill.lines.length - 1}
+                  testID={`vendor-bill-line-${i}`}
+                />
               ))}
             </Card>
             <Card testID="vendor-bill-totals">
@@ -157,16 +142,21 @@ export function VendorBillScreen() {
               <TotalRow label={t('sell.gst')} value={rupees(bill.taxTotal)} />
               <TotalRow label={t('sell.total')} value={rupees(bill.invoiceTotal)} strong />
             </Card>
+            {showCount && countable ? (
+              <ListCard>
+                <ListRow
+                  icon="count"
+                  label={t('vendorBill.count')}
+                  line={t('vendorBill.countLine')}
+                  onPress={() => navigation.navigate('StockCorrections', { bill: countable })}
+                  last
+                  testID="vendor-bill-count"
+                />
+              </ListCard>
+            ) : null}
           </>
         ) : null}
       </View>
-      <ActionSheet
-        visible={more}
-        title={t('common.moreActions')}
-        actions={actions}
-        onClose={() => setMore(false)}
-        testID="vendor-bill-sheet"
-      />
     </Screen>
   );
 }

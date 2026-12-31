@@ -10,6 +10,8 @@ import {
   AppText,
   Card,
   EmptyState,
+  ListCard,
+  ListRow,
   Notice,
   PrimaryButton,
   Screen,
@@ -43,28 +45,42 @@ export function CreditDetailScreen() {
 
   return (
     <Screen
-      title={fresh.partyDisplayName}
+      title={t('credit.detailTitle')}
       onBack={() => navigation.goBack()}
       backTestID="credit-detail-back"
       scroll
       testID="credit-detail"
       footer={
-        <PrimaryButton
-          label={t('credit.recordPayment')}
-          icon="payment"
-          onPress={() => navigation.navigate('RecordPayment', { account: fresh })}
-          testID="credit-detail-record"
-        />
+        balance.tone === 'owes' ? (
+          <PrimaryButton
+            label={t('credit.recordPayment')}
+            icon="payment"
+            onPress={() => navigation.navigate('RecordPayment', { account: fresh })}
+            testID="credit-detail-record"
+          />
+        ) : (
+          <SecondaryButton
+            label={t('credit.takeAdvance')}
+            icon="payment"
+            onPress={() => navigation.navigate('RecordPayment', { account: fresh })}
+            testID="credit-detail-record"
+          />
+        )
       }
     >
       <View style={{ gap: tokens.space.md }}>
         <Card testID="credit-detail-balance">
-          <AppText variant="secondary" color="textSecondary">
+          <AppText variant="heading" testID="credit-detail-name">
+            {fresh.partyDisplayName}
+          </AppText>
+          <AppText variant="secondary" color="textSecondary" style={{ marginTop: tokens.space.sm }}>
             {balance.headline}
           </AppText>
-          <AppText variant="display" color={balance.tone === 'owes' ? 'danger' : 'textPrimary'}>
-            {balance.amount}
-          </AppText>
+          {balance.tone === 'settled' ? null : (
+            <AppText variant="display" color={balance.tone === 'owes' ? 'danger' : 'textPrimary'}>
+              {balance.amount}
+            </AppText>
+          )}
           {fresh.partyPhone ? (
             <SecondaryButton
               label={t('credit.call', { phone: fresh.partyPhone })}
@@ -86,33 +102,22 @@ export function CreditDetailScreen() {
         ) : list.length === 0 && entries.state.status === 'ready' ? (
           <EmptyState sentence={t('credit.noEntries')} testID="credit-detail-none" />
         ) : list.length > 0 ? (
-          <Card flush testID="credit-detail-entries">
+          <ListCard testID="credit-detail-entries">
             {list.map((entry, i) => {
               const row = entryView(entry);
               return (
-                <View
+                <ListRow
                   key={entry.id}
-                  style={{
-                    flexDirection: 'row',
-                    gap: tokens.space.md,
-                    padding: tokens.space.md,
-                    borderBottomWidth: i === list.length - 1 ? 0 : 1,
-                    borderBottomColor: tokens.color.borderDefault,
-                  }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <AppText>{row.title}</AppText>
-                    <AppText variant="secondary" color="textSecondary">
-                      {row.line}
-                    </AppText>
-                  </View>
-                  <AppText color={row.tone === 'paid' ? 'success' : 'textPrimary'}>
-                    {row.amount}
-                  </AppText>
-                </View>
+                  label={row.title}
+                  line={row.line}
+                  amount={row.amount}
+                  amountTone={row.tone === 'paid' ? 'success' : 'default'}
+                  last={i === list.length - 1}
+                  testID={`credit-detail-entry-${i}`}
+                />
               );
             })}
-          </Card>
+          </ListCard>
         ) : null}
       </View>
     </Screen>
