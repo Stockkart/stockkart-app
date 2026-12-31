@@ -9,6 +9,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useServices, useSession, useShop } from '../../app/services';
+import { useShopDataIfAny } from '../../app/shopData';
 import {
   AppText,
   ChoiceChips,
@@ -20,9 +21,11 @@ import {
   type IconName,
 } from '../../components';
 import { t } from '../../i18n';
+import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme, type ThemeOverride } from '../../theme';
 import { menuGroups, webLink, type PhoneScreen } from '../featureMap';
+import { pageOpens } from '../reports/reportAccess';
 import { roleLabel } from './roles';
 
 const SCREEN_ICON: Record<PhoneScreen, IconName> = {
@@ -31,6 +34,16 @@ const SCREEN_ICON: Record<PhoneScreen, IconName> = {
   StockCorrections: 'count',
   Barcodes: 'barcode',
   Restock: 'sell',
+  // --- wave 4: reports and accounting ---
+  Analytics: 'trend',
+  VendorMoney: 'vendor',
+  CustomerMoney: 'person',
+  StockValue: 'products',
+  Books: 'document',
+  Journal: 'document',
+  Ledger: 'receipt',
+  TrialBalance: 'count',
+  GstReturns: 'receipt',
 };
 
 const THEMES: readonly Choice<ThemeOverride>[] = [
@@ -40,15 +53,26 @@ const THEMES: readonly Choice<ThemeOverride>[] = [
 ];
 
 export function MoreScreen() {
-  const { session, openUrl, webUrl, appVersion, invoices } = useServices();
+  const { session, openUrl, webUrl, appVersion, invoices, client } = useServices();
   const state = useSession();
   const shop = useShop();
   const { tokens, override, setOverride } = useTheme();
   const insets = useSafeAreaInsets();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const user = state.phase === 'ready' ? state.user : null;
-  const groups = menuGroups(shop.verticalId);
   const navigation = useNavigation<RootNavigation>();
+  // --- wave 4: pages the server would refuse this user (module off, plan without it) are left
+  // out, like the web; a gated page waits hidden until the access has loaded. ---
+  const shopData = useShopDataIfAny();
+  const access = shopData?.state.status === 'ready' ? shopData.state.data.access : null;
+  const plan = useLoad(() => client.planEntitlements(), [client, shop.shopId]);
+  const entitlements =
+    plan.state.status === 'ready'
+      ? plan.state.data
+      : plan.state.status === 'failed'
+      ? null
+      : undefined;
+  const groups = menuGroups(shop.verticalId, (page) => pageOpens(page, access, entitlements));
 
   return (
     <ScrollView

@@ -49,7 +49,7 @@ describe('featureMap', () => {
     expect(new Set(groups).size).toBe(groups.length);
   });
 
-  it('wave 1 pages open phone screens; the rest open the web', () => {
+  it('wave 1 and wave 4 pages open phone screens; the rest open the web', () => {
     const pages = menuGroups('grocery').flatMap((g) => g.pages);
     const native = pages.filter((p) => p.target.kind === 'screen').map((p) => p.path);
     expect(native).toEqual([
@@ -58,13 +58,36 @@ describe('featureMap', () => {
       '/dashboard/barcodes',
       '/dashboard/stock-corrections',
       '/dashboard/restock',
+      // --- wave 4 ---
+      '/dashboard/analytics',
+      '/dashboard/mis/vendor-money',
+      '/dashboard/mis/customer-money',
+      '/dashboard/mis/stock',
+      '/dashboard/accounting',
+      '/dashboard/accounting/journal',
+      '/dashboard/accounting/ledger',
+      '/dashboard/accounting/trial-balance',
+      '/dashboard/taxes',
     ]);
-    expect(pages.find((p) => p.path === '/dashboard/taxes')?.target).toEqual({ kind: 'web' });
+    expect(pages.find((p) => p.path === '/dashboard/accounting/chart-of-accounts')?.target).toEqual(
+      { kind: 'web' },
+    );
   });
 
   it('webLink joins the web address and the path', () => {
     expect(webLink('https://stockkart.co.in/', { path: '/dashboard/taxes' })).toBe(
       'https://stockkart.co.in/dashboard/taxes',
     );
+  });
+
+  // --- wave 4: gates ---
+  it('wave 4: a page the user cannot open is left out of the menu', () => {
+    const noTaxes = menuGroups('grocery', (p) => p.module !== 'taxes').flatMap((g) =>
+      g.pages.map((p) => p.path),
+    );
+    expect(noTaxes).not.toContain('/dashboard/taxes');
+    expect(noTaxes).toContain('/dashboard/accounting');
+    const gated = WEB_PAGES.filter((p) => p.planFeature === 'ACCOUNTING').map((p) => p.path);
+    expect(gated.every((p) => p.startsWith('/dashboard/accounting'))).toBe(true);
   });
 });

@@ -30,10 +30,10 @@ export const expoInvoiceFiles: InvoiceFiles = invoiceFilesOver({
       throw error;
     }
   },
-  async share(fileUri, title) {
+  async share(fileUri, title, type) {
     await Sharing.shareAsync(fileUri, {
-      mimeType: 'application/pdf',
-      UTI: 'com.adobe.pdf',
+      mimeType: type?.mimeType ?? 'application/pdf',
+      UTI: type?.uti ?? 'com.adobe.pdf',
       dialogTitle: title,
     });
   },

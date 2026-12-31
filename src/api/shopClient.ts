@@ -53,6 +53,33 @@ import type {
   UpdateBillStatusRequest,
   UserShopListResponse,
 } from './contracts';
+import type {
+  AnalyticsPeriodQuery,
+  CustomerAnalytics,
+  Gstr1Report,
+  Gstr2Report,
+  Gstr3bReport,
+  InventoryAnalytics,
+  JournalEntriesPage,
+  JournalEntry,
+  JournalSource,
+  LedgerPage,
+  MisFileKind,
+  MisMoneyQuery,
+  MisMoneyReport,
+  MisReport,
+  MisSalesQuery,
+  MisSalesReport,
+  MisStockQuery,
+  MisStockReport,
+  ProductAnalytics,
+  ProfitAnalytics,
+  SalesAnalytics,
+  ShopEntitlements,
+  TrialBalance,
+  VendorAnalytics,
+} from './contracts';
+import type { GstFileKind } from '../lib/reportFiles';
 import { isNotAuthenticated, type HttpMethod, type Transport } from './transport';
 
 export interface ShopClientDeps {
@@ -128,7 +155,89 @@ export interface ShopClient {
   requestBarcodeDelete(codes: string[]): Promise<{ requested: number }>;
   rejectBarcodeDelete(codes: string[]): Promise<{ requested: number }>;
   restock(days: number): Promise<RestockResponse>;
+
+  // --- wave 4: reports and accounting (read-only) ---
+  planEntitlements(): Promise<ShopEntitlements>;
+  analyticsSales(q: AnalyticsPeriodQuery): Promise<SalesAnalytics>;
+  analyticsProfit(q: AnalyticsPeriodQuery): Promise<ProfitAnalytics>;
+  /** Every lot of the shop now: no dates. */
+  analyticsInventory(): Promise<InventoryAnalytics>;
+  analyticsVendors(q: AnalyticsPeriodQuery): Promise<VendorAnalytics>;
+  analyticsCustomers(q: AnalyticsPeriodQuery): Promise<CustomerAnalytics>;
+  analyticsProducts(q: AnalyticsPeriodQuery): Promise<ProductAnalytics>;
+  misMoney(side: 'vendor' | 'customer', q: MisMoneyQuery): Promise<MisMoneyReport>;
+  misSales(q: MisSalesQuery): Promise<MisSalesReport>;
+  misStock(q: MisStockQuery): Promise<MisStockReport>;
+  /** A MIS file's address and headers (the report's filters, no paging). */
+  misFile(
+    report: MisReport,
+    q: MisMoneyQuery | MisSalesQuery | MisStockQuery,
+    kind: MisFileKind,
+  ): { url: string; headers: Record<string, string> };
+  /** No `asOf`: everything posted so far. */
+  accountingTrialBalance(asOf?: string): Promise<TrialBalance>;
+  accountingJournals(q: AccountingJournalQuery): Promise<JournalEntriesPage>;
+  accountingJournal(id: string): Promise<JournalEntry>;
+  accountingLedger(accountId: string, q: AccountingLedgerQuery): Promise<LedgerPage>;
+  gstr1(period: string): Promise<Gstr1Report>;
+  gstr2(period: string): Promise<Gstr2Report>;
+  gstr3b(period: string): Promise<Gstr3bReport>;
+  /** A GST file's address and headers (`period` = `YYYY-MM`). */
+  gstFile(kind: GstFileKind, period: string): { url: string; headers: Record<string, string> };
 }
+
+// --- wave 4: query building ---
+
+/** One page of MIS rows (the server caps a page at 200). */
+export const MIS_PAGE_SIZE = 50;
+/** One page of journal entries (the server caps it at 100) and of ledger rows (200). */
+export const JOURNAL_PAGE_SIZE = 20;
+export const LEDGER_PAGE_SIZE = 50;
+
+/** Dates are sent only as a pair: the server ignores one alone, and ignores both with a source. */
+export interface AccountingJournalQuery {
+  sourceType?: JournalSource;
+  from?: string;
+  to?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface AccountingLedgerQuery {
+  from?: string;
+  to?: string;
+  page?: number;
+  size?: number;
+}
+
+type QueryValue = string | number | boolean | null | undefined | readonly string[];
+
+/** `a=1&b=x%20y`: empty values, `false` flags and empty lists left out; lists joined with `,`. */
+export function queryString(params: Record<string, QueryValue>): string {
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === false || value === '') continue;
+    if (Array.isArray(value)) {
+      if (value.length > 0) parts.push(`${key}=${encodeURIComponent(value.join(','))}`);
+      continue;
+    }
+    const text = typeof value === 'string' ? value.trim() : String(value);
+    if (text !== '') parts.push(`${key}=${encodeURIComponent(text)}`);
+  }
+  return parts.join('&');
+}
+
+const MIS_FILE_TYPE: Record<MisFileKind, string> = {
+  pdf: 'application/pdf',
+  excel: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+const GST_FILE_PATH: Record<GstFileKind, string> = {
+  gstr1: '/taxation/gstr1/download',
+  'gstr1-json': '/taxation/gstr1/download/offline-return',
+  gstr2: '/taxation/gstr2/download',
+  gstr3b: '/taxation/gstr3b/download',
+};
 
 /** The bill-photo scan can take a while (several pages, a busy reader). */
 export const PARSE_TIMEOUT_MS = 90_000;
@@ -350,5 +459,83 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
     rejectBarcodeDelete: (codes) =>
       call<{ requested: number }>('POST', '/barcodes/delete-requests/reject', { codes }),
     restock: (days) => call<RestockResponse>('GET', `/inventory/purchase-suggestions?days=${days}`),
+
+    // --- wave 4: reports and accounting (read-only) ---
+    planEntitlements: () => call<ShopEntitlements>('GET', '/plans/shop/entitlements'),
+    // Analytics calls are heavy on the server (3 at once): each asks for one list, a small top-N.
+    analyticsSales: (q) =>
+      call<SalesAnalytics>(
+        'GET',
+        `/analytics/sales?${queryString({ ...q, groupBy: 'product', topN: 10, compare: true })}`,
+      ),
+    analyticsProfit: (q) =>
+      call<ProfitAnalytics>(
+        'GET',
+        `/analytics/profit?${queryString({ ...q, groupBy: 'product' })}`,
+      ),
+    analyticsInventory: () =>
+      call<InventoryAnalytics>('GET', `/analytics/inventory?${queryString({ listLimit: 20 })}`),
+    analyticsVendors: (q) =>
+      call<VendorAnalytics>('GET', `/analytics/vendors?${queryString({ ...q })}`),
+    analyticsCustomers: (q) =>
+      call<CustomerAnalytics>(
+        'GET',
+        `/analytics/customers?${queryString({ ...q, topN: 10, includeAll: false })}`,
+      ),
+    analyticsProducts: (q) =>
+      call<ProductAnalytics>('GET', `/analytics/products?${queryString({ ...q, topN: 20 })}`),
+    misMoney: (side, q) =>
+      call<MisMoneyReport>(
+        'GET',
+        `/mis/${side}-money?${queryString({ size: MIS_PAGE_SIZE, page: 0, ...q })}`,
+      ),
+    misSales: (q) =>
+      call<MisSalesReport>(
+        'GET',
+        `/mis/sales?${queryString({ size: MIS_PAGE_SIZE, page: 0, ...q })}`,
+      ),
+    misStock: (q) =>
+      call<MisStockReport>(
+        'GET',
+        `/mis/stock?${queryString({ size: MIS_PAGE_SIZE, page: 0, ...q })}`,
+      ),
+    misFile(report, q, kind) {
+      const { page: _page, size: _size, ...filters } = q;
+      const query = queryString(filters as Record<string, QueryValue>);
+      return {
+        url: `${baseUrl}/mis/${report}/${kind}${query ? `?${query}` : ''}`,
+        headers: { ...headers(), Accept: MIS_FILE_TYPE[kind] },
+      };
+    },
+    accountingTrialBalance: (asOf) =>
+      call<TrialBalance>(
+        'GET',
+        `/accounting/reports/trial-balance${asOf ? `?asOf=${enc(asOf)}` : ''}`,
+      ),
+    accountingJournals: ({ sourceType, from, to, page = 0, size = JOURNAL_PAGE_SIZE }) =>
+      call<JournalEntriesPage>(
+        'GET',
+        `/accounting/journal-entries?${queryString(
+          sourceType ? { sourceType, page, size } : { from, to, page, size },
+        )}`,
+      ),
+    accountingJournal: (id) => call<JournalEntry>('GET', `/accounting/journal-entries/${enc(id)}`),
+    accountingLedger: (accountId, { from, to, page = 0, size = LEDGER_PAGE_SIZE }) =>
+      call<LedgerPage>(
+        'GET',
+        `/accounting/ledger/${enc(accountId)}?${queryString(
+          from && to ? { from, to, page, size } : { page, size },
+        )}`,
+      ),
+    gstr1: (period) => call<Gstr1Report>('GET', `/taxation/gstr1?period=${enc(period)}`),
+    gstr2: (period) => call<Gstr2Report>('GET', `/taxation/gstr2?period=${enc(period)}`),
+    gstr3b: (period) => call<Gstr3bReport>('GET', `/taxation/gstr3b?period=${enc(period)}`),
+    gstFile: (kind, period) => ({
+      url: `${baseUrl}${GST_FILE_PATH[kind]}?period=${enc(period)}`,
+      headers: {
+        ...headers(),
+        Accept: kind === 'gstr1-json' ? 'application/json' : MIS_FILE_TYPE.excel,
+      },
+    }),
   };
 }

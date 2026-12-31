@@ -3,13 +3,15 @@
 The phone app for shop owners and counter staff. It does the daily counter work on the phone and
 leaves setup, bulk entry and reports to the web app.
 
-| Tab      | What it does                                                                             | API                                                  |
-| -------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Home     | Sales, bills and average bill today, change from yesterday, last 7 days, low stock       | `GET /dashboard`                                     |
-| Sell     | Camera scan or search, bill with − / +, customer, Cash / UPI / Credit, share invoice PDF | `/inventory/search`, `/cart/*`, `/invoices/{id}/pdf` |
-| Products | Search by name, company or barcode; stock, prices, batch, expiry, HSN, GST               | `/inventory/search`, `GET /inventory/{id}`           |
-| Credit   | Customers who owe, their entries, record a payment                                       | `/credit/accounts`, `/credit/settlement`             |
-| More     | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)   | `/users/me/shops`, `/users/me/active-shop`           |
+| Tab                                | What it does                                                                                                                                               | API                                                            |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Home                               | Sales, bills and average bill today, change from yesterday, last 7 days, low stock                                                                         | `GET /dashboard`                                               |
+| Sell                               | Camera scan or search, bill with − / +, customer, Cash / UPI / Credit, share invoice PDF                                                                   | `/inventory/search`, `/cart/*`, `/invoices/{id}/pdf`           |
+| Products                           | Search by name, company or barcode; stock, prices, batch, expiry, HSN, GST                                                                                 | `/inventory/search`, `GET /inventory/{id}`                     |
+| Credit                             | Customers who owe, their entries, record a payment                                                                                                         | `/credit/accounts`, `/credit/settlement`                       |
+| More                               | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)                                                                     | `/users/me/shops`, `/users/me/active-shop`                     |
+| More → Reports (wave 4)            | Analytics (6 reports, one at a time), Vendor money, Customer money + Sales by day, Stock value; share as PDF or Excel                                      | `/analytics/*`, `/mis/*`                                       |
+| More → Accounting & Taxes (wave 4) | Books (balances, latest entries), Entries + entry detail, Ledger, Trial balance, GST returns (GSTR-1/2/3B summaries, share Excel / portal JSON); read-only | `/accounting/*`, `/taxation/gstr*`, `/plans/shop/entitlements` |
 
 Product decisions and the full requirements: `.kiro/specs/shop-app/` in the StockKart workspace
 (outside this repository).
@@ -71,3 +73,9 @@ pnpm prebuild:android && pnpm android   # a device build (Expo Go cannot run the
 
 Push notifications, offline billing, split payments, price or discount changes on a bill line, cafe
 billing, returns, history. See the spec's decisions for why.
+
+Reports and accounting stay read-only on the phone (wave 4). These open the website instead:
+manual journal entries and templates, Reverse, Opening balances, chart-of-accounts changes,
+Rebuild books, Profit & loss, Balance sheet, GST line-by-line tables, analytics charts and
+drill-downs, and MIS full tables. Analytics and accounting have no file export on the server, so
+they have no Share.

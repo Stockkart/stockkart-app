@@ -2,19 +2,19 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { navigation } from '../../../test-support/navigation';
-import { renderScreen, SHOP, USER } from '../../../test-support/screen-harness';
+import { fakeClient, renderScreen, SHOP, USER } from '../../../test-support/screen-harness';
 import { MoreScreen } from './MoreScreen';
 
 describe('MoreScreen', () => {
   it('lists the web menu: phone screens open, the rest open the website', () => {
     const { services } = renderScreen(<MoreScreen />, { bill: false });
-    expect(screen.getByTestId('more-page-/dashboard/accounting/journal').textContent).toContain(
+    expect(screen.getByTestId('more-page-/dashboard/hr/payroll').textContent).toContain(
       'Opens the website',
     );
     expect(screen.queryByTestId('more-page-/dashboard/scan-sell')).toBeNull();
     expect(screen.queryByTestId('more-page-/dashboard/cafe-orders')).toBeNull();
-    fireEvent.click(screen.getByTestId('more-page-/dashboard/taxes'));
-    expect(services.openUrl).toHaveBeenCalledWith('https://stockkart.co.in/dashboard/taxes');
+    fireEvent.click(screen.getByTestId('more-page-/dashboard/hr/payroll'));
+    expect(services.openUrl).toHaveBeenCalledWith('https://stockkart.co.in/dashboard/hr/payroll');
     fireEvent.click(screen.getByTestId('more-page-/dashboard/product-entry'));
     expect(navigation.navigate).toHaveBeenCalledWith('StockEntry');
     fireEvent.click(screen.getByTestId('more-page-/dashboard/restock'));
@@ -39,5 +39,30 @@ describe('MoreScreen', () => {
     expect(session.signOut).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByTestId('more-sign-out-sheet-confirm'));
     await waitFor(() => expect(session.signOut).toHaveBeenCalled());
+  });
+
+  // --- wave 4: gated pages ---
+  it('wave 4: hides reports the user cannot open, opens the rest natively', async () => {
+    const client = fakeClient({
+      shopAccess: async () => ({
+        role: 'MANAGER',
+        owner: false,
+        modules: { analytics: false, mis: true, accounting: true, taxes: true },
+      }),
+      planEntitlements: async () => ({ features: ['CREDIT_BALANCE'], enforcement: 'ENFORCE' }),
+    });
+    renderScreen(<MoreScreen />, { client });
+    fireEvent.click(await screen.findByTestId('more-page-/dashboard/mis/vendor-money'));
+    expect(navigation.navigate).toHaveBeenCalledWith('VendorMoney');
+    expect(screen.queryByTestId('more-page-/dashboard/analytics')).toBeNull();
+    expect(screen.queryByTestId('more-page-/dashboard/accounting')).toBeNull();
+    fireEvent.click(screen.getByTestId('more-page-/dashboard/taxes'));
+    expect(navigation.navigate).toHaveBeenCalledWith('GstReturns');
+  });
+
+  it('wave 4: gated pages wait hidden until the access has loaded', () => {
+    renderScreen(<MoreScreen />, { bill: false });
+    expect(screen.queryByTestId('more-page-/dashboard/mis/stock')).toBeNull();
+    expect(screen.getByTestId('more-page-/dashboard/product-entry')).toBeTruthy();
   });
 });

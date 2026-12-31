@@ -7,6 +7,8 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import type { CreditAccount, InventoryItem } from '../api/contracts';
+import type { AnalyticsKind } from '../features/reports/analyticsView';
+import type { Period } from '../lib/reportPeriod';
 
 export type TabParams = {
   Home: undefined;
@@ -36,6 +38,22 @@ export type RootParams = {
   StockCorrections: undefined;
   Barcodes: undefined;
   Restock: undefined;
+
+  // --- wave 4: reports and accounting (read-only) ---
+  Analytics: undefined;
+  /** One analytics report, opened from the hub with its period. */
+  AnalyticsReport: { kind: AnalyticsKind; period: Period };
+  VendorMoney: undefined;
+  CustomerMoney: undefined;
+  StockValue: undefined;
+  Books: undefined;
+  Journal: undefined;
+  JournalEntry: { id: string };
+  Ledger: undefined;
+  /** `balance` is the server's balance text when the opener had it (trial balance row). */
+  AccountLedger: { accountId: string; name: string; code: string; balance?: string };
+  TrialBalance: undefined;
+  GstReturns: undefined;
 };
 
 export type RootNavigation = NativeStackNavigationProp<RootParams>;
