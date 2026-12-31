@@ -96,6 +96,11 @@ export const {
   Wallet,
   WifiOff,
   X,
+  // wave 2: sales
+  EllipsisVertical,
+  History,
+  Tag,
+  Undo2,
 } = icons;
 
 export type LucideIcon = ReturnType<typeof fakeIcon>;

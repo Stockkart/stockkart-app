@@ -600,3 +600,313 @@ export interface RestockResponse {
   counts: { toBuy: number; outOfStock: number; tooNew: number };
   items: RestockItem[];
 }
+
+// =====================================================================================
+// --- wave 2: sales (History, returns, sell estimates, pricing) ---
+// Web: `core/product/src/pages/HistoryPage.tsx`, `RefundPage.tsx`, `VendorReturnPage.tsx`,
+// `EstimatesPage.tsx`, `core/pricing/src/pages/PricingPage.tsx`, `PriceEditPage.tsx`.
+// The `interface X { … }` blocks below that repeat a name from above add fields to it
+// (TypeScript merges them), so this wave's changes stay in one block.
+// =====================================================================================
+
+/** The PDF layouts the phone asks for; DOT_MATRIX needs the desktop print bridge. */
+export type PrinterType = 'NORMAL' | 'THERMAL_3INCH';
+
+/** (`InvoiceSettingsResponse`) Only the default printer is read. */
+export interface InvoiceSettings {
+  defaultPrinterType?: 'NORMAL' | 'DOT_MATRIX' | 'THERMAL_3INCH' | string | null;
+}
+
+/** (`PurchaseStatus`) */
+export type SaleStatus = 'CREATED' | 'PENDING' | 'COMPLETED' | 'CANCELLED' | 'REFUNDED' | string;
+
+/** (`PurchaseItem`) One line of a past sale. */
+export interface SaleLine {
+  inventoryId?: string | null;
+  sellableRef?: string | null;
+  lineRef?: string | null;
+  name: string;
+  quantity: number;
+  saleUnit?: string | null;
+  priceToRetail: number | null;
+  maximumRetailPrice: number | null;
+  totalAmount: number | null;
+}
+
+/** (`PurchaseSummaryDto`) A past sale. The margin fields it also carries are not read. */
+export interface SaleSummary {
+  purchaseId: string;
+  invoiceNo: string | null;
+  status: SaleStatus;
+  soldAt: string | null;
+  paymentMethod: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  items: SaleLine[];
+  subTotal: number | null;
+  taxTotal: number | null;
+  discountTotal?: number | null;
+  grandTotal: number | null;
+  billingMode?: 'REGULAR' | 'BASIC' | null;
+}
+
+/** (`PurchaseListResponse`) `page` is 1-based. */
+export interface SalePage {
+  purchases: SaleSummary[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+/** `GET /purchases/search` filters: days are `yyyy-MM-dd`, both inclusive (India time). */
+export interface SaleSearch {
+  from?: string;
+  to?: string;
+  invoiceNo?: string;
+  customer?: string;
+}
+
+/** (`VendorPurchaseInvoiceSummaryDto`) */
+export interface VendorBillSummary {
+  id: string;
+  vendorId: string | null;
+  vendorName: string | null;
+  /** `AUTO-…` when `synthetic` (stock added with no vendor bill number). */
+  invoiceNo: string | null;
+  invoiceDate: string | null;
+  invoiceTotal: number | null;
+  paymentMethod: string | null;
+  paidAmount: number | null;
+  lineCount: number | null;
+  createdAt: string | null;
+  synthetic?: boolean | null;
+}
+
+/** `page` is 0-based. */
+export interface VendorBillPage {
+  invoices: VendorBillSummary[];
+  page: { page: number; size: number; totalItems: number; totalPages: number };
+}
+
+/** (`VendorPurchaseInvoiceLineDto`) `inventoryId` is the batch id; null on an old bill. */
+export interface VendorBillLine {
+  lineIndex: number;
+  name: string | null;
+  barcode: string | null;
+  count: number | null;
+  costPrice: number | null;
+  inventoryId: string | null;
+}
+
+/** (`VendorPurchaseInvoiceDetailDto`) */
+export interface VendorBill extends VendorBillSummary {
+  lineSubTotal: number | null;
+  taxTotal: number | null;
+  shippingCharge?: number | null;
+  otherCharges?: number | null;
+  overallDiscount?: number | null;
+  roundOff?: number | null;
+  lines: VendorBillLine[];
+}
+
+/**
+ * (`InventoryDetailResponse` from `POST /inventory/by-ids`) The answer has no batch id: its
+ * `lotId` is the stock-in lot (the vendor bill's id), shared by every batch of that bill. The
+ * client fills `inventoryId` with the batch id it asked for (`shopClient.lotsByIds`).
+ */
+export interface LotDetail {
+  /** Set by the app: the batch id this answer is for. */
+  inventoryId: string;
+  lotId: string;
+  pricingId?: string | null;
+  name: string | null;
+  barcode?: string | null;
+  companyName?: string | null;
+  batchNo?: string | null;
+  vendorPurchaseInvoiceId?: string | null;
+  currentCount: number | null;
+  currentBaseCount?: number | null;
+  baseUnit?: string | null;
+  unitConversions?: { unit?: string | null; factor?: number | null } | null;
+  costPrice?: number | null;
+  priceToRetail: number | null;
+  maximumRetailPrice: number | null;
+  sellingPrice?: number | null;
+  billingMode?: 'REGULAR' | 'BASIC' | null;
+}
+
+/** How a return is paid back; the server puts the whole amount on the one method. */
+export type ReturnMethod = 'CASH' | 'ONLINE' | 'CREDIT';
+
+/** (`RefundRequest`) `quantity` is whole selling units; `inventoryId` is the bare batch id. */
+export interface CustomerReturnRequest {
+  purchaseId: string;
+  paymentMethod: ReturnMethod;
+  reason?: string;
+  items: Array<{ inventoryId?: string; sellableRef?: string; lineRef?: string; quantity: number }>;
+}
+
+/** (`RefundResponse`) */
+export interface CustomerReturnResult {
+  refundId: string;
+  creditNoteNo: string | null;
+  purchaseId: string;
+  refundAmount: number;
+  totalItemsRefunded: number | null;
+  createdAt: string | null;
+}
+
+/** (`RefundSummaryDto`) */
+export interface CustomerReturn {
+  refundId: string;
+  creditNoteNo: string | null;
+  purchaseId: string;
+  invoiceNo: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  refundAmount: number;
+  totalItemsRefunded: number | null;
+  reason: string | null;
+  createdAt: string | null;
+  refundedItems: Array<{
+    inventoryId: string | null;
+    sellableRef: string | null;
+    lineRef: string | null;
+    name: string | null;
+    quantity: number | null;
+  }>;
+}
+
+/** (`RefundListResponse`) `page` is 1-based. */
+export interface CustomerReturnPage {
+  refunds: CustomerReturn[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+/** (`VendorPurchaseReturnRequest`) Quantities are in base units. */
+export interface VendorReturnRequest {
+  vendorPurchaseInvoiceId: string;
+  paymentMethod: ReturnMethod;
+  reason?: string;
+  items: Array<{ inventoryId: string; baseQuantityReturned: number }>;
+}
+
+/** (`VendorPurchaseReturnResponse`) */
+export interface VendorReturnResult {
+  returnId: string;
+  supplierCreditNoteNo: string | null;
+  vendorPurchaseInvoiceId: string;
+  returnAmount: number;
+  totalLinesReturned: number | null;
+  createdAt: string | null;
+}
+
+/** (`VendorPurchaseReturnSummaryDto`) */
+export interface VendorReturn {
+  returnId: string;
+  supplierCreditNoteNo: string | null;
+  vendorPurchaseInvoiceId: string;
+  invoiceNo: string | null;
+  vendorName: string | null;
+  returnAmount: number;
+  totalLinesReturned: number | null;
+  reason: string | null;
+  createdAt: string | null;
+}
+
+/** (`VendorPurchaseReturnListResponse`) `page` is 1-based. */
+export interface VendorReturnPage {
+  returns: VendorReturn[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+/** (`EstimateState`) A sell estimate's state (the same four as an entry estimate). */
+export type SellEstimateState = 'OPEN' | 'LOCKED' | 'CONVERTED' | 'DISCARDED';
+
+/** (`EstimateSummaryDto`) */
+export interface SellEstimate {
+  purchaseId: string;
+  estimateNo: string | null;
+  estimateState: SellEstimateState;
+  billingMode: 'REGULAR' | 'BASIC' | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  itemCount: number;
+  grandTotal: number | null;
+  convertedToPurchaseId: string | null;
+  createdAt?: string | null;
+  updatedAt: string | null;
+}
+
+/** (`EstimateListResponse`) `page` is 0-based. */
+export interface SellEstimatePage {
+  estimates: SellEstimate[];
+  page: number;
+  size: number;
+  total: number;
+  totalPages: number;
+}
+
+/** (`CreateEstimateRequest`) */
+export interface CreateSellEstimateRequest {
+  businessType: string;
+  customerName?: string;
+  customerPhone?: string;
+}
+
+/** (`ConvertEstimateResponse`) The new bill is an open sale owned by the user who converted. */
+export interface ConvertSellEstimateResult {
+  estimateId: string;
+  estimateNo: string | null;
+  salePurchaseId: string;
+}
+
+/** (`UpdateInventoryRequest`, the three price fields the phone changes) */
+export interface PriceUpdate {
+  priceToRetail?: number;
+  maximumRetailPrice?: number;
+  costPrice?: number;
+}
+
+/** (`AddToCartResponse`, adds to `CartResponse` above) An estimate is a cart with these set. */
+export interface CartResponse {
+  documentType?: 'SALE' | 'ESTIMATE' | string | null;
+  estimateState?: SellEstimateState | null;
+  estimateNo?: string | null;
+  billingMode?: 'REGULAR' | 'BASIC' | null;
+}
+
+/** (`InventorySummaryDto`, adds to `InventoryItem` above) */
+export interface InventoryItem {
+  /** Null on an old batch: its prices are set on the computer. */
+  pricingId?: string | null;
+  /** What the bill charges (from the default rate); not always the PTR. */
+  sellingPrice?: number | null;
+}
+
+/** (`ShopAccessResponse.ProductSearchAccessDto`, adds to `ShopAccess` above) */
+export interface ShopAccess {
+  productSearch?: {
+    canView: boolean;
+    canEdit: boolean;
+    editMode: 'FULL_EDIT' | 'PERMISSION_BASED' | string;
+    canEditAll: boolean;
+    editableFields: string[];
+  } | null;
+}
+
+/** (`CreateInventoryCorrectionRequest`, adds to `CreateCorrectionRequest` above) "Count this bill". */
+export interface CreateCorrectionRequest {
+  vendorPurchaseInvoiceId?: string;
+  invoiceNo?: string;
+  vendorId?: string;
+  vendorName?: string;
+}

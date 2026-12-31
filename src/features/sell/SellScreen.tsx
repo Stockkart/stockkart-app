@@ -40,7 +40,7 @@ import { stockLine } from '../products/productView';
 import { lineItemId } from './billController';
 import { looksLikeBarcode, pickDirectAddMatch, SEARCH_DEBOUNCE_MS } from './directAdd';
 
-type Results =
+export type Results =
   | { status: 'idle' }
   | { status: 'searching' }
   | { status: 'ready'; items: InventoryItem[]; total: number }
@@ -386,7 +386,7 @@ function SearchResults({
   );
 }
 
-function BillLine({
+export function BillLine({
   line,
   last,
   onMinus,
@@ -435,7 +435,7 @@ function BillLine({
   );
 }
 
-function TotalRow({
+export function TotalRow({
   label,
   value,
   strong = false,

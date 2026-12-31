@@ -24,6 +24,23 @@ import { DoneScreen } from '../features/sell/DoneScreen';
 import { PayScreen } from '../features/sell/PayScreen';
 import { ScannerScreen } from '../features/sell/ScannerScreen';
 import { SellScreen } from '../features/sell/SellScreen';
+// --- wave 2: sales ---
+import { CustomerReturnScreen } from '../features/sales/CustomerReturnScreen';
+import { EstimateDetailScreen } from '../features/sales/EstimateDetailScreen';
+import { EstimateEditScreen } from '../features/sales/EstimateEditScreen';
+import {
+  HistoryScreen,
+  ReturnToCustomerScreen,
+  ReturnToVendorScreen,
+} from '../features/sales/HistoryScreen';
+import { PriceEditScreen } from '../features/sales/PriceEditScreen';
+import { PricingScreen } from '../features/sales/PricingScreen';
+import { ReturnDoneScreen } from '../features/sales/ReturnDoneScreen';
+import { SaleDetailScreen } from '../features/sales/SaleDetailScreen';
+import { SellEstimatesScreen } from '../features/sales/SellEstimatesScreen';
+import { VendorBillScreen } from '../features/sales/VendorBillScreen';
+import { VendorReturnScreen } from '../features/sales/VendorReturnScreen';
+// --- end wave 2 ---
 import { BarcodesScreen } from '../features/stock/BarcodesScreen';
 import { EntryEstimatesScreen } from '../features/stock/EntryEstimatesScreen';
 import { RestockScreen } from '../features/stock/RestockScreen';
@@ -123,6 +140,20 @@ export function RootNavigator() {
               <Stack.Screen name="StockCorrections" component={StockCorrectionsScreen} />
               <Stack.Screen name="Barcodes" component={BarcodesScreen} />
               <Stack.Screen name="Restock" component={RestockScreen} />
+              {/* --- wave 2: sales --- */}
+              <Stack.Screen name="History" component={HistoryScreen} />
+              <Stack.Screen name="ReturnToCustomer" component={ReturnToCustomerScreen} />
+              <Stack.Screen name="ReturnToVendor" component={ReturnToVendorScreen} />
+              <Stack.Screen name="SaleDetail" component={SaleDetailScreen} />
+              <Stack.Screen name="CustomerReturn" component={CustomerReturnScreen} />
+              <Stack.Screen name="VendorBill" component={VendorBillScreen} />
+              <Stack.Screen name="VendorReturn" component={VendorReturnScreen} />
+              <Stack.Screen name="ReturnDone" component={ReturnDoneScreen} />
+              <Stack.Screen name="SellEstimates" component={SellEstimatesScreen} />
+              <Stack.Screen name="EstimateDetail" component={EstimateDetailScreen} />
+              <Stack.Screen name="EstimateEdit" component={EstimateEditScreen} />
+              <Stack.Screen name="Pricing" component={PricingScreen} />
+              <Stack.Screen name="PriceEdit" component={PriceEditScreen} />
             </Stack.Navigator>
           </StockDraftProvider>
         </BillProvider>

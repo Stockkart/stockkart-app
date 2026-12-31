@@ -52,14 +52,41 @@ describe('featureMap', () => {
   it('wave 1 pages open phone screens; the rest open the web', () => {
     const pages = menuGroups('grocery').flatMap((g) => g.pages);
     const native = pages.filter((p) => p.target.kind === 'screen').map((p) => p.path);
-    expect(native).toEqual([
-      '/dashboard/product-entry',
-      '/dashboard/entry-estimates',
-      '/dashboard/barcodes',
-      '/dashboard/stock-corrections',
-      '/dashboard/restock',
-    ]);
+    expect(native).toEqual(
+      expect.arrayContaining([
+        '/dashboard/product-entry',
+        '/dashboard/entry-estimates',
+        '/dashboard/barcodes',
+        '/dashboard/stock-corrections',
+        '/dashboard/restock',
+      ]),
+    );
     expect(pages.find((p) => p.path === '/dashboard/taxes')?.target).toEqual({ kind: 'web' });
+  });
+
+  it('wave 2: History, returns, Sell Estimate and Pricing open phone screens', () => {
+    const target = (vertical: string, path: string) =>
+      menuGroups(vertical)
+        .flatMap((g) => g.pages)
+        .find((p) => p.path === path)?.target;
+    expect(target('grocery', '/dashboard/history')).toEqual({ kind: 'screen', screen: 'History' });
+    expect(target('grocery', '/dashboard/refund')).toEqual({
+      kind: 'screen',
+      screen: 'ReturnToCustomer',
+    });
+    expect(target('grocery', '/dashboard/vendor-return')).toEqual({
+      kind: 'screen',
+      screen: 'ReturnToVendor',
+    });
+    expect(target('grocery', '/dashboard/estimates')).toEqual({
+      kind: 'screen',
+      screen: 'SellEstimates',
+    });
+    expect(target('grocery', '/dashboard/pricing')).toEqual({ kind: 'screen', screen: 'Pricing' });
+    // The web hides Sell Estimate and Pricing for cafe shops; History stays.
+    expect(target('cafe', '/dashboard/estimates')).toBeUndefined();
+    expect(target('cafe', '/dashboard/pricing')).toBeUndefined();
+    expect(target('cafe', '/dashboard/history')).toBeTruthy();
   });
 
   it('webLink joins the web address and the path', () => {

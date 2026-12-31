@@ -52,8 +52,27 @@ import type {
   ShopSchema,
   UpdateBillStatusRequest,
   UserShopListResponse,
+  // wave 2: sales
+  ConvertSellEstimateResult,
+  CreateSellEstimateRequest,
+  CustomerReturnPage,
+  CustomerReturnRequest,
+  CustomerReturnResult,
+  InvoiceSettings,
+  LotDetail,
+  PriceUpdate,
+  PrinterType,
+  SalePage,
+  SaleSearch,
+  SellEstimatePage,
+  SellEstimateState,
+  VendorBill,
+  VendorBillPage,
+  VendorReturnPage,
+  VendorReturnRequest,
+  VendorReturnResult,
 } from './contracts';
-import { isNotAuthenticated, type HttpMethod, type Transport } from './transport';
+import { isNotAuthenticated, isServerRefusal, type HttpMethod, type Transport } from './transport';
 
 export interface ShopClientDeps {
   transport: Transport;
@@ -84,8 +103,11 @@ export interface ShopClient {
   changeBill(request: AddToCartRequest): Promise<CartResponse>;
   setBillStatus(request: UpdateBillStatusRequest): Promise<CartResponse>;
   discardBill(purchaseId: string): Promise<void>;
-  /** The invoice PDF's address and the headers a download must send. */
-  invoicePdf(purchaseId: string): { url: string; headers: Record<string, string> };
+  /**
+   * The invoice PDF's address and the headers a download must send. Without `printer` the server
+   * uses the shop's default layout (which can be the dot-matrix one).
+   */
+  invoicePdf(purchaseId: string, printer?: PrinterType): PdfSource;
   customers(query: string): Promise<CustomerListResponse>;
   creditAccounts(): Promise<CreditAccount[]>;
   creditEntries(accountId: string, page?: number, size?: number): Promise<CreditEntriesPage>;
@@ -128,7 +150,53 @@ export interface ShopClient {
   requestBarcodeDelete(codes: string[]): Promise<{ requested: number }>;
   rejectBarcodeDelete(codes: string[]): Promise<{ requested: number }>;
   restock(days: number): Promise<RestockResponse>;
+
+  // --- wave 2: sales ---
+  invoiceSettings(): Promise<InvoiceSettings>;
+  /** `GET /purchases/search`, newest first; `page` is 1-based. Free text is sent without regex characters. */
+  sales(query: SaleSearch, page?: number): Promise<SalePage>;
+  /** `GET /vendor-purchase-invoices`; `page` is 0-based. */
+  vendorBills(text: string, page?: number): Promise<VendorBillPage>;
+  vendorBill(id: string): Promise<VendorBill>;
+  /**
+   * The batches of these ids, each tagged with the id it was asked by (`inventoryId`). The answer
+   * of `POST /inventory/by-ids` has no batch id and leaves out ids it cannot find, so when it
+   * comes back short each batch is read on its own (`GET /inventory/{id}`) rather than guessed.
+   */
+  lotsByIds(ids: string[]): Promise<LotDetail[]>;
+  /** `GET /refund`; `invoiceNo` is an exact match; `page` is 1-based. */
+  customerReturns(filter?: { invoiceNo?: string }, page?: number): Promise<CustomerReturnPage>;
+  /** `POST /refund`. It has no idempotency key: never retried by the app. */
+  returnToCustomer(request: CustomerReturnRequest): Promise<CustomerReturnResult>;
+  creditNotePdf(refundId: string, printer: PrinterType): PdfSource;
+  /** `GET /vendor-purchase-returns`; `page` is 1-based. */
+  vendorReturns(page?: number): Promise<VendorReturnPage>;
+  /** `POST /vendor-purchase-returns`. No idempotency key: never retried by the app. */
+  returnToVendor(request: VendorReturnRequest): Promise<VendorReturnResult>;
+  debitNotePdf(returnId: string, printer: PrinterType): PdfSource;
+  /** `GET /estimates`; null state = every state but discarded; `page` is 0-based. */
+  sellEstimates(
+    state: SellEstimateState | null,
+    text?: string,
+    page?: number,
+  ): Promise<SellEstimatePage>;
+  sellEstimate(id: string): Promise<CartResponse>;
+  createSellEstimate(request: CreateSellEstimateRequest): Promise<CartResponse>;
+  lockSellEstimate(id: string): Promise<CartResponse>;
+  convertSellEstimate(id: string): Promise<ConvertSellEstimateResult>;
+  discardSellEstimate(id: string): Promise<void>;
+  /** `PUT /inventory/{id}` with only the changed prices; answers the batch with its new selling price. */
+  updatePrices(lotId: string, update: PriceUpdate): Promise<LotDetail>;
 }
+
+/** A PDF to download: its address and the headers the download must send. */
+export interface PdfSource {
+  url: string;
+  headers: Record<string, string>;
+}
+
+/** One page of a wave 2 list (sales, returns, bills, estimates). */
+export const LIST_PAGE_SIZE = 20;
 
 /** The bill-photo scan can take a while (several pages, a busy reader). */
 export const PARSE_TIMEOUT_MS = 90_000;
@@ -170,6 +238,21 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
   }
 
   const enc = encodeURIComponent;
+
+  function pdf(path: string, printer?: PrinterType): PdfSource {
+    return {
+      url: `${baseUrl}${path}${printer ? `?printerType=${printer}` : ''}`,
+      headers: { ...headers(), Accept: 'application/pdf' },
+    };
+  }
+
+  /** `name=value` pairs with a value, joined into a query string. */
+  function query(params: Record<string, string | number | undefined | null>): string {
+    return Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => `${k}=${enc(String(v))}`)
+      .join('&');
+  }
 
   return {
     // A 401 here is a wrong password, not an ended session: no `onSessionEnded`.
@@ -222,10 +305,7 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
       await call<unknown>('DELETE', `/cart/quotations/${enc(purchaseId)}`);
     },
 
-    invoicePdf: (purchaseId) => ({
-      url: `${baseUrl}/invoices/${enc(purchaseId)}/pdf`,
-      headers: { ...headers(), Accept: 'application/pdf' },
-    }),
+    invoicePdf: (purchaseId, printer) => pdf(`/invoices/${enc(purchaseId)}/pdf`, printer),
 
     customers: (query) =>
       call<CustomerListResponse>('GET', `/customers?page=0&limit=20&q=${enc(query.trim())}`),
@@ -350,5 +430,81 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
     rejectBarcodeDelete: (codes) =>
       call<{ requested: number }>('POST', '/barcodes/delete-requests/reject', { codes }),
     restock: (days) => call<RestockResponse>('GET', `/inventory/purchase-suggestions?days=${days}`),
+
+    // --- wave 2: sales ---
+    invoiceSettings: () => call<InvoiceSettings>('GET', '/shops/active-shop/invoice-settings'),
+    sales: (search, page = 1) =>
+      call<SalePage>(
+        'GET',
+        `/purchases/search?${query({
+          page,
+          limit: LIST_PAGE_SIZE,
+          from: search.from,
+          to: search.to,
+          invoiceNo: plainSearchText(search.invoiceNo ?? ''),
+          customer: plainSearchText(search.customer ?? ''),
+        })}`,
+      ),
+    vendorBills: (text, page = 0) =>
+      call<VendorBillPage>(
+        'GET',
+        `/vendor-purchase-invoices?${query({
+          page,
+          size: LIST_PAGE_SIZE,
+          q: plainSearchText(text),
+        })}`,
+      ),
+    vendorBill: (id) => call<VendorBill>('GET', `/vendor-purchase-invoices/${enc(id)}`),
+    async lotsByIds(ids) {
+      const wanted = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+      if (wanted.length === 0) return [];
+      const answer =
+        (await call<LotDetail[]>('POST', '/inventory/by-ids', { inventoryIds: wanted })) ?? [];
+      if (answer.length === wanted.length) {
+        return answer.map((lot, i) => ({ ...lot, inventoryId: wanted[i] }));
+      }
+      const each = await Promise.all(
+        wanted.map((id) =>
+          call<LotDetail>('GET', `/inventory/${enc(id)}`).then(
+            (lot) => ({ ...lot, inventoryId: id }),
+            (error: unknown) => {
+              if (isServerRefusal(error)) return null;
+              throw error;
+            },
+          ),
+        ),
+      );
+      return each.filter((lot): lot is LotDetail => lot !== null);
+    },
+    customerReturns: (filter = {}, page = 1) =>
+      call<CustomerReturnPage>(
+        'GET',
+        `/refund?${query({ page, limit: LIST_PAGE_SIZE, invoiceNo: filter.invoiceNo?.trim() })}`,
+      ),
+    returnToCustomer: (request) => call<CustomerReturnResult>('POST', '/refund', request),
+    creditNotePdf: (refundId, printer) => pdf(`/refund/${enc(refundId)}/pdf`, printer),
+    vendorReturns: (page = 1) =>
+      call<VendorReturnPage>(
+        'GET',
+        `/vendor-purchase-returns?${query({ page, limit: LIST_PAGE_SIZE })}`,
+      ),
+    returnToVendor: (request) =>
+      call<VendorReturnResult>('POST', '/vendor-purchase-returns', request),
+    debitNotePdf: (returnId, printer) =>
+      pdf(`/vendor-purchase-returns/${enc(returnId)}/pdf`, printer),
+    sellEstimates: (state, text = '', page = 0) =>
+      call<SellEstimatePage>(
+        'GET',
+        `/estimates?${query({ state, q: text.trim(), page, size: LIST_PAGE_SIZE })}`,
+      ),
+    sellEstimate: (id) => call<CartResponse>('GET', `/estimates/${enc(id)}`),
+    createSellEstimate: (request) => call<CartResponse>('POST', '/estimates', request),
+    lockSellEstimate: (id) => call<CartResponse>('POST', `/estimates/${enc(id)}/lock`, {}),
+    convertSellEstimate: (id) =>
+      call<ConvertSellEstimateResult>('POST', `/estimates/${enc(id)}/convert`, {}),
+    async discardSellEstimate(id) {
+      await call<unknown>('DELETE', `/estimates/${enc(id)}`);
+    },
+    updatePrices: (lotId, update) => call<LotDetail>('PUT', `/inventory/${enc(lotId)}`, update),
   };
 }
