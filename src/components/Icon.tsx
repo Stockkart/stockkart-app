@@ -78,6 +78,7 @@ import {
 } from 'lucide-react-native';
 // wave 7: cafe
 import { Armchair, ChefHat, CircleDot, Ellipsis, Trash2, Utensils } from 'lucide-react-native';
+import { SlidersHorizontal } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { useTheme, type ColorToken } from '../theme';
@@ -162,6 +163,8 @@ const GLYPHS = {
   foodMark: CircleDot,
   waste: Trash2,
   // --- end wave 7 ---
+  /** Opens a screen's Filters sheet. */
+  filter: SlidersHorizontal,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof GLYPHS;

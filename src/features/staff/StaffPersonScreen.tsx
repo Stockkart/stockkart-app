@@ -23,18 +23,26 @@ import {
   Notice,
   PickerField,
   PrimaryButton,
+  moreAction,
   SkeletonList,
-  TextButton,
 } from '../../components';
 import { t } from '../../i18n';
 import { count, rupees } from '../../lib/money';
 import { todayIst } from '../../lib/today';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
+import { dotJoin } from '../../lib/text';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { dialDigits } from './employeeForm';
-import { ActionFailed, ComputerRows, LoadFailed, NoteSheet, StaffScreen } from './staffKit';
+import {
+  ActionFailed,
+  ComputerRows,
+  LoadFailed,
+  NoteSheet,
+  StaffScreen,
+  useStaffGate,
+} from './staffKit';
 
 /** "Casual 4 left · Sick 6 left · Unpaid leave 2 taken" from the server's balances. */
 export function balancesLine(row: LeaveBalanceRow | undefined): string | null {
@@ -112,19 +120,21 @@ export function StaffPersonScreen() {
     }
   }
 
+  // The top bar's More shows only when it holds something this login can do for this person.
+  const access = useStaffGate();
+  const hasMore =
+    access.status === 'ready' &&
+    employee?.status === 'ACTIVE' &&
+    (access.gate.can('MARK_ATTENDANCE') || access.gate.can('ADD_EDIT_EMPLOYEES'));
+
   return (
     <StaffScreen
-      title={employee?.name ?? t('staffPerson.title')}
+      title={t('staffPerson.title')}
       area="people"
       testID="person"
       refreshing={refreshing}
       onRefresh={reload}
-      action={{
-        icon: 'moreActions',
-        label: t('staffPerson.more'),
-        onPress: () => setMore(true),
-        testID: 'person-more',
-      }}
+      action={hasMore ? moreAction(() => setMore(true), 'person-more') : undefined}
       footer={(gate) =>
         gate.can('ADD_EDIT_EMPLOYEES') && employee?.status === 'ACTIVE' ? (
           <PrimaryButton
@@ -150,15 +160,13 @@ export function StaffPersonScreen() {
             <Card testID="person-card">
               <AppText variant="heading">{employee.name}</AppText>
               <AppText color="textSecondary">
-                {[
+                {dotJoin(
                   employee.code,
                   employee.designation,
                   employee.status === 'EXITED'
                     ? t('staffPerson.leftOn', { date: dayLabel(employee.exitDate ?? '') })
                     : t('staffPerson.active'),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                )}
               </AppText>
               {employee.joinDate ? (
                 <AppText color="textSecondary">
@@ -265,15 +273,8 @@ export function StaffPersonScreen() {
                       last
                       testID="person-more-exit"
                     />
-                  ) : (
-                    <ListRow label={t('staffPerson.nothingMore')} last testID="person-more-none" />
-                  )}
+                  ) : null}
                 </ListCard>
-                <TextButton
-                  label={t('common.cancel')}
-                  onPress={() => setMore(false)}
-                  testID="person-more-cancel"
-                />
               </View>
             </BottomSheet>
             <NoteSheet

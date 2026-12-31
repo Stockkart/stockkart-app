@@ -21,6 +21,7 @@ import type {
 } from '../../api/contracts';
 import { t, type StringId } from '../../i18n';
 import { rupees } from '../../lib/money';
+import { dotJoin, nb } from '../../lib/text';
 import { shortDate } from '../products/productView';
 import type { ReportItem } from './reportView';
 
@@ -44,13 +45,38 @@ export interface KeyBalance {
   code: string;
   label: string;
   row: TrialBalanceRow | null;
+  /** The balance in plain money: no Dr / Cr, a minus when it is on the unusual side. */
   text: string;
+  /** The same balance as the ledger writes it (`₹ 105.00 Dr`). */
+  ledgerText: string;
+}
+
+/**
+ * A key account's balance without Dr / Cr. What you have (cash, bank, stock, what customers owe)
+ * normally sits on the debit side and what you owe on the credit side, so the label already says
+ * which way the money points; a balance on the other side reads as a minus.
+ */
+export function plainBalance(
+  row: Pick<TrialBalanceRow, 'accountType' | 'debitBalance' | 'creditBalance'>,
+): string {
+  const debitIsUsual = row.accountType === 'ASSET' || row.accountType === 'EXPENSE';
+  const usual = debitIsUsual ? row.debitBalance : row.creditBalance;
+  const other = debitIsUsual ? row.creditBalance : row.debitBalance;
+  if (usual > 0) return rupees(usual);
+  if (other > 0) return t('books.minus', { amount: rupees(other) });
+  return rupees(0);
 }
 
 export function keyBalances(tb: TrialBalance): KeyBalance[] {
   return KEY_ACCOUNTS.map(({ code, label }) => {
     const row = tb.rows.find((r) => r.accountCode === code) ?? null;
-    return { code, label: t(label), row, text: row ? balanceText(row) : rupees(0) };
+    return {
+      code,
+      label: t(label),
+      row,
+      text: row ? plainBalance(row) : rupees(0),
+      ledgerText: row ? balanceText(row) : rupees(0),
+    };
   });
 }
 
@@ -95,7 +121,7 @@ export function journalItem(entry: JournalEntry): ReportItem {
   return {
     key: entry.id,
     title: entry.narration?.trim() || sourceLabel(entry.sourceType),
-    line: [entry.entryNo, sourceLabel(entry.sourceType), shortDate(entry.txnDate)].join(' · '),
+    line: dotJoin(sourceLabel(entry.sourceType), nb(shortDate(entry.txnDate))),
     value: rupees(entry.totalDebit),
     ...(entry.status === 'REVERSED' ? { flag: t('books.reversed') } : {}),
   };
@@ -111,11 +137,9 @@ export function ledgerItem(row: LedgerRow): ReportItem {
   return {
     key: row.id,
     title: row.narration?.trim() || sourceLabel(row.sourceType),
-    line: [shortDate(row.txnDate), row.journalEntryNo, row.partyDisplayName]
-      .filter(Boolean)
-      .join(' · '),
-    detail: t('books.balanceAfter', { amount: rupees(row.balanceAfter) }),
+    line: dotJoin(nb(shortDate(row.txnDate)), row.partyDisplayName),
     value: lineAmount(row),
+    valueLine: t('books.balanceAfter', { amount: rupees(row.balanceAfter) }),
   };
 }
 

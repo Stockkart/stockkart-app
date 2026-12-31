@@ -10,30 +10,20 @@ import type {
   PayrollRunStatus,
   SalaryPaymentStatus,
 } from '../../api/contracts';
-import { t, type StringId } from '../../i18n';
+import { t } from '../../i18n';
+import { dayText } from '../../lib/dateText';
+import { NBSP } from '../../lib/text';
 import type { StaffGate } from './staffAccess';
 
-const MONTHS: readonly StringId[] = [
-  'month.jan',
-  'month.feb',
-  'month.mar',
-  'month.apr',
-  'month.may',
-  'month.jun',
-  'month.jul',
-  'month.aug',
-  'month.sep',
-  'month.oct',
-  'month.nov',
-  'month.dec',
-];
-
-/** `2026-11` → `Nov 2026`. The salary month is named after the month it ends in. */
+/**
+ * `2026-11` → `Nov 2026`, through the shared date helper (so the month names and the no-break
+ * space are the app's). The salary month is named after the month it ends in.
+ */
 export function periodLabel(period: string): string {
-  const m = /^(\d{4})-(\d{2})$/.exec(period);
-  if (!m) return period;
-  const month = Number(m[2]);
-  return month >= 1 && month <= 12 ? `${t(MONTHS[month - 1])} ${m[1]}` : period;
+  if (!/^\d{4}-\d{2}$/.test(period)) return period;
+  const day = dayText(`${period}-01`);
+  const cut = day.indexOf(NBSP);
+  return day && cut > 0 ? day.slice(cut + 1) : period;
 }
 
 /** `period` moved by `n` months. */

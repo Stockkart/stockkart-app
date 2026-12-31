@@ -28,7 +28,8 @@ const owner = staffGate({
 
 describe('salary months', () => {
   it('names a month and moves across years', () => {
-    expect(periodLabel('2026-11')).toBe('Nov 2026');
+    expect(periodLabel('2026-11')).toBe('Nov\u00a02026');
+    expect(periodLabel('2026-13')).toBe('2026-13');
     expect(periodLabel('bad')).toBe('bad');
     expect(addPeriod('2026-01', -1)).toBe('2025-12');
     expect(addPeriod('2026-12', 1)).toBe('2027-01');

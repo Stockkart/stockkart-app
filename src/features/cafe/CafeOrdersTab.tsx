@@ -26,6 +26,7 @@ import {
   TextButton,
   type Choice,
 } from '../../components';
+import { dotJoin } from '../../lib/text';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
@@ -180,6 +181,7 @@ function TablesBoard({
         value={filter}
         onChange={setFilter}
         label={t('cafe.tableFilter')}
+        layout="scroll"
         testID="tables-filter"
       />
       {stale ? (
@@ -210,7 +212,7 @@ function TablesBoard({
         options={(picking?.sessions ?? []).map((s, i) => ({
           value: s.groupId,
           label: t('cafe.guestN', { number: i + 1, name: s.customerName || t('cafe.guest') }),
-          line: sessionLines(s).map(cardWords).join(' · '),
+          line: dotJoin(...sessionLines(s).map(cardWords)),
         }))}
         value={null}
         onPick={(groupId) => {

@@ -18,14 +18,36 @@ import type {
   SaveCafeStockCountRequest,
 } from '../../api/cafeContracts';
 import { isNotReachable } from '../../api/transport';
+import { t } from '../../i18n';
 import { attemptId } from '../../lib/ids';
 
-/** `GMS` → `g`, `MLT` → `ml`, `PCS` → `pcs`; anything else as written, lower case. */
+/**
+ * `GMS` → `g`, `MLT` → `ml`, `PCS` → `pcs`, `UNT` / `NOS` → `units`; anything else as written,
+ * lower case.
+ */
 export function unitLabel(baseUnit: string | null | undefined): string {
   const unit = (baseUnit ?? '').trim().toUpperCase();
   if (['GMS', 'G', 'GM', 'GRAM', 'GRAMS'].includes(unit)) return 'g';
   if (['MLT', 'ML'].includes(unit)) return 'ml';
   if (['PCS', 'PC', 'PIECE', 'PIECES'].includes(unit)) return 'pcs';
+  if (['UNT', 'UNIT', 'UNITS', 'NOS', 'NO', 'NUMBERS'].includes(unit)) return t('cafe.unitUnits');
+  return unit.toLowerCase();
+}
+
+/**
+ * The unit in plain words, for a sentence ("Counted in grams"): the GST unit codes a shopkeeper
+ * should never have to read (`UNT`, `NOS`, `GMS`, `MLT` …) become everyday names. A unit the app
+ * does not know reads as written, lower case.
+ */
+export function unitName(baseUnit: string | null | undefined): string {
+  const unit = (baseUnit ?? '').trim().toUpperCase();
+  if (['GMS', 'G', 'GM', 'GRAM', 'GRAMS'].includes(unit)) return t('cafe.unitGrams');
+  if (['KGS', 'KG', 'KILOGRAM', 'KILOGRAMS'].includes(unit)) return t('cafe.unitKg');
+  if (['MLT', 'ML'].includes(unit)) return t('cafe.unitMl');
+  if (['LTR', 'L', 'LITRE', 'LITRES'].includes(unit)) return t('cafe.unitLitres');
+  if (['PCS', 'PC', 'PIECE', 'PIECES'].includes(unit)) return t('cafe.unitPieces');
+  if (['UNT', 'UNIT', 'UNITS', 'NOS', 'NO', 'NUMBERS', ''].includes(unit))
+    return t('cafe.unitUnits');
   return unit.toLowerCase();
 }
 

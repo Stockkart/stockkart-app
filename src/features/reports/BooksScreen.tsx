@@ -17,7 +17,7 @@ import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
 import { journalItem, keyBalances } from './booksView';
-import { ComputerRows, ItemCard, ReportProblem, ReportScroll, ReportSkeleton } from './ReportParts';
+import { ComputerRows, ItemList, ReportProblem, ReportScroll, ReportSkeleton } from './ReportParts';
 
 const RECENT = 10;
 
@@ -55,7 +55,7 @@ export function BooksScreen() {
                 <ListRow
                   key={b.code}
                   label={b.label}
-                  trailing={<AppText testID={`books-balance-${b.code}`}>{b.text}</AppText>}
+                  amount={b.text}
                   onPress={
                     b.row
                       ? () =>
@@ -63,7 +63,7 @@ export function BooksScreen() {
                             accountId: b.row?.accountId ?? '',
                             name: b.row?.accountName ?? b.label,
                             code: b.code,
-                            balance: b.text,
+                            balance: b.ledgerText,
                           })
                       : undefined
                   }
@@ -102,14 +102,14 @@ export function BooksScreen() {
             {data.recent.entries.length === 0 ? (
               <EmptyState sentence={t('books.noEntries')} testID="books-none" />
             ) : (
-              data.recent.entries.map((entry) => (
-                <ItemCard
-                  key={entry.id}
-                  item={journalItem(entry)}
-                  onPress={() => navigation.navigate('JournalEntry', { id: entry.id })}
-                  testID={`books-entry-${entry.id}`}
-                />
-              ))
+              <ItemList
+                entries={data.recent.entries.map((entry) => ({
+                  item: journalItem(entry),
+                  onPress: () => navigation.navigate('JournalEntry', { id: entry.id }),
+                  testID: `books-entry-${entry.id}`,
+                }))}
+                testID="books-entries"
+              />
             )}
           </>
         ) : null}

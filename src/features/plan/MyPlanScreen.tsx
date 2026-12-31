@@ -27,12 +27,10 @@ import {
   Chip,
   ListCard,
   ListRow,
-  MORE_ACTIONS_ICON,
   Notice,
   PrimaryButton,
   RefreshScroll,
   Screen,
-  SecondaryButton,
   SkeletonList,
 } from '../../components';
 import { t } from '../../i18n';
@@ -97,7 +95,6 @@ export function MyPlanScreen() {
   }, [state]);
 
   const [paying, setPaying] = useState<PlanCardView | null>(null);
-  const [more, setMore] = useState(false);
   const [addOns, setAddOns] = useState(false);
 
   const data = state.data;
@@ -113,16 +110,6 @@ export function MyPlanScreen() {
       onBack={() => navigation.goBack()}
       backTestID="plan-back"
       testID="plan"
-      action={
-        manage && data
-          ? {
-              icon: MORE_ACTIONS_ICON,
-              label: t('plan.more'),
-              onPress: () => setMore(true),
-              testID: 'plan-more',
-            }
-          : undefined
-      }
     >
       <RefreshScroll refreshing={refreshing} onRefresh={reload} testID="plan-list">
         {changed ? <Notice tone="success" title={changed} testID="plan-changed" /> : null}
@@ -182,22 +169,42 @@ export function MyPlanScreen() {
                   label={row.label}
                   line={row.reached ? t('plan.limitReached') : undefined}
                   lineTone={row.reached ? 'danger' : 'secondary'}
-                  trailing={<AppText>{row.value}</AppText>}
+                  amount={row.value}
                   last={i === usage.length - 1}
                   testID={`plan-usage-${row.key}`}
                 />
               ))}
             </ListCard>
 
-            {data.entitlements ? (
-              <ListCard>
-                <ListRow
-                  icon="approved"
-                  label={t('plan.whatYouGet')}
-                  onPress={() => navigation.navigate('PlanFeatures')}
-                  last
-                  testID="plan-features"
-                />
+            {data.entitlements || manage ? (
+              <ListCard testID="plan-links">
+                {data.entitlements ? (
+                  <ListRow
+                    icon="approved"
+                    label={t('plan.whatYouGet')}
+                    onPress={() => navigation.navigate('PlanFeatures')}
+                    last={!manage}
+                    testID="plan-features"
+                  />
+                ) : null}
+                {manage && data.status.canBuyAddOnsAlone ? (
+                  <ListRow
+                    icon="plus"
+                    label={t('plan.buyAddOns')}
+                    onPress={() => setAddOns(true)}
+                    testID="plan-more-addons"
+                  />
+                ) : null}
+                {manage ? (
+                  <ListRow
+                    icon="receipt"
+                    label={t('plan.pastPayments')}
+                    line={t('more.opensWebsite')}
+                    onPress={() => openUrl(webLink(webUrl, { path: '/dashboard/plan-payment' }))}
+                    last
+                    testID="plan-more-past"
+                  />
+                ) : null}
               </ListCard>
             ) : null}
 
@@ -230,7 +237,7 @@ export function MyPlanScreen() {
                 ) : null}
                 {manage && card.button ? (
                   <View style={{ marginTop: tokens.space.sm }}>
-                    <SecondaryButton
+                    <PrimaryButton
                       label={card.button}
                       icon="external"
                       onPress={() => setPaying(card)}
@@ -264,45 +271,7 @@ export function MyPlanScreen() {
             }}
             testID="plan-pay-open"
           />
-          <SecondaryButton
-            label={t('common.cancel')}
-            onPress={() => setPaying(null)}
-            testID="plan-pay-cancel"
-          />
         </View>
-      </BottomSheet>
-
-      <BottomSheet
-        visible={more}
-        closeLabel={t('common.cancel')}
-        onClose={() => setMore(false)}
-        title={t('common.moreActions')}
-        testID="plan-more-sheet"
-      >
-        <ListCard>
-          {data?.status.canBuyAddOnsAlone ? (
-            <ListRow
-              icon="plus"
-              label={t('plan.buyAddOns')}
-              onPress={() => {
-                setMore(false);
-                setAddOns(true);
-              }}
-              testID="plan-more-addons"
-            />
-          ) : null}
-          <ListRow
-            icon="receipt"
-            label={t('plan.pastPayments')}
-            line={t('more.opensWebsite')}
-            onPress={() => {
-              setMore(false);
-              openUrl(webLink(webUrl, { path: '/dashboard/plan-payment' }));
-            }}
-            last
-            testID="plan-more-past"
-          />
-        </ListCard>
       </BottomSheet>
 
       <AddOnSheet
@@ -367,7 +336,8 @@ function AddOnSheet({
               <ListRow
                 key={a.code}
                 label={a.name}
-                line={[rupees(a.price ?? 0), a.description ?? ''].filter(Boolean).join(' · ')}
+                line={a.description || undefined}
+                amount={rupees(a.price ?? 0)}
                 onPress={() => onPick(a.code)}
                 last={i === eligible.length - 1}
                 testID={`plan-addon-${a.code}`}

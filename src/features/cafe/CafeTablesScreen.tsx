@@ -6,12 +6,13 @@
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import type { CafeTable } from '../../api/cafeContracts';
 import { useServices } from '../../app/services';
 import {
   BottomSheet,
+  Chip,
   EmptyState,
   FormField,
   ListCard,
@@ -20,7 +21,6 @@ import {
   PrimaryButton,
   Screen,
   SkeletonList,
-  TextButton,
 } from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
@@ -35,6 +35,9 @@ import { DINE_IN_FEATURE, featureOn } from './tablesView';
 export const TABLE_NAME_MAX = 40;
 
 type Editing = { kind: 'add' } | { kind: 'rename'; table: CafeTable };
+
+/** Extra touch room around the taking-orders switch, so the pill is a full-size target. */
+const SWITCH_SLOP = 10;
 
 export function CafeTablesScreen() {
   const navigation = useNavigation<RootNavigation>();
@@ -119,21 +122,33 @@ export function CafeTablesScreen() {
                 onPress={() => setEditing({ kind: 'rename', table })}
                 last={i === tables.length - 1}
                 trailing={
-                  <TextButton
-                    label={table.active ? t('cafe.takingOrders') : t('cafe.notTaking')}
+                  <Pressable
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: table.active, busy: saving === table.id }}
+                    accessibilityLabel={t('cafe.switchTable', {
+                      name: table.name,
+                      state: table.active ? t('cafe.takingOrders') : t('cafe.notTaking'),
+                    })}
+                    disabled={saving != null}
                     onPress={() =>
                       void act(table.id, () =>
                         client.updateCafeTable(table.id, { active: !table.active }),
                       )
                     }
-                    loading={saving === table.id}
-                    accessibilityLabel={t('cafe.switchTable', {
-                      name: table.name,
-                      state: table.active ? t('cafe.takingOrders') : t('cafe.notTaking'),
+                    hitSlop={SWITCH_SLOP}
+                    style={({ pressed }) => ({
+                      opacity: saving === table.id ? 0.5 : pressed ? 0.85 : 1,
                     })}
                     testID={`cafe-table-${table.id}-switch`}
-                  />
+                  >
+                    <Chip
+                      label={table.active ? t('cafe.takingOrders') : t('cafe.notTaking')}
+                      tone={table.active ? 'success' : 'neutral'}
+                      icon={table.active ? 'check' : 'close'}
+                    />
+                  </Pressable>
                 }
+                trailingBelow
                 testID={`cafe-table-${table.id}`}
               />
             ))}
@@ -180,6 +195,7 @@ function TableNameSheet({
 }) {
   const { tokens } = useTheme();
   const [name, setName] = useState(editing.kind === 'rename' ? editing.table.name : '');
+  const [problem, setProblem] = useState<string | undefined>();
   const clean = name.trim().replace(/\s+/g, ' ');
   return (
     <BottomSheet
@@ -193,19 +209,21 @@ function TableNameSheet({
         <FormField
           label={t('cafe.tableName')}
           value={name}
-          onChangeText={setName}
+          onChangeText={(v) => {
+            setProblem(undefined);
+            setName(v);
+          }}
           maxLength={TABLE_NAME_MAX}
           autoFocus
           helper={t('cafe.tableNameHelper')}
+          error={problem}
           testID="table-name-input"
         />
         <PrimaryButton
           label={t('cafe.save')}
-          onPress={() => onSave(clean)}
-          disabled={clean === ''}
+          onPress={() => (clean === '' ? setProblem(t('cafe.tableNameNeeded')) : onSave(clean))}
           testID="table-name-save"
         />
-        <TextButton label={t('common.cancel')} onPress={onClose} testID="table-name-cancel" />
       </View>
     </BottomSheet>
   );

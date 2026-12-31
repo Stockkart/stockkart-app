@@ -10,11 +10,13 @@ import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useServices } from '../../app/services';
 import {
   AppText,
+  BottomSheet,
   Card,
   ChoiceChips,
   Chip,
   DateSheet,
   dayLabel,
+  Icon,
   ListCard,
   ListRow,
   Notice,
@@ -92,6 +94,7 @@ export function PeriodChips({
           }
         }}
         label={t('period.label')}
+        layout="scroll"
         testID={testID}
       />
       <AppText variant="secondary" color="textSecondary" testID={`${testID}-range`}>
@@ -149,27 +152,7 @@ export function FigureCard({
             {title}
           </AppText>
         ) : null}
-        {figures.map((f) => (
-          <View key={f.key} testID={`${testID}-${f.key}`}>
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                gap: tokens.space.sm,
-              }}
-            >
-              <AppText color="textSecondary" style={{ flex: 1 }}>
-                {f.label}
-              </AppText>
-              <AppText testID={`${testID}-${f.key}-value`}>{f.value}</AppText>
-            </View>
-            {f.line ? (
-              <AppText variant="secondary" color="textMuted">
-                {f.line}
-              </AppText>
-            ) : null}
-          </View>
-        ))}
+        <FigureLines figures={figures} testID={testID} />
         {note ? (
           <AppText variant="secondary" color="textMuted">
             {note}
@@ -180,54 +163,155 @@ export function FigureCard({
   );
 }
 
-/** One report row as a card; tappable when `onPress` is given (a muted row never is). */
-export function ItemCard({
-  item,
-  onPress,
+/** Label on the left, number on the right, one per line (a totals card, a detail sheet). */
+export function FigureLines({ figures, testID }: { figures: readonly Figure[]; testID: string }) {
+  const { tokens } = useTheme();
+  return (
+    <View style={{ gap: tokens.space.sm }}>
+      {figures.map((f) => (
+        <View key={f.key} testID={`${testID}-${f.key}`}>
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              columnGap: tokens.space.md,
+            }}
+          >
+            <AppText color="textSecondary" style={{ flexShrink: 1 }}>
+              {f.label}
+            </AppText>
+            <AppText
+              align="right"
+              style={{ marginLeft: 'auto' }}
+              testID={`${testID}-${f.key}-value`}
+            >
+              {f.value}
+            </AppText>
+          </View>
+          {f.line ? (
+            <AppText variant="secondary" color="textMuted">
+              {f.line}
+            </AppText>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export interface ItemListEntry {
+  item: ReportItem;
+  /** Opens the row's own screen. A row without it opens its details sheet when it has `more`. */
+  onPress?: () => void;
+  testID: string;
+}
+
+/**
+ * Report rows grouped in one card with hairlines: the name, one detail line, the amount at the
+ * right. A row with `more` opens a sheet with the rest (how it was paid, the balance after it).
+ */
+export function ItemList({
+  entries,
   testID,
 }: {
-  item: ReportItem;
-  onPress?: () => void;
+  entries: readonly ItemListEntry[];
+  testID?: string;
+}) {
+  const [open, setOpen] = useState<ReportItem | null>(null);
+  return (
+    <>
+      <ListCard testID={testID}>
+        {entries.map(({ item, onPress, testID: rowId }, i) => {
+          const press = item.muted
+            ? undefined
+            : onPress ?? (item.more?.length ? () => setOpen(item) : undefined);
+          return (
+            <ListRow
+              key={item.key}
+              label={item.title}
+              line={[item.line, item.detail].filter(Boolean).join('\n') || undefined}
+              amount={item.value}
+              amountLine={item.valueLine}
+              trailing={
+                item.flag ? (
+                  <Chip label={item.flag} tone="warning" testID={`${rowId}-flag`} />
+                ) : undefined
+              }
+              trailingBelow
+              onPress={press}
+              last={i === entries.length - 1}
+              testID={rowId}
+            />
+          );
+        })}
+      </ListCard>
+      <BottomSheet
+        visible={open !== null}
+        title={open?.title}
+        closeLabel={t('common.done')}
+        onClose={() => setOpen(null)}
+        testID={testID ? `${testID}-sheet` : 'report-item-sheet'}
+      >
+        {open ? (
+          <View>
+            {open.line ? (
+              <AppText variant="secondary" color="textSecondary" style={{ marginBottom: 12 }}>
+                {open.line}
+              </AppText>
+            ) : null}
+            <FigureLines figures={open.more ?? []} testID="report-item-more" />
+          </View>
+        ) : null}
+      </BottomSheet>
+    </>
+  );
+}
+
+/** The active filters of a report as chips; tapping one takes it off. */
+export function ActiveFilters({
+  filters,
+  testID,
+}: {
+  filters: ReadonlyArray<{ key: string; label: string; onClear: () => void }>;
   testID: string;
 }) {
   const { tokens } = useTheme();
-  const body = (
-    <Card testID={onPress && !item.muted ? undefined : testID}>
-      <View style={{ gap: tokens.space.xs }}>
-        <View
-          style={{ flexDirection: 'row', justifyContent: 'space-between', gap: tokens.space.sm }}
-        >
-          <AppText color={item.muted ? 'textSecondary' : 'textPrimary'} style={{ flex: 1 }}>
-            {item.title}
-          </AppText>
-          {item.value ? (
-            <AppText color={item.muted ? 'textSecondary' : 'textPrimary'}>{item.value}</AppText>
-          ) : null}
-        </View>
-        {item.line ? (
-          <AppText variant="secondary" color="textSecondary">
-            {item.line}
-          </AppText>
-        ) : null}
-        {item.detail ? (
-          <AppText variant="secondary" color="textMuted">
-            {item.detail}
-          </AppText>
-        ) : null}
-        {item.flag ? <Chip label={item.flag} tone="warning" /> : null}
-      </View>
-    </Card>
-  );
-  if (!onPress || item.muted) return body;
+  if (filters.length === 0) return null;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[item.title, item.value].filter(Boolean).join(', ')}
-      onPress={onPress}
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ flexGrow: 0 }}
+      contentContainerStyle={{ flexDirection: 'row', gap: tokens.space.sm }}
       testID={testID}
     >
-      {body}
-    </Pressable>
+      {filters.map((f) => (
+        <Pressable
+          key={f.key}
+          accessibilityRole="button"
+          accessibilityLabel={t('reports.removeFilter', { filter: f.label })}
+          onPress={f.onClear}
+          hitSlop={8}
+          style={{
+            minHeight: 32,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: tokens.space.xs,
+            paddingHorizontal: tokens.space.sm + tokens.space.xs,
+            borderRadius: tokens.radius.pill,
+            backgroundColor: tokens.color.brandSoft,
+          }}
+          testID={`${testID}-${f.key}`}
+        >
+          <AppText variant="secondary" color="textPrimary">
+            {f.label}
+          </AppText>
+          <Icon name="close" size={14} color="textSecondary" />
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 }
 

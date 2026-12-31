@@ -113,10 +113,10 @@ describe('invitations', () => {
     expect(rows.map((r) => r.id)).toEqual(['p2', 'p1', 'a']);
     expect(rows[0]).toMatchObject({
       who: 'Ravi',
-      line: 'ravi@mail.com · Manager · Expires 3\u00a0Jan\u00a02027',
+      line: 'ravi@mail.com\u00a0· Manager\u00a0· Expires 3\u00a0Jan\u00a02027',
       statusLabel: 'Pending',
     });
-    expect(rows[2].line).toBe('Cashier · Joined 22\u00a0Dec\u00a02026');
+    expect(rows[2].line).toBe('Cashier\u00a0· Joined 22\u00a0Dec\u00a02026');
   });
 
   it('only invitations that can still be accepted are offered to me', () => {

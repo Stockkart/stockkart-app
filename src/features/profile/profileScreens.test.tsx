@@ -80,4 +80,17 @@ describe('Shop profile', () => {
     );
     expect(navigation.goBack).not.toHaveBeenCalled();
   });
+
+  it('edit: the state is picked from the same list as vendors and customers', async () => {
+    const client = fakeClient({ activeShop: async () => SHOP, updateActiveShop: async () => SHOP });
+    renderScreen(<EditShopProfileScreen />, { client });
+    fireEvent.click(await screen.findByTestId('profile-state-button'));
+    fireEvent.click(await screen.findByTestId('profile-state-sheet-option-Kerala'));
+    fireEvent.click(screen.getByTestId('profile-save'));
+    await waitFor(() =>
+      expect(client.updateActiveShop).toHaveBeenCalledWith(
+        expect.objectContaining({ location: expect.objectContaining({ state: 'Kerala' }) }),
+      ),
+    );
+  });
 });

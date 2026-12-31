@@ -15,17 +15,19 @@ import { isNotReachable } from '../../api/transport';
 import { useServices, useShop } from '../../app/services';
 import {
   AppText,
-  Card,
   ChoiceChips,
   DateSheet,
   dayLabel,
   EmptyState,
   FormField,
+  ListCard,
+  ListRow,
   Notice,
   OptionSheet,
   PickerField,
   PrimaryButton,
   SkeletonList,
+  useFormErrors,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
@@ -34,19 +36,19 @@ import { todayIst } from '../../lib/today';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
+import { dotJoin } from '../../lib/text';
 import { useTheme } from '../../theme';
 import { advanceOrder } from './payroll';
 import { ActionFailed, ComputerRows, LoadFailed, StaffScreen } from './staffKit';
 
 export function advanceLine(a: Advance): string {
   if (a.status === 'CANCELLED') return t('staffAdvances.cancelled');
-  return [
+  return dotJoin(
+    t('staffAdvances.given', { date: dayLabel(a.date) }),
     t('staffAdvances.cut', { amount: rupees(a.monthlyDeduction) }),
-    t('staffAdvances.recovered', { amount: rupees(a.recovered) }),
+    a.recovered > 0 ? t('staffAdvances.recovered', { amount: rupees(a.recovered) }) : null,
     a.journalPosted ? null : t('staffAdvances.notInAccounts'),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  );
 }
 
 export function StaffAdvancesScreen() {
@@ -82,30 +84,25 @@ export function StaffAdvancesScreen() {
           ) : advances.length === 0 ? (
             <EmptyState sentence={t('staffAdvances.none')} testID="advances-none" />
           ) : (
-            advances.map((a) => (
-              <Card key={a.id} testID={`advance-${a.id}`}>
-                <View style={{ flexDirection: 'row', gap: tokens.space.sm }}>
-                  <AppText variant="heading" style={{ flex: 1 }}>
-                    {a.employeeName ?? a.employeeCode ?? t('common.unnamed')}
-                  </AppText>
-                  <AppText variant="heading">{rupees(a.amount)}</AppText>
-                </View>
-                <AppText color="textSecondary">
-                  {t('staffAdvances.given', { date: dayLabel(a.date) })}
-                </AppText>
-                <AppText color="textSecondary">{advanceLine(a)}</AppText>
-                {a.status === 'ACTIVE' ? (
-                  <AppText
-                    color={a.outstanding > 0 ? 'danger' : 'success'}
-                    testID={`advance-${a.id}-owed`}
-                  >
-                    {a.outstanding > 0
+            <ListCard testID="advances-list">
+              {advances.map((a, i) => (
+                <ListRow
+                  key={a.id}
+                  label={a.employeeName ?? a.employeeCode ?? t('common.unnamed')}
+                  line={advanceLine(a)}
+                  amount={rupees(a.amount)}
+                  amountLine={
+                    a.status !== 'ACTIVE'
+                      ? undefined
+                      : a.outstanding > 0
                       ? t('staffAdvances.owed', { amount: rupees(a.outstanding) })
-                      : t('staffAdvances.repaid')}
-                  </AppText>
-                ) : null}
-              </Card>
-            ))
+                      : t('staffAdvances.repaid')
+                  }
+                  last={i === advances.length - 1}
+                  testID={`advance-${a.id}`}
+                />
+              ))}
+            </ListCard>
           )}
           <ComputerRows
             rows={[{ label: 'staffAdvances.computerRest', path: '/dashboard/hr/advances' }]}
@@ -148,10 +145,20 @@ export function StaffGiveAdvanceScreen() {
   const amountValue = parseAmount(amount);
   const cutValue = parseAmount(cut);
   const cutTooBig = amountValue != null && cutValue != null && cutValue > amountValue;
-  const ready = Boolean(employeeId && amountValue && cutValue && !cutTooBig);
+  const form = useFormErrors<'person' | 'amount' | 'cut'>();
 
   async function give() {
-    if (saving || !ready || !employeeId || !amountValue || !cutValue) return;
+    if (saving || unsure) return;
+    const ok = form.show({
+      person: employeeId ? undefined : t('staffAdvances.personNeeded'),
+      amount: amountValue ? undefined : t('staffAdvances.amountNeeded'),
+      cut: !cutValue
+        ? t('staffAdvances.cutNeeded')
+        : cutTooBig
+        ? t('staffAdvances.cutTooBig')
+        : undefined,
+    });
+    if (!ok || !employeeId || !amountValue || !cutValue) return;
     setSaving(true);
     setFailure(null);
     try {
@@ -177,6 +184,7 @@ export function StaffGiveAdvanceScreen() {
       title={t('staffAdvances.give')}
       area="advances"
       testID="give-advance"
+      scrollRef={form.scrollRef}
       footer={() => (
         <PrimaryButton
           label={
@@ -186,7 +194,7 @@ export function StaffGiveAdvanceScreen() {
           }
           onPress={() => void give()}
           loading={saving}
-          disabled={!ready || saving || unsure}
+          disabled={saving || unsure}
           testID="give-advance-save"
         />
       )}
@@ -210,37 +218,47 @@ export function StaffGiveAdvanceScreen() {
             )}
             <PickerField
               label={t('staffAdvances.person')}
-              value={person ? `${person.name} · ${person.code}` : ''}
+              value={person ? dotJoin(person.name, person.code) : ''}
               placeholder={t('staffAdvances.pickPerson')}
               onPress={() => setPicking('person')}
+              {...form.field('person')}
               testID="give-advance-person"
             />
             <FormField
               label={t('staffAdvances.amount')}
               value={amount}
-              onChangeText={setAmount}
-              keyboardType="decimal-pad"
+              onChangeText={(v) => {
+                form.clear('cut');
+                form.changing('amount', setAmount)(v);
+              }}
+              numeric="decimal"
+              prefix={t('staffAdvances.rupee')}
+              {...form.field('amount')}
               testID="give-advance-amount"
             />
             <FormField
               label={t('staffAdvances.monthlyCut')}
               value={cut}
-              onChangeText={setCut}
-              keyboardType="decimal-pad"
+              onChangeText={form.changing('cut', setCut)}
+              numeric="decimal"
+              prefix={t('staffAdvances.rupee')}
               helper={t('staffAdvances.monthlyCutHelper')}
-              error={cutTooBig ? t('staffAdvances.cutTooBig') : undefined}
+              {...form.field('cut')}
               testID="give-advance-cut"
             />
-            <AppText variant="secondary" color="textSecondary">
-              {t('staffAdvances.paidBy')}
-            </AppText>
-            <ChoiceChips
-              choices={PAID_BY}
-              value={paidBy}
-              onChange={setPaidBy}
-              label={t('staffAdvances.paidBy')}
-              testID="give-advance-paid-by"
-            />
+            <View style={{ gap: tokens.space.xs, marginBottom: tokens.space.md }}>
+              <AppText variant="secondary" color="textSecondary">
+                {t('staffAdvances.paidBy')}
+              </AppText>
+              <ChoiceChips
+                choices={PAID_BY}
+                value={paidBy}
+                onChange={setPaidBy}
+                label={t('staffAdvances.paidBy')}
+                layout="fill"
+                testID="give-advance-paid-by"
+              />
+            </View>
             <PickerField
               label={t('staffAdvances.date')}
               value={dayLabel(date)}
@@ -262,10 +280,11 @@ export function StaffGiveAdvanceScreen() {
               options={people.map((p) => ({
                 value: p.id,
                 label: p.name,
-                line: [p.code, p.designation].filter(Boolean).join(' · '),
+                line: dotJoin(p.code, p.designation),
               }))}
               value={employeeId}
               onPick={(id) => {
+                form.clear('person');
                 setEmployeeId(id);
                 setPicking(null);
               }}

@@ -27,24 +27,27 @@ import {
   AppText,
   BottomSheet,
   Card,
+  Chip,
   type Choice,
   ChoiceChips,
   ConfirmSheet,
   ListCard,
   ListRow,
-  MORE_ACTIONS_ICON,
+  moreAction,
   Notice,
   PrimaryButton,
   QuantityStepper,
   Screen,
   SecondaryButton,
   SkeletonList,
+  SummaryBar,
   TextButton,
 } from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { isUnauthorizedDownload } from '../../lib/invoiceFiles';
 import { rupees } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import type { CafeTableRef, RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { actionRefused } from '../../theme/haptics';
@@ -330,26 +333,33 @@ function OrderBody({
   // this guest has no bill, its dishes must reach the kitchen first or they would split the guest.
   const addBlocked = table != null && !current && phoneOrders.length > 0;
 
+  const canAdd = !addBlocked && !(current != null && !billOpen(current));
+  const plates = lines.reduce((n, l) => n + Math.max(0, l.quantity), 0);
+
   return (
     <Screen
       title={title}
       onBack={() => navigation.goBack()}
       backTestID="order-back"
-      action={{
-        icon: MORE_ACTIONS_ICON,
-        label: t('cafe.more'),
-        onPress: () => setMore(true),
-        testID: 'order-more-open',
-      }}
+      action={moreAction(() => setMore(true), 'order-more-open')}
       testID="order"
       footer={
-        <View style={{ gap: tokens.space.sm }}>
+        <SummaryBar
+          text={
+            lines.length > 0
+              ? dotJoin(t('sell.total'), t('cafe.items', { count: plates }))
+              : t('cafe.orderNothingYet')
+          }
+          amount={lines.length > 0 ? rupees(current?.grandTotal) : undefined}
+          testID="order-summary"
+        >
           {billKey === COUNTER && (action.kind === 'send' || action.kind === 'cancel') ? (
             <ChoiceChips
               choices={ORDER_TYPES}
               value={orderType}
               onChange={(v) => !parked && setOrderType(v)}
               label={t('cafe.orderType')}
+              layout="fill"
               testID="order-type"
             />
           ) : null}
@@ -365,24 +375,7 @@ function OrderBody({
             }
             testID="order-main"
           />
-          {action.kind !== 'add' ? (
-            <SecondaryButton
-              label={t('cafe.addItems')}
-              icon="plus"
-              onPress={openMenu}
-              disabled={addBlocked || (current != null && !billOpen(current))}
-              testID="order-add"
-            />
-          ) : null}
-          {action.kind !== 'served' && cooking.length > 0 ? (
-            <TextButton
-              label={t('cafe.servedCount', { count: cooking.length })}
-              onPress={() => void run('served', served)}
-              loading={busy === 'served'}
-              testID="order-served"
-            />
-          ) : null}
-        </View>
+        </SummaryBar>
       }
     >
       <ScrollView
@@ -473,12 +466,28 @@ function OrderBody({
                 />
               ))}
             </Card>
+            {action.kind !== 'add' ? (
+              <SecondaryButton
+                label={t('cafe.addItems')}
+                icon="plus"
+                onPress={openMenu}
+                disabled={!canAdd}
+                testID="order-add"
+              />
+            ) : null}
+            {action.kind !== 'served' && cooking.length > 0 ? (
+              <TextButton
+                label={t('cafe.servedCount', { count: cooking.length })}
+                onPress={() => void run('served', served)}
+                loading={busy === 'served'}
+                testID="order-served"
+              />
+            ) : null}
             <Card testID="order-totals">
               <TotalRow label={t('sell.gst')} value={rupees(current?.taxTotal)} />
               {current?.prepaidAmount != null ? (
                 <TotalRow label={t('cafe.paidFromPhone')} value={rupees(current.prepaidAmount)} />
               ) : null}
-              <TotalRow label={t('sell.total')} value={rupees(current?.grandTotal)} strong />
             </Card>
           </>
         )}
@@ -593,6 +602,17 @@ function OrderBody({
         testID="order-more"
       >
         <ListCard>
+          {action.kind !== 'add' && canAdd ? (
+            <ListRow
+              icon="plus"
+              label={t('cafe.addItems')}
+              onPress={() => {
+                setMore(false);
+                openMenu();
+              }}
+              testID="order-more-add"
+            />
+          ) : null}
           {current && current.status === 'CREATED' ? (
             <ListRow
               icon="person"
@@ -669,12 +689,10 @@ function OrderBody({
                 key={ticket.kotId}
                 icon="share"
                 label={ticketWords([ticket])}
-                line={[
+                line={dotJoin(
                   ticket.kind === 'CANCEL' ? t('cafe.cancelTicket') : null,
                   istTime(ticket.createdAt),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                )}
                 onPress={() => void shareTickets([ticket])}
                 last={i === all.length - 1}
                 testID={`order-ticket-${ticket.kotId}`}
@@ -724,9 +742,7 @@ function kitchenWords(line: CartLine): string | null {
     case 'none':
       return null;
     case 'unsent':
-      return k.sent > 0
-        ? t('cafe.lineSentAndMore', { sent: k.sent, count: k.count })
-        : t('cafe.lineNotSent');
+      return k.sent > 0 ? t('cafe.lineSentAndMore', { count: k.count }) : t('cafe.lineNotSent');
     case 'sent':
       return t('cafe.lineSent', { count: k.count });
     case 'cancel':
@@ -754,7 +770,8 @@ function OrderLine({
   return (
     <View
       style={{
-        padding: tokens.space.md,
+        paddingHorizontal: tokens.space.md,
+        paddingVertical: tokens.space.sm + tokens.space.xs,
         gap: tokens.space.xs,
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: tokens.color.borderDefault,
@@ -775,14 +792,32 @@ function OrderLine({
           {t('cafe.note', { note: line.note })}
         </AppText>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <AppText
-          variant="secondary"
-          color={k.kind === 'unsent' || k.kind === 'cancel' ? 'warning' : 'textSecondary'}
-          testID={`order-line-${index}-kitchen`}
-        >
-          {kitchen ?? t('sell.each', { price: rupees(line.priceToRetail) })}
-        </AppText>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: tokens.space.sm,
+        }}
+      >
+        <View style={{ flexShrink: 1 }}>
+          {kitchen ? (
+            <Chip
+              label={kitchen}
+              tone={k.kind === 'unsent' || k.kind === 'cancel' ? 'warning' : 'neutral'}
+              icon={k.kind === 'sent' ? 'kitchen' : undefined}
+              testID={`order-line-${index}-kitchen`}
+            />
+          ) : (
+            <AppText
+              variant="secondary"
+              color="textSecondary"
+              testID={`order-line-${index}-kitchen`}
+            >
+              {t('sell.each', { price: rupees(line.priceToRetail) })}
+            </AppText>
+          )}
+        </View>
         <QuantityStepper
           quantity={line.quantity}
           onMinus={onMinus}
@@ -857,13 +892,11 @@ function PhoneOrderCard({
           })}
         </AppText>
         <AppText variant="secondary" color="textSecondary">
-          {[
+          {dotJoin(
             t('cafe.items', { count: plateCount(order) }),
             rupees(order.amount),
             phoneStatusWords(order),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          )}
         </AppText>
         {order.lines.map((line, i) => (
           <AppText key={`${line.sellableRef}:${i}`} variant="secondary" color="textSecondary">
@@ -872,7 +905,7 @@ function PhoneOrderCard({
         ))}
         <View style={{ gap: tokens.space.xs, paddingTop: tokens.space.sm }}>
           {button ? (
-            <SecondaryButton
+            <PrimaryButton
               label={button}
               onPress={onAction}
               loading={busy}

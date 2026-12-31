@@ -10,16 +10,17 @@
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Pressable, Share } from 'react-native';
 
 import { useServices, useShop } from '../../app/services';
 import { useShopData } from '../../app/shopData';
 import {
   AppText,
   Card,
-  Chip,
   ChoiceChips,
   EmptyState,
+  ListCard,
+  ListRow,
   Notice,
   PrimaryButton,
   RefreshScroll,
@@ -32,7 +33,6 @@ import { errorText } from '../../lib/errors';
 import { count, rupees } from '../../lib/money';
 import { useLoad, type UseLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
-import { useTheme } from '../../theme';
 import { canManagePlan } from '../plan/planView';
 import { referredByLine, rewardRows, shareMessage, walletRows } from './referralView';
 
@@ -62,7 +62,6 @@ export function ReferralsScreen() {
   const { client, webUrl } = useServices();
   const shop = useShop();
   const shopData = useShopData();
-  const { tokens } = useTheme();
   const access = shopData.state.status === 'ready' ? shopData.state.data.access : null;
   // Wait for the access answer (or its failure, e.g. an expired plan) before calling.
   const decided = shopData.state.status !== 'loading';
@@ -121,13 +120,14 @@ export function ReferralsScreen() {
       backTestID="referrals-back"
       testID="referrals"
       footer={
-        <PrimaryButton
-          label={t('referrals.share')}
-          icon="share"
-          disabled={!code}
-          onPress={share}
-          testID="referrals-share"
-        />
+        code ? (
+          <PrimaryButton
+            label={t('referrals.share')}
+            icon="share"
+            onPress={share}
+            testID="referrals-share"
+          />
+        ) : undefined
       }
     >
       <RefreshScroll
@@ -206,6 +206,7 @@ export function ReferralsScreen() {
           value={tab}
           onChange={setTab}
           label={t('referrals.title')}
+          layout="fill"
           testID="referrals-tabs"
         />
         {tab === 'rewards' ? <PartError load={rewards} testID="referrals-rewards-error" /> : null}
@@ -219,29 +220,31 @@ export function ReferralsScreen() {
             testID="referrals-empty"
           />
         ) : (
-          list.map((row) => (
-            <Card
-              key={'id' in row ? row.id : row.key}
-              testID={`referrals-row-${'id' in row ? row.id : row.key}`}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.sm }}>
-                <AppText style={{ flex: 1 }}>{'shop' in row ? row.shop : row.label}</AppText>
-                {'shop' in row ? (
-                  <AppText>{row.amount}</AppText>
-                ) : (
-                  <AppText color={row.tone === 'neutral' ? 'textPrimary' : row.tone}>
-                    {row.change}
-                  </AppText>
-                )}
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.sm }}>
-                <AppText variant="secondary" color="textSecondary" style={{ flex: 1 }}>
-                  {row.line}
-                </AppText>
-                {'shop' in row ? <Chip label={row.status} tone={row.tone} /> : null}
-              </View>
-            </Card>
-          ))
+          <ListCard testID="referrals-rows">
+            {list.map((row, i) =>
+              'shop' in row ? (
+                <ListRow
+                  key={row.id}
+                  label={row.shop}
+                  line={row.line}
+                  amount={row.amount}
+                  amountLine={row.status}
+                  last={i === list.length - 1}
+                  testID={`referrals-row-${row.id}`}
+                />
+              ) : (
+                <ListRow
+                  key={row.key}
+                  label={row.label}
+                  line={row.line}
+                  amount={row.change}
+                  amountTone={row.tone === 'neutral' ? 'default' : row.tone}
+                  last={i === list.length - 1}
+                  testID={`referrals-row-${row.key}`}
+                />
+              ),
+            )}
+          </ListCard>
         )}
       </RefreshScroll>
     </Screen>

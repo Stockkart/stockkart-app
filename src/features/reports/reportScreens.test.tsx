@@ -224,7 +224,23 @@ describe('MIS', () => {
       'vendor',
       expect.objectContaining({ page: 0, txnTypes: undefined, q: '' }),
     );
+    // The type and the search live in the Filters sheet; the active ones show as chips.
+    expect(screen.queryByTestId('money-active')).toBeNull();
+    fireEvent.click(screen.getByTestId('money-filter'));
     fireEvent.click(screen.getByTestId('money-types-PAYMENT'));
+    fireEvent.change(screen.getByTestId('money-search'), { target: { value: ' gt/26 ' } });
+    fireEvent.click(screen.getByTestId('money-filters-apply'));
+    await waitFor(() =>
+      expect(client.misMoney).toHaveBeenLastCalledWith(
+        'vendor',
+        expect.objectContaining({ txnTypes: ['PAYMENT'], q: 'gt/26' }),
+      ),
+    );
+    expect(screen.getByTestId('money-active-type').textContent).toBe('Payments');
+    // A row is one line and the amount; the split and the balance open in a sheet.
+    fireEvent.click(screen.getByTestId('money-row-0'));
+    expect(screen.getByTestId('report-item-more-balance')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('money-active-search'));
     await waitFor(() =>
       expect(client.misMoney).toHaveBeenLastCalledWith(
         'vendor',
@@ -365,8 +381,9 @@ describe('books', () => {
       accountingJournals: async () => JOURNALS,
     });
     const { services } = renderScreen(<BooksScreen />, { client });
-    expect((await screen.findByTestId('books-balance-1100')).textContent).toBe(
-      '₹\u00a03,009.00 Dr',
+    // Plain money on the overview: no Dr / Cr.
+    expect((await screen.findByTestId('books-account-1100-amount')).textContent).toBe(
+      '₹\u00a03,009.00',
     );
     expect(client.accountingJournals).toHaveBeenCalledWith({ page: 0, size: 10 });
     fireEvent.click(screen.getByTestId('books-entry-j1'));
@@ -462,7 +479,7 @@ describe('books', () => {
     };
     renderScreen(<AccountLedgerScreen />, { client });
     expect((await screen.findByTestId('account-ledger-row-l1')).textContent).toContain(
-      'Balance after: ₹\u00a03,009.00',
+      'Balance ₹\u00a03,009.00',
     );
     expect(client.accountingLedger).toHaveBeenCalledWith(
       'cash',

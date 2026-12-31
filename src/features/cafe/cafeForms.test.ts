@@ -8,6 +8,7 @@ import {
   requestIdAfter,
   shownStock,
   unitLabel,
+  unitName,
   wasteAmount,
   wholeNumber,
 } from './cafeForms';
@@ -86,5 +87,18 @@ describe('phone order payment', () => {
     });
     // More UPI than due is kept by the server (shown as money to return), so it is allowed.
     expect('request' in paymentRequest({ mode: 'UPI', amount: '300', handed: '' }, 280)).toBe(true);
+  });
+});
+
+describe('unit names', () => {
+  it('reads GST unit codes as everyday words', () => {
+    expect(unitLabel('UNT')).toBe('units');
+    expect(unitName('GMS')).toBe('grams');
+    expect(unitName('MLT')).toBe('millilitres');
+    expect(unitName('PCS')).toBe('pieces');
+    expect(unitName('UNT')).toBe('units');
+    expect(unitName('KGS')).toBe('kilograms');
+    expect(unitName(null)).toBe('units');
+    expect(unitName('Bottle')).toBe('bottle');
   });
 });

@@ -21,7 +21,7 @@ import { accountGroups, balanceText, ledgerItem } from './booksView';
 import { MoreButton } from './MoneyReportScreen';
 import {
   defaultPeriod,
-  ItemCard,
+  ItemList,
   PeriodChips,
   ReportProblem,
   ReportScroll,
@@ -55,33 +55,38 @@ export function LedgerScreen() {
         ) : groups.length === 0 ? (
           <EmptyState sentence={t('books.noAccounts')} testID="ledger-none" />
         ) : (
-          groups.map((group) => (
-            <View key={group.type} style={{ gap: tokens.space.sm }}>
-              <AppText variant="secondary" color="textSecondary">
-                {group.label}
-              </AppText>
-              <ListCard>
-                {group.rows.map((row, i) => (
-                  <ListRow
-                    key={row.accountId}
-                    label={row.accountName}
-                    line={row.accountCode}
-                    trailing={<AppText>{balanceText(row)}</AppText>}
-                    onPress={() =>
-                      navigation.navigate('AccountLedger', {
-                        accountId: row.accountId,
-                        name: row.accountName,
-                        code: row.accountCode,
-                        balance: balanceText(row),
-                      })
-                    }
-                    last={i === group.rows.length - 1}
-                    testID={`ledger-account-${row.accountCode}`}
-                  />
-                ))}
-              </ListCard>
-            </View>
-          ))
+          [
+            <AppText key="legend" variant="secondary" color="textMuted" testID="ledger-legend">
+              {t('books.drCrLegend')}
+            </AppText>,
+          ].concat(
+            groups.map((group) => (
+              <View key={group.type} style={{ gap: tokens.space.sm }}>
+                <AppText variant="secondary" color="textSecondary">
+                  {group.label}
+                </AppText>
+                <ListCard>
+                  {group.rows.map((row, i) => (
+                    <ListRow
+                      key={row.accountId}
+                      label={row.accountName}
+                      amount={balanceText(row)}
+                      onPress={() =>
+                        navigation.navigate('AccountLedger', {
+                          accountId: row.accountId,
+                          name: row.accountName,
+                          code: row.accountCode,
+                          balance: balanceText(row),
+                        })
+                      }
+                      last={i === group.rows.length - 1}
+                      testID={`ledger-account-${row.accountCode}`}
+                    />
+                  ))}
+                </ListCard>
+              </View>
+            )),
+          )
         )}
       </ReportScroll>
     </Screen>
@@ -94,7 +99,7 @@ const totalOf = (p: LedgerPage) => p.totalItems ?? 0;
 export function AccountLedgerScreen() {
   const navigation = useNavigation<RootNavigation>();
   const route = useRoute<RouteProp<RootParams, 'AccountLedger'>>();
-  const { accountId, name, code, balance } = route.params;
+  const { accountId, name, balance } = route.params;
   const { client } = useServices();
   const { tokens } = useTheme();
   const [period, setPeriod] = useState<Period>(defaultPeriod);
@@ -118,7 +123,7 @@ export function AccountLedgerScreen() {
           <Card testID="account-ledger-balance">
             <View style={{ gap: tokens.space.xs }}>
               <AppText variant="secondary" color="textSecondary">
-                {t('books.balanceNow', { code })}
+                {t('books.balanceNow')}
               </AppText>
               <AppText variant="heading">{balance}</AppText>
             </View>
@@ -140,14 +145,14 @@ export function AccountLedgerScreen() {
           <EmptyState sentence={t('books.noRows')} testID="account-ledger-none" />
         ) : (
           <>
-            {paged.rows.map((row) => (
-              <ItemCard
-                key={row.id}
-                item={ledgerItem(row)}
-                onPress={() => navigation.navigate('JournalEntry', { id: row.journalEntryId })}
-                testID={`account-ledger-row-${row.id}`}
-              />
-            ))}
+            <ItemList
+              entries={paged.rows.map((row) => ({
+                item: ledgerItem(row),
+                onPress: () => navigation.navigate('JournalEntry', { id: row.journalEntryId }),
+                testID: `account-ledger-row-${row.id}`,
+              }))}
+              testID="account-ledger-rows"
+            />
             <MoreButton paged={paged} testID="account-ledger-more" />
           </>
         )}

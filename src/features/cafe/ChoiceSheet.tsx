@@ -9,7 +9,8 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import type { ExtraGroup, MenuItem } from '../../api/cafeContracts';
-import { AppText, BottomSheet, Icon, PrimaryButton, TextButton } from '../../components';
+import { AppText, BottomSheet, Icon, PrimaryButton } from '../../components';
+import { dotJoin } from '../../lib/text';
 import { t } from '../../i18n';
 import { rupees } from '../../lib/money';
 import { useTheme } from '../../theme';
@@ -37,6 +38,7 @@ export function ChoiceSheet({ dish, groups, onAdd, onClose }: ChoiceSheetProps) 
   const [choices, setChoices] = useState(() => emptyChoices(dish));
   const own = dishGroups(dish, groups);
   const ready = canAdd(dish, own, choices);
+  const [tried, setTried] = useState(false);
   const rates = dish.rates ?? [];
 
   return (
@@ -69,13 +71,11 @@ export function ChoiceSheet({ dish, groups, onAdd, onClose }: ChoiceSheetProps) 
         {own.map((group) => (
           <View key={group.id} style={{ gap: tokens.space.xs }}>
             <AppText variant="secondary" color="textSecondary">
-              {[
+              {dotJoin(
                 group.name,
                 isSingle(group) ? t('cafe.chooseOne') : t('cafe.upTo', { count: group.max }),
                 needed(group) > 0 ? t('cafe.required') : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              )}
             </AppText>
             {group.options.map((option) => {
               const available = optionAvailable(option);
@@ -99,13 +99,23 @@ export function ChoiceSheet({ dish, groups, onAdd, onClose }: ChoiceSheetProps) 
         ))}
       </ScrollView>
       <View style={{ gap: tokens.space.sm, paddingTop: tokens.space.md }}>
+        {tried && !ready ? (
+          <AppText
+            variant="secondary"
+            color="danger"
+            accessibilityLiveRegion="polite"
+            testID="choice-problem"
+          >
+            {rates.length > 0 && !choices.portionId
+              ? t('cafe.choosePortionFirst')
+              : t('cafe.chooseRequiredFirst')}
+          </AppText>
+        ) : null}
         <PrimaryButton
           label={t('cafe.addPrice', { price: rupees(choicePrice(dish, own, choices)) })}
-          onPress={() => onAdd(choiceRef(dish, choices))}
-          disabled={!ready}
+          onPress={() => (ready ? onAdd(choiceRef(dish, choices)) : setTried(true))}
           testID="choice-add"
         />
-        <TextButton label={t('common.cancel')} onPress={onClose} testID="choice-cancel" />
       </View>
     </BottomSheet>
   );

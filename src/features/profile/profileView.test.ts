@@ -8,6 +8,7 @@ import {
   pinInput,
   profileErrors,
   shopKindLine,
+  stateOptions,
   updateRequest,
 } from './profileView';
 
@@ -68,5 +69,15 @@ describe('shop profile', () => {
       updateRequest(formOf({ ...SHOP, location: null }), { ...SHOP, location: null }).location
         ?.country,
     ).toBe('IND');
+  });
+});
+
+describe('state picker', () => {
+  it('lists the states by name and keeps a state saved in other words', () => {
+    const plain = stateOptions('Karnataka');
+    expect(plain.some((o) => o.value === 'Karnataka')).toBe(true);
+    expect(plain[0].value).not.toBe('Karnataka');
+    expect(stateOptions('KA')[0]).toEqual({ value: 'KA', label: 'KA' });
+    expect(stateOptions('').length).toBe(stateOptions('karnataka').length);
   });
 });

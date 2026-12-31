@@ -7,6 +7,7 @@
  */
 import type { ShopDetail, ShopLocation, UpdateShopRequest } from '../../api/contracts';
 import { t, type StringId } from '../../i18n';
+import { GST_STATES } from '../../lib/gstStates';
 import { instantLabel } from '../../lib/instant';
 
 /** The address as one line: "12 Main Rd, Near bus stand, Delhi, Delhi 110001". */
@@ -123,4 +124,16 @@ export function updateRequest(form: ProfileForm, shop: ShopDetail): UpdateShopRe
       country: shop.location?.country?.trim() || 'IND',
     },
   };
+}
+
+/**
+ * The state picker's options: the same list the vendor and customer forms use (by name, since the
+ * shop stores the state's name). A state already saved in other words stays first, so opening the
+ * form never changes it.
+ */
+export function stateOptions(current: string): Array<{ value: string; label: string }> {
+  const names = GST_STATES.map((s) => s.name);
+  const saved = current.trim();
+  const known = names.some((n) => n.toLowerCase() === saved.toLowerCase());
+  return [...(saved && !known ? [saved] : []), ...names].map((n) => ({ value: n, label: n }));
 }

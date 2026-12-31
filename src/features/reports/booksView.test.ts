@@ -8,6 +8,7 @@ import {
   keyBalances,
   ledgerItem,
   lineAmount,
+  plainBalance,
   sourceLabel,
 } from './booksView';
 
@@ -64,13 +65,24 @@ describe('booksView', () => {
   it('the overview finds its five accounts by code', () => {
     const keys = keyBalances(TB);
     expect(keys.map((k) => [k.code, k.text])).toEqual([
-      ['1100', '₹\u00a03,009.00 Dr'],
+      ['1100', '₹\u00a03,009.00'],
       ['1110', '₹\u00a00.00'],
       ['1300', '₹\u00a00.00'],
       ['1200', '₹\u00a00.00'],
       ['2100', '₹\u00a00.00'],
     ]);
+    expect(keys[0].ledgerText).toBe('₹\u00a03,009.00 Dr');
     expect(keys[1].row).toBeNull();
+  });
+
+  it('a key balance reads as plain money: no Dr / Cr, a minus on the unusual side', () => {
+    const asset = { accountType: 'ASSET' as const, debitBalance: 0, creditBalance: 0 };
+    const owed = { accountType: 'LIABILITY' as const, debitBalance: 0, creditBalance: 0 };
+    expect(plainBalance({ ...asset, debitBalance: 105 })).toBe('₹\u00a0105.00');
+    expect(plainBalance({ ...asset, creditBalance: 4572.52 })).toBe('−₹\u00a04,572.52');
+    expect(plainBalance({ ...owed, creditBalance: 20222.94 })).toBe('₹\u00a020,222.94');
+    expect(plainBalance({ ...owed, debitBalance: 10 })).toBe('−₹\u00a010.00');
+    expect(plainBalance(asset)).toBe('₹\u00a00.00');
   });
 
   it('groups accounts by type: balances for the trial balance, activity for the ledger', () => {
@@ -107,7 +119,7 @@ describe('booksView', () => {
       }),
     ).toMatchObject({
       title: 'Sale · INV-00039',
-      line: 'JE-000039 · Sales · 31\u00a0Dec\u00a02026',
+      line: 'Sales\u00a0· 31\u00a0Dec\u00a02026',
       value: '₹\u00a0258.00',
       flag: 'Reversed',
     });
@@ -123,6 +135,10 @@ describe('booksView', () => {
         credit: 0,
         balanceAfter: 3009,
       }),
-    ).toMatchObject({ value: '₹\u00a0139.00 Dr', detail: 'Balance after: ₹\u00a03,009.00' });
+    ).toMatchObject({
+      line: '31\u00a0Dec\u00a02026',
+      value: '₹\u00a0139.00 Dr',
+      valueLine: 'Balance ₹\u00a03,009.00',
+    });
   });
 });

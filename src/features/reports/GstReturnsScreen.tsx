@@ -126,6 +126,7 @@ export function GstReturnsScreen() {
           value={kind}
           onChange={setKind}
           label={t('gst.return')}
+          layout="fill"
           testID="gst-return"
         />
         <ChoiceChips
@@ -139,6 +140,7 @@ export function GstReturnsScreen() {
               : setPicking(true)
           }
           label={t('gst.month')}
+          layout="scroll"
           testID="gst-month"
         />
         <AppText variant="secondary" color="textSecondary" testID="gst-month-label">

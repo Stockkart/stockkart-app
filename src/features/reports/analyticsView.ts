@@ -20,6 +20,7 @@ import { shortDate } from '../products/productView';
 import { t, type StringId } from '../../i18n';
 import { count, rupees } from '../../lib/money';
 import { percent, present, type Figure, type ReportItem } from './reportView';
+import { NBSP } from '../../lib/text';
 
 export type AnalyticsKind = 'sales' | 'profit' | 'stock' | 'customers' | 'products' | 'vendors';
 
@@ -83,6 +84,9 @@ function fig(key: string, label: StringId, value: string, line?: string | null):
   return { key, label: t(label), value, ...(line ? { line } : {}) };
 }
 
+/** Joins the parts of a row's second line so it breaks only between parts. */
+const DOT = `${NBSP}· `;
+
 const STOCK_LISTS: ReadonlyArray<{ key: InventoryAnalyticsList; label: StringId }> = [
   { key: 'lowStockItems', label: 'analytics.listLow' },
   { key: 'notSellingItems', label: 'analytics.listNotSelling' },
@@ -108,7 +112,7 @@ function stockItem(list: InventoryAnalyticsList, row: InventoryAnalyticsRow): Re
   return {
     key: `${list}-${row.inventoryId}`,
     title: row.productName,
-    line: [row.companyName, left, when].filter(Boolean).join(' · '),
+    line: [row.companyName, left, when].filter(Boolean).join(DOT),
     value: row.costValue != null ? rupees(row.costValue) : undefined,
   };
 }
@@ -155,7 +159,7 @@ export async function loadAnalytics(
                 t('analytics.inBills', { count: count(p.numberOfSales) }),
               ]
                 .filter(Boolean)
-                .join(' · '),
+                .join(DOT),
               value: rupees(p.totalRevenue),
             })),
           },
@@ -189,7 +193,7 @@ export async function loadAnalytics(
                 t('analytics.sold', { count: count(p.totalQuantitySold) }),
               ]
                 .filter(Boolean)
-                .join(' · '),
+                .join(DOT),
               value: percent(p.marginPercent),
             })),
           },
@@ -245,7 +249,7 @@ export async function loadAnalytics(
                   : null,
               ]
                 .filter(Boolean)
-                .join(' · '),
+                .join(DOT),
               value: rupees(c.totalRevenue),
             })),
           },
@@ -275,7 +279,7 @@ export async function loadAnalytics(
               line: [
                 t('analytics.sold', { count: count(p.quantitySold) }),
                 t('analytics.inBills', { count: count(p.numberOfSales) }),
-              ].join(' · '),
+              ].join(DOT),
               value: rupees(p.revenue),
             })),
           },
@@ -305,7 +309,7 @@ export async function loadAnalytics(
               line: [
                 t('analytics.marginOf', { percent: percent(v.marginPercent) }),
                 t('analytics.sold', { count: count(v.totalItemsSold) }),
-              ].join(' · '),
+              ].join(DOT),
               value: rupees(v.totalRevenue),
             })),
           },

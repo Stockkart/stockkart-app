@@ -9,7 +9,16 @@ import { View } from 'react-native';
 
 import type { ShopDetail } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
-import { FormField, Notice, PrimaryButton, Screen, SkeletonList } from '../../components';
+import {
+  FieldRow,
+  FormField,
+  Notice,
+  OptionSheet,
+  PickerField,
+  PrimaryButton,
+  Screen,
+  SkeletonList,
+} from '../../components';
 import { t } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { useLoad } from '../../lib/useLoad';
@@ -19,6 +28,7 @@ import {
   formOf,
   pinInput,
   profileErrors,
+  stateOptions,
   updateRequest,
   type ProfileErrors,
   type ProfileForm,
@@ -33,6 +43,7 @@ export function EditShopProfileScreen() {
   const [form, setForm] = useState<ProfileForm | null>(null);
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [saving, setSaving] = useState(false);
+  const [pickingState, setPickingState] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const detail: ShopDetail | null = state.data;
 
@@ -126,32 +137,47 @@ export function EditShopProfileScreen() {
               onChangeText={(v) => set('secondaryAddress', v)}
               testID="profile-address2"
             />
-            <FormField
-              label={t('profile.city')}
-              value={form.city}
-              onChangeText={(v) => set('city', v)}
-              error={errors.city}
-              testID="profile-city"
-            />
-            <FormField
+            <FieldRow shares={[1.4, 1]}>
+              <FormField
+                label={t('profile.city')}
+                value={form.city}
+                onChangeText={(v) => set('city', v)}
+                error={errors.city}
+                testID="profile-city"
+              />
+              <FormField
+                label={t('profile.pin')}
+                value={form.pin}
+                onChangeText={(v) => set('pin', pinInput(v))}
+                numeric="whole"
+                maxLength={6}
+                error={errors.pin}
+                testID="profile-pin"
+              />
+            </FieldRow>
+            <PickerField
               label={t('profile.state')}
               value={form.state}
-              onChangeText={(v) => set('state', v)}
+              placeholder={t('profile.statePick')}
+              onPress={() => setPickingState(true)}
               error={errors.state}
               testID="profile-state"
-            />
-            <FormField
-              label={t('profile.pin')}
-              value={form.pin}
-              onChangeText={(v) => set('pin', pinInput(v))}
-              keyboardType="number-pad"
-              maxLength={6}
-              error={errors.pin}
-              testID="profile-pin"
             />
           </>
         )}
       </View>
+      <OptionSheet
+        visible={pickingState}
+        title={t('profile.state')}
+        options={stateOptions(form?.state ?? '')}
+        value={form?.state ?? null}
+        onPick={(name) => {
+          set('state', name);
+          setPickingState(false);
+        }}
+        onCancel={() => setPickingState(false)}
+        testID="profile-state-sheet"
+      />
     </Screen>
   );
 }

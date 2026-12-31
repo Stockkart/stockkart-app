@@ -13,7 +13,6 @@ import {
   ChoiceChips,
   FormField,
   PrimaryButton,
-  TextButton,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
@@ -52,7 +51,16 @@ export function ReasonSheet({
       setText('');
     }
   }, [visible]);
-  const ready = reason !== null && (reason !== 'OTHER' || text.trim().length > 0);
+  const [problem, setProblem] = useState<'reason' | 'text' | null>(null);
+  useEffect(() => {
+    if (visible) setProblem(null);
+  }, [visible]);
+
+  function use() {
+    if (reason === null) setProblem('reason');
+    else if (reason === 'OTHER' && !text.trim()) setProblem('text');
+    else onDone({ reason, reasonText: reason === 'OTHER' ? text.trim() : null });
+  }
   return (
     <BottomSheet
       visible={visible}
@@ -66,28 +74,37 @@ export function ReasonSheet({
         <ChoiceChips
           choices={REASONS}
           value={reason}
-          onChange={setReason}
+          onChange={(value) => {
+            setProblem(null);
+            setReason(value);
+          }}
           label={t('staffReason.title')}
           testID={`${testID}-chips`}
         />
+        {problem === 'reason' ? (
+          <AppText
+            variant="secondary"
+            color="danger"
+            accessibilityLiveRegion="polite"
+            testID={`${testID}-problem`}
+          >
+            {t('staffReason.pick')}
+          </AppText>
+        ) : null}
         {reason === 'OTHER' ? (
           <FormField
             label={t('staffReason.otherText')}
             value={text}
-            onChangeText={setText}
+            onChangeText={(value) => {
+              setProblem(null);
+              setText(value);
+            }}
             maxLength={200}
+            error={problem === 'text' ? t('staffReason.otherNeeded') : undefined}
             testID={`${testID}-text`}
           />
         ) : null}
-        <PrimaryButton
-          label={t('staffReason.use')}
-          disabled={!ready}
-          onPress={() =>
-            reason && onDone({ reason, reasonText: reason === 'OTHER' ? text.trim() : null })
-          }
-          testID={`${testID}-done`}
-        />
-        <TextButton label={t('common.cancel')} onPress={onCancel} testID={`${testID}-cancel`} />
+        <PrimaryButton label={t('staffReason.use')} onPress={use} testID={`${testID}-done`} />
       </View>
     </BottomSheet>
   );

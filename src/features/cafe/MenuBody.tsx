@@ -1,6 +1,7 @@
 /**
- * The cafe menu to add from: section chips, food-type chips (only when the menu uses two or more),
- * a name filter, and dishes as tiles two to a row. A plain dish goes on the bill with one tap; a
+ * The cafe menu to add from: a name filter with the food-type filter beside it (a sheet, only when
+ * the menu uses two or more types; the chosen type shows on the button), one sideways row of
+ * section chips, and dishes as tiles two to a row, equal in height. A plain dish goes on the bill with one tap; a
  * dish with portions or extras opens the choice sheet. A tile shows how many are on the bill. The
  * bottom button shows the server's bill total and opens the order.
  *
@@ -16,6 +17,7 @@ import type { FoodType, MenuItem, SellCatalog } from '../../api/cafeContracts';
 import { useBill, useServices } from '../../app/services';
 import {
   AppText,
+  BottomSheet,
   ChoiceChips,
   EmptyState,
   Icon,
@@ -213,38 +215,94 @@ function MenuFilters({
     ...(catalog.directStock.length > 0 ? [{ value: STOCK_SECTION, label: t('cafe.stock') }] : []),
   ];
   const types = foodTypes(catalog);
+  const { tokens } = useTheme();
+  const [filtering, setFiltering] = useState(false);
   const foods: Choice<FoodType | typeof ALL>[] = [
     { value: ALL, label: t('cafe.anyFood') },
     ...types.map((f) => ({ value: f, label: foodLabel(f) })),
   ];
+  const canFilter = types.length >= 2 && section !== STOCK_SECTION;
+  const active = canFilter && food !== ALL ? food : null;
   return (
     <>
-      <SearchField
-        value={query}
-        onChangeText={onQuery}
-        placeholder={t('cafe.searchDish')}
-        label={t('cafe.searchDish')}
-        clearLabel={t('common.clear')}
-        testID={`${testID}-search`}
-      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.sm }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <SearchField
+            value={query}
+            onChangeText={onQuery}
+            placeholder={t('cafe.searchDish')}
+            label={t('cafe.searchDish')}
+            clearLabel={t('common.clear')}
+            testID={`${testID}-search`}
+          />
+        </View>
+        {canFilter ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              active ? t('cafe.filterShowing', { food: foodLabel(active) }) : t('cafe.filters')
+            }
+            onPress={() => setFiltering(true)}
+            style={({ pressed }) => ({
+              minHeight: FILTER_BUTTON,
+              minWidth: FILTER_BUTTON,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: tokens.space.xs,
+              paddingHorizontal: tokens.space.sm + tokens.space.xs,
+              borderRadius: tokens.radius.pill,
+              borderWidth: 1,
+              borderColor: active ? tokens.color.brand : tokens.color.borderStrong,
+              backgroundColor: active ? tokens.color.brandSoft : tokens.color.bgElevated,
+              opacity: pressed ? 0.85 : 1,
+            })}
+            testID={`${testID}-filter`}
+          >
+            {active ? (
+              <>
+                <Icon name="foodMark" size={MARK} color={FOOD_COLOR[active]} />
+                <AppText testID={`${testID}-filter-active`}>{foodLabel(active)}</AppText>
+              </>
+            ) : (
+              <Icon name="filter" size={FILTER_ICON} color="textPrimary" />
+            )}
+          </Pressable>
+        ) : null}
+      </View>
       {sections.length > 2 ? (
         <ChoiceChips
           choices={sections}
           value={section}
           onChange={onSection}
           label={t('cafe.sections')}
+          layout="scroll"
           testID={`${testID}-sections`}
         />
       ) : null}
-      {types.length >= 2 && section !== STOCK_SECTION ? (
-        <ChoiceChips
-          choices={foods}
-          value={food}
-          onChange={onFood}
-          label={t('cafe.foodType')}
-          testID={`${testID}-food`}
-        />
-      ) : null}
+      <BottomSheet
+        visible={filtering}
+        title={t('cafe.filters')}
+        closeLabel={t('common.done')}
+        onClose={() => setFiltering(false)}
+        testID={`${testID}-filters`}
+      >
+        <View style={{ gap: tokens.space.sm }}>
+          <AppText variant="secondary" color="textSecondary">
+            {t('cafe.foodType')}
+          </AppText>
+          <ChoiceChips
+            choices={foods}
+            value={food}
+            onChange={(v) => {
+              onFood(v);
+              setFiltering(false);
+            }}
+            label={t('cafe.foodType')}
+            testID={`${testID}-food`}
+          />
+        </View>
+      </BottomSheet>
     </>
   );
 }
@@ -269,7 +327,10 @@ function TileGrid({
   return (
     <View style={{ gap: tokens.space.sm }} testID={`${testID}-tiles`}>
       {rows.map((row) => (
-        <View key={row[0].key} style={{ flexDirection: 'row', gap: tokens.space.sm }}>
+        <View
+          key={row[0].key}
+          style={{ flexDirection: 'row', alignItems: 'stretch', gap: tokens.space.sm }}
+        >
           {row.map((tile) => (
             <DishTile
               key={tile.key}
@@ -286,7 +347,10 @@ function TileGrid({
 }
 
 const MARK = 14;
-const BADGE = 28;
+const BADGE = 24;
+/** The filter button beside the search box: as tall as the box. */
+const FILTER_BUTTON = 48;
+const FILTER_ICON = 20;
 
 function DishTile({ tile, count, onPress }: { tile: Tile; count: number; onPress: () => void }) {
   const { tokens } = useTheme();
@@ -309,13 +373,15 @@ function DishTile({ tile, count, onPress }: { tile: Tile; count: number; onPress
       onPress={onPress}
       style={({ pressed }) => ({
         flex: 1,
+        minWidth: 0,
         minHeight: 96,
         padding: tokens.space.md,
-        gap: tokens.space.xs,
+        gap: tokens.space.sm,
+        justifyContent: 'space-between',
         borderRadius: tokens.radius.card,
         borderWidth: 1,
         borderColor: count > 0 ? tokens.color.brand : tokens.color.borderDefault,
-        backgroundColor: tokens.color.bgElevated,
+        backgroundColor: count > 0 ? tokens.color.brandSoft : tokens.color.bgElevated,
         opacity: pressed ? 0.85 : 1,
       })}
       testID={`dish-${id}`}
@@ -327,6 +393,19 @@ function DishTile({ tile, count, onPress }: { tile: Tile; count: number; onPress
           </View>
         ) : null}
         <AppText style={{ flex: 1 }}>{name}</AppText>
+      </View>
+      <View
+        style={{
+          minHeight: BADGE,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: tokens.space.xs,
+        }}
+      >
+        <AppText variant="secondary" color="textSecondary" style={{ flexShrink: 1 }}>
+          {price}
+        </AppText>
         {count > 0 ? (
           <View
             style={{
@@ -340,15 +419,13 @@ function DishTile({ tile, count, onPress }: { tile: Tile; count: number; onPress
             }}
             testID={`dish-${id}-count`}
           >
-            <AppText color="textInverse">{String(count)}</AppText>
+            <AppText variant="secondary" color="textInverse">
+              {String(count)}
+            </AppText>
           </View>
+        ) : choices ? (
+          <Icon name="chevron" size={18} color="textSecondary" />
         ) : null}
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <AppText variant="secondary" color="textSecondary">
-          {price}
-        </AppText>
-        {choices ? <Icon name="chevron" size={18} color="textSecondary" /> : null}
       </View>
     </Pressable>
   );

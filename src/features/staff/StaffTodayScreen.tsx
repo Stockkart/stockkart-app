@@ -1,6 +1,6 @@
 /**
  * Today (the web's Attendance page, daily register): who is in, and a mark for each person.
- * Tapping P, A or ½ saves that one row at once (`PUT /hr/attendance/days`, the row's sessions and
+ * Tapping Present, Absent or Half day saves that one row at once (`PUT /hr/attendance/days`, the row's sessions and
  * note sent back with it, since the save is absolute); the server's answer replaces the row. A
  * person who uses the Attendance app needs a reason first. The main button marks everyone still
  * not marked as Present (`POST /hr/attendance/mark-unmarked-present`, insert-only, so a retry is
@@ -11,7 +11,7 @@
  */
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import type { AttendanceRow, DailyRegister, SaveDayStatus } from '../../api/contracts';
 import { isServerRefusal } from '../../api/transport';
@@ -19,18 +19,17 @@ import { useServices, useShop } from '../../app/services';
 import {
   AppText,
   BottomSheet,
-  Card,
   ChoiceChips,
   DateSheet,
   dayLabel,
   EmptyState,
+  Icon,
   ListCard,
   ListRow,
   Notice,
   PickerField,
   PrimaryButton,
   SkeletonList,
-  TextButton,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
@@ -56,10 +55,15 @@ import {
 } from './today';
 
 const MARKS: readonly Choice<SaveDayStatus>[] = [
-  { value: 'PRESENT', label: t('staffToday.markP') },
-  { value: 'ABSENT', label: t('staffToday.markA') },
-  { value: 'HALF_DAY', label: t('staffToday.markHalf') },
+  { value: 'PRESENT', label: t('staffToday.present') },
+  { value: 'ABSENT', label: t('staffToday.absent') },
+  { value: 'HALF_DAY', label: t('staffToday.halfDay') },
 ];
+
+/** The name line of a person's row: tall enough to tap, the chevron's size, the pressed dim. */
+const ROW_HEAD = 32;
+const ROW_CHEVRON = 20;
+const PRESSED = 0.85;
 
 type Pending = { kind: 'row'; row: AttendanceRow; status: SaveDayStatus } | { kind: 'all' } | null;
 
@@ -194,6 +198,7 @@ export function StaffTodayScreen() {
                 value={filter}
                 onChange={setFilter}
                 label={t('staffToday.title')}
+                layout="scroll"
                 testID="today-filter"
               />
             ) : null}
@@ -205,31 +210,92 @@ export function StaffTodayScreen() {
                 testID="today-none"
               />
             ) : (
-              shown.map((row) => (
-                <Card key={row.employeeId} testID={`today-row-${row.employeeId}`}>
-                  <ListCard>
-                    <ListRow
-                      label={row.name || row.code}
-                      line={rowLine(row)}
-                      onPress={canMark ? () => setOpened(row) : undefined}
-                      loading={busy === row.employeeId}
-                      last
-                      testID={`today-row-${row.employeeId}-open`}
-                    />
-                  </ListCard>
-                  {canMark && canMarkRow(row, locked) ? (
-                    <View style={{ marginTop: tokens.space.sm }}>
-                      <ChoiceChips
-                        choices={MARKS}
-                        value={pickedMark(row)}
-                        onChange={(status) => tap(row, status)}
-                        label={t('staffToday.markFor', { name: row.name })}
-                        testID={`today-row-${row.employeeId}-mark`}
-                      />
+              <ListCard testID="today-rows">
+                {shown.map((row, i) => {
+                  const name = row.name || row.code;
+                  const line = rowLine(row);
+                  const head = (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        columnGap: tokens.space.sm,
+                      }}
+                    >
+                      <AppText style={{ flexGrow: 1, flexShrink: 1, flexBasis: '45%' }}>
+                        {name}
+                      </AppText>
+                      <AppText
+                        variant="secondary"
+                        color="textSecondary"
+                        align="right"
+                        style={{ flexShrink: 1, marginLeft: 'auto' }}
+                        testID={`today-row-${row.employeeId}-line`}
+                      >
+                        {line}
+                      </AppText>
+                      {busy === row.employeeId ? (
+                        <ActivityIndicator color={tokens.color.brand} />
+                      ) : canMark ? (
+                        <Icon name="chevron" size={ROW_CHEVRON} color="textSecondary" />
+                      ) : null}
                     </View>
-                  ) : null}
-                </Card>
-              ))
+                  );
+                  return (
+                    <View
+                      key={row.employeeId}
+                      style={{
+                        paddingHorizontal: tokens.space.md,
+                        paddingVertical: tokens.space.sm + tokens.space.xs,
+                        gap: tokens.space.sm,
+                        ...(i === shown.length - 1
+                          ? {}
+                          : {
+                              borderBottomWidth: 1,
+                              borderBottomColor: tokens.color.borderDefault,
+                            }),
+                      }}
+                      testID={`today-row-${row.employeeId}`}
+                    >
+                      {canMark ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={t('staffToday.openPerson', { name, line })}
+                          onPress={() => setOpened(row)}
+                          style={({ pressed }) => ({
+                            minHeight: ROW_HEAD,
+                            justifyContent: 'center',
+                            opacity: pressed ? PRESSED : 1,
+                          })}
+                          testID={`today-row-${row.employeeId}-open`}
+                        >
+                          {head}
+                        </Pressable>
+                      ) : (
+                        <View
+                          accessible
+                          accessibilityRole="text"
+                          accessibilityLabel={t('staffToday.openPerson', { name, line })}
+                          testID={`today-row-${row.employeeId}-open`}
+                        >
+                          {head}
+                        </View>
+                      )}
+                      {canMark && canMarkRow(row, locked) ? (
+                        <ChoiceChips
+                          choices={MARKS}
+                          value={pickedMark(row)}
+                          onChange={(status) => tap(row, status)}
+                          label={t('staffToday.markFor', { name: row.name })}
+                          layout="fill"
+                          testID={`today-row-${row.employeeId}-mark`}
+                        />
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </ListCard>
             )}
             <ComputerRows
               rows={[{ label: 'staffToday.computerMonth', path: '/dashboard/hr/attendance' }]}
@@ -300,11 +366,6 @@ export function StaffTodayScreen() {
                       testID="today-person-leave"
                     />
                   </ListCard>
-                  <TextButton
-                    label={t('common.cancel')}
-                    onPress={() => setOpened(null)}
-                    testID="today-person-cancel"
-                  />
                 </View>
               ) : null}
             </BottomSheet>
