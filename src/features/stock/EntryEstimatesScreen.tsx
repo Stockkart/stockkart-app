@@ -25,9 +25,10 @@ import {
   TextButton,
   type Choice,
 } from '../../components';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
+import { dotJoin, nb } from '../../lib/text';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
@@ -141,6 +142,7 @@ export function EntryEstimatesScreen() {
           value={tab}
           onChange={setTab}
           label={t('estimates.title')}
+          layout="scroll"
           testID="estimates-tabs"
         />
         {failureText ? (
@@ -154,7 +156,7 @@ export function EntryEstimatesScreen() {
         {state.status === 'loading' && list.length === 0 ? (
           <SkeletonList rows={3} testID="estimates-loading" />
         ) : list.length === 0 && state.status === 'ready' ? (
-          <EmptyState sentence={t('estimates.none')} testID="estimates-none" />
+          <EmptyState icon="document" sentence={t('estimates.none')} testID="estimates-none" />
         ) : (
           <FlatList
             data={list}
@@ -173,17 +175,15 @@ export function EntryEstimatesScreen() {
                   <AppText>{rupees(item.invoiceTotal)}</AppText>
                 </View>
                 <AppText variant="secondary" color="textSecondary">
-                  {[
+                  {dotJoin(
                     stateLabel(item),
-                    t('estimates.items', { count: item.itemCount }),
-                    item.taxable ? t('estimates.withGst') : t('estimates.noGst'),
+                    nb(tn('estimates.items', item.itemCount)),
+                    nb(item.taxable ? t('estimates.withGst') : t('estimates.noGst')),
                     item.vendorInvoiceNo
                       ? t('estimates.billNo', { number: item.vendorInvoiceNo })
                       : null,
-                    shortDate(item.updatedAt ?? item.createdAt ?? ''),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                    nb(shortDate(item.updatedAt ?? item.createdAt ?? '')),
+                  )}
                 </AppText>
                 <View style={{ marginTop: tokens.space.sm, gap: tokens.space.sm }}>
                   {item.state === 'OPEN' ? (

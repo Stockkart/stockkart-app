@@ -8,7 +8,7 @@ import { generateCount } from './BarcodesScreen';
 import { EntryEstimatesScreen } from './EntryEstimatesScreen';
 import { buyText, byVendor, orderText } from './RestockScreen';
 import { countImpact, linesToSend, StockCorrectionsScreen } from './StockCorrectionsScreen';
-import { newVendorErrors, VendorPickerScreen } from './VendorPickerScreen';
+import { newVendorErrors, vendorLine, VendorPickerScreen } from './VendorPickerScreen';
 
 const LOT = {
   id: 'i1',
@@ -91,7 +91,7 @@ describe('vendor picker', () => {
     expect(newVendorErrors({ name: '', phone: '12', gstin: '', stateCode: '', city: '' })).toEqual({
       name: 'Enter the vendor name.',
       phone: 'Enter a 10-digit mobile number.',
-      stateCode: 'Choose the state, so GST can be worked out.',
+      stateCode: "Choose the vendor's state, or enter their GSTIN under More details.",
     });
     expect(
       newVendorErrors({
@@ -116,6 +116,71 @@ describe('vendor picker', () => {
     fireEvent.change(screen.getByTestId('vendor-search'), { target: { value: 'kar' } });
     fireEvent.click(await screen.findByTestId('vendor-row-v1'));
     expect(navigation.goBack).toHaveBeenCalled();
+  });
+
+  it('lists the vendors at once, one line under each name', async () => {
+    const client = fakeClient({
+      vendorList: async () => ({
+        data: [
+          {
+            vendorId: 'v1',
+            name: 'Karnataka Traders',
+            contactPhone: '9844001122',
+            gstinUin: '29AAACK1234A1Z6',
+          },
+          { vendorId: 'v2', name: 'Local Farm Supply', gstinUin: '29AAACK1234A1Z7' },
+        ],
+        page: 0,
+        limit: 30,
+        total: 2,
+        totalPages: 1,
+      }),
+    });
+    renderScreen(<VendorPickerScreen />, { client });
+    expect((await screen.findByTestId('vendor-row-v1-line')).textContent).toBe('9844001122');
+    expect(screen.getByTestId('vendor-row-v2-line').textContent).toBe('29AAACK1234A1Z7');
+    expect(vendorLine({ vendorId: 'v3', name: 'X' })).toBeUndefined();
+    expect(screen.queryByTestId('vendor-name')).toBeNull();
+    fireEvent.click(screen.getByTestId('vendor-row-v2'));
+    expect(navigation.goBack).toHaveBeenCalled();
+  });
+
+  it('New vendor opens the form: name, phone and state first; the rule is said plainly', async () => {
+    const client = fakeClient({
+      createVendor: async () => ({ vendorId: 'v9', name: 'Gupta Traders' }),
+    });
+    renderScreen(<VendorPickerScreen />, { client });
+    fireEvent.click(await screen.findByTestId('vendor-new'));
+    expect(screen.queryByTestId('vendor-gstin')).toBeNull();
+    fireEvent.click(screen.getByTestId('vendor-save'));
+    expect(screen.getByTestId('vendor-name-error').textContent).toBe('Enter the vendor name.');
+    expect(screen.getByTestId('vendor-state-error').textContent).toBe(
+      "Choose the vendor's state, or enter their GSTIN under More details.",
+    );
+    expect(client.createVendor).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('vendor-name-input'), {
+      target: { value: 'Gupta Traders' },
+    });
+    expect(screen.queryByTestId('vendor-name-error')).toBeNull();
+    fireEvent.change(screen.getByTestId('vendor-phone-input'), {
+      target: { value: '9812345678' },
+    });
+    // With a GSTIN the state is not asked.
+    fireEvent.click(screen.getByTestId('vendor-more-toggle'));
+    fireEvent.change(screen.getByTestId('vendor-gstin-input'), {
+      target: { value: '29abcde1234f1zw' },
+    });
+    expect(screen.queryByTestId('vendor-state')).toBeNull();
+    expect(screen.getByTestId('vendor-state-not-needed')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('vendor-save'));
+    await waitFor(() =>
+      expect(client.createVendor).toHaveBeenCalledWith({
+        name: 'Gupta Traders',
+        contactPhone: '9812345678',
+        gstinUin: '29ABCDE1234F1ZW',
+      }),
+    );
+    await waitFor(() => expect(navigation.goBack).toHaveBeenCalled());
   });
 });
 

@@ -11,10 +11,18 @@ import {
   emptyLine,
   estimateToDraft,
   halfRate,
+  isBlankLine,
   itemToLine,
   lastInventoryPatch,
+  lineAmounts,
+  linePreviewRequest,
+  lineProblems,
   lineToItem,
   parsedToLines,
+  previewLineKeys,
+  problemsInMore,
+  removeLine,
+  restoreLine,
   suggestionPatch,
   totalRate,
   type DraftContext,
@@ -328,5 +336,72 @@ describe('filling lines', () => {
     expect(patch).toMatchObject({ cost: '11', selling: '14', gstRate: '5', location: 'R2' });
     expect(patch).not.toHaveProperty('count');
     expect(lastInventoryPatch({ costPrice: 11 }, line()).cost).toBe('20');
+  });
+});
+
+describe('the redesigned screens', () => {
+  it("matches the server's per-line amounts to lines by key, only when the counts agree", () => {
+    const d = draft({ lines: [line(), line({ key: 'k2', count: '' }), line({ key: 'k3' })] });
+    // The line without a quantity is not sent, so it gets no amount.
+    expect(previewLineKeys(d)).toEqual(['k1', 'k3']);
+    const preview: PurchasePreview = {
+      ...PREVIEW,
+      lines: [
+        { taxable: 200, tax: 10 },
+        { taxable: 50, tax: 0 },
+      ],
+    };
+    expect(lineAmounts(['k1', 'k3'], preview)).toEqual({
+      k1: { taxable: 200, tax: 10 },
+      k3: { taxable: 50, tax: 0 },
+    });
+    expect(lineAmounts(['k1'], preview)).toEqual({});
+    expect(lineAmounts(['k1', 'k3'], PREVIEW)).toEqual({});
+    expect(lineAmounts(['k1'], null)).toEqual({});
+  });
+
+  it('asks the server for one line alone: the vendor and GST choice, no charges', () => {
+    const d = draft({ shipping: '120', discount: '50', taxTreatment: 'INCLUSIVE' });
+    const request = linePreviewRequest(d, line({ key: 'k9', count: '3' }), RETAIL);
+    expect(request?.items).toHaveLength(1);
+    expect(request?.items[0].count).toBe(3);
+    expect(request).toMatchObject({ vendorId: 'v1', taxTreatment: 'INCLUSIVE' });
+    expect(request).not.toHaveProperty('shippingCharge');
+    expect(request).not.toHaveProperty('overallDiscount');
+    expect(linePreviewRequest(d, line({ count: '' }), RETAIL)).toBeNull();
+  });
+
+  it('knows a line nothing was typed on', () => {
+    expect(isBlankLine(emptyLine())).toBe(true);
+    expect(isBlankLine(emptyLine([SELL_DIRECT]), [SELL_DIRECT])).toBe(true);
+    expect(isBlankLine({ ...emptyLine(), count: '2' })).toBe(false);
+    expect(isBlankLine({ ...emptyLine(), productId: 'p1' })).toBe(false);
+    expect(isBlankLine({ ...emptyLine(), vertical: { batchNo: 'B1' } })).toBe(false);
+    expect(
+      isBlankLine({ ...emptyLine([SELL_DIRECT]), vertical: { sellDirect: 'yes' } }, [SELL_DIRECT]),
+    ).toBe(false);
+  });
+
+  it('removes a line and puts it back where it was', () => {
+    const d = draft({ lines: [line(), line({ key: 'k2' }), line({ key: 'k3' })] });
+    const { draft: after, removed } = removeLine(d, 'k2');
+    expect(after.lines.map((l) => l.key)).toEqual(['k1', 'k3']);
+    if (!removed) throw new Error('nothing removed');
+    expect(removed.index).toBe(1);
+    expect(restoreLine(after, removed).lines.map((l) => l.key)).toEqual(['k1', 'k2', 'k3']);
+    // Putting it back twice, or after the entry got shorter, is safe.
+    expect(restoreLine(d, removed)).toBe(d);
+    expect(restoreLine({ ...after, lines: [] }, removed).lines.map((l) => l.key)).toEqual(['k2']);
+    expect(removeLine(d, 'nope')).toEqual({ draft: d, removed: null });
+  });
+
+  it('tells which problems sit under More details', () => {
+    const fields = (l: DraftLine, ctx: DraftContext) =>
+      problemsInMore(lineProblems(l, ctx), ctx.pricing).map((p) => p.field);
+    expect(fields(line({ hsn: '', count: '', cost: '', gstRate: '' }), RETAIL)).toEqual(['hsn']);
+    expect(fields(line(), RETAIL)).toEqual([]);
+    const required: DraftContext = { ...MEDICAL, fields: [{ ...BATCH, required: true }] };
+    // A pharmacy's MRP is on the main form; its required batch is under More details.
+    expect(fields(line({ ptr: '', mrp: '' }), required)).toEqual(['batchNo']);
   });
 });
