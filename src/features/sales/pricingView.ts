@@ -208,3 +208,22 @@ export function withoutRate(rates: readonly PricingRate[], index: number): Prici
     .filter((_, i) => i !== index)
     .map((r) => (isRuleRate(r) ? r : { name: r.name, price: r.price }));
 }
+
+/**
+ * The `PATCH /pricing/{id}` body that removes one hand-typed rate. When the removed rate is the
+ * one bills use, bills go back to the selling price in the same request; and the server reads an
+ * empty rate list as "nothing sent", so the default rate goes along with it.
+ */
+export function removeRatePatch(
+  pricing: { rates: readonly PricingRate[] | null; defaultRate: string | null },
+  index: number,
+): { rates: PricingRate[]; defaultRate?: string } {
+  const all = pricing.rates ?? [];
+  const rates = withoutRate(all, index);
+  const removed = all[index]?.name;
+  const current = pricing.defaultRate || 'priceToRetail';
+  if (removed !== undefined && removed === pricing.defaultRate) {
+    return { rates, defaultRate: 'priceToRetail' };
+  }
+  return rates.length === 0 ? { rates, defaultRate: current } : { rates };
+}

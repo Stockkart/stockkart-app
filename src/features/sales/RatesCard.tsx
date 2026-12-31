@@ -29,7 +29,7 @@ import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
 import { useLoad } from '../../lib/useLoad';
 import { useTheme } from '../../theme';
-import { BUILT_IN_RATES, isRuleRate, withoutRate, withRate } from './pricingView';
+import { BUILT_IN_RATES, isRuleRate, removeRatePatch, withRate } from './pricingView';
 
 /** A default-rate name in words. */
 export function rateName(name: string | null | undefined, trade: boolean): string {
@@ -236,7 +236,9 @@ export function RatesCard({
             <TextButton
               label={t('rates.remove')}
               onPress={() => {
-                if (editing.index != null) void send({ rates: withoutRate(rates, editing.index) });
+                if (editing.index != null && pricing) {
+                  void send(removeRatePatch(pricing, editing.index));
+                }
               }}
               testID="rates-sheet-remove"
             />

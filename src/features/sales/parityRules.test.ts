@@ -24,6 +24,7 @@ import {
   gstChoices,
   gstTotalOf,
   mayEditField,
+  removeRatePatch,
   taxChanges,
   taxFormOf,
   withoutRate,
@@ -403,6 +404,16 @@ describe('pricing: GST, discount and rates', () => {
     expect(withRate(rates, null, 'MRP', '26').problems).toEqual({ name: true });
     expect(withRate(rates, null, '', 'x').problems).toEqual({ name: true, price: true });
     expect(withoutRate(rates, 0)).toEqual([rule]);
+    // Removing the rate bills use sends bills back to the selling price in the same request.
+    expect(removeRatePatch({ rates, defaultRate: 'Wholesale' }, 0)).toEqual({
+      rates: [rule],
+      defaultRate: 'priceToRetail',
+    });
+    expect(removeRatePatch({ rates, defaultRate: 'priceToRetail' }, 0)).toEqual({ rates: [rule] });
+    // The server reads an empty list as nothing sent: the default rate goes with it.
+    expect(
+      removeRatePatch({ rates: [{ name: 'Wholesale', price: 25 }], defaultRate: null }, 0),
+    ).toEqual({ rates: [], defaultRate: 'priceToRetail' });
   });
 });
 

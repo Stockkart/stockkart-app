@@ -10,7 +10,9 @@
  *   does allow: bill the same product from a batch that came with a GST purchase bill
  *   (`pickBilledStock`), or leave the item off.
  * - **Not enough stock** (the payment would be refused later, on the Pay screen): bill what there
- *   is, or leave the item off.
+ *   is, or leave the item off. This is rare: an open or locked estimate holds its stock against
+ *   other bills, so a shortage needs the stock to have left another way (a shelf count, a return
+ *   to the vendor).
  *
  * With nothing in the way the estimate is converted at once (`POST /estimates/{id}/convert`, from
  * Open or Locked: the server needs no lock step) and the bill opens ready to pay. Stock shortages
