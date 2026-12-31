@@ -1,0 +1,71 @@
+{
+  "expo": {
+    "name": "StockKart",
+    "slug": "stockkart-shop",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "stockkart-shop",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+    "platforms": ["android", "ios"],
+    "assetBundlePatterns": ["**/*"],
+    "android": {
+      "package": "in.stockkart.shop",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      },
+      "versionCode": 1,
+      "allowBackup": false,
+      "permissions": ["android.permission.CAMERA"],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "in.stockkart.shop",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 28
+          },
+          "ios": {
+            "deploymentTarget": "15.1"
+          }
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "The camera scans product barcodes and takes photos of vendor bills.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bill photos you choose are read to fill in the products on a stock entry.",
+          "cameraPermission": "The camera takes photos of vendor bills and scans product barcodes.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-secure-store",
+      "./plugins/withDebugUserCaTrust.js",
+      "./plugins/withReleaseSigning.js"
+    ]
+  }
+}

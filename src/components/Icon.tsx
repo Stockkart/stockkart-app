@@ -1,0 +1,141 @@
+/**
+ * The kit's icons: Lucide glyphs (the same icon family the web app uses), drawn with
+ * `react-native-svg`. One name per meaning, so screens never pick a Lucide component themselves and
+ * the set stays small. Each icon is `size` dp square in the colour token given (`brand` by default;
+ * `contrast.test.ts` measures every token pair an icon is drawn in, 3:1).
+ *
+ * Icons are decoration: the button, row or tab that holds one carries the TalkBack label, so the
+ * glyph itself is hidden from accessibility.
+ */
+import {
+  ArrowLeft,
+  Barcode,
+  Bell,
+  Calendar,
+  Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  CircleCheck,
+  CircleExclamationPoint,
+  CircleX,
+  ClipboardList,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  Flashlight,
+  HandCoins,
+  House,
+  Images,
+  Lock,
+  LogOut,
+  Menu,
+  Minus,
+  Monitor,
+  Package,
+  PackagePlus,
+  Palette,
+  Pencil,
+  Phone,
+  Plus,
+  Receipt,
+  RefreshCw,
+  ScanBarcode,
+  Search,
+  Share2,
+  ShoppingCart,
+  Store,
+  Trash,
+  TrendingUp,
+  TriangleExclamationPoint,
+  Truck,
+  User,
+  Wallet,
+  WifiOff,
+  X,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { View } from 'react-native';
+
+import { useTheme, type ColorToken } from '../theme';
+
+const GLYPHS = {
+  home: House,
+  sell: ShoppingCart,
+  products: Package,
+  credit: Wallet,
+  more: Menu,
+  back: ArrowLeft,
+  chevron: ChevronRight,
+  search: Search,
+  scan: ScanBarcode,
+  camera: Camera,
+  flashlight: Flashlight,
+  plus: Plus,
+  minus: Minus,
+  trash: Trash,
+  close: X,
+  check: Check,
+  info: CircleExclamationPoint,
+  warning: TriangleExclamationPoint,
+  cross: CircleX,
+  person: User,
+  store: Store,
+  share: Share2,
+  logout: LogOut,
+  theme: Palette,
+  computer: Monitor,
+  external: ExternalLink,
+  refresh: RefreshCw,
+  document: FileText,
+  receipt: Receipt,
+  lock: Lock,
+  eye: Eye,
+  eyeOff: EyeOff,
+  bell: Bell,
+  phone: Phone,
+  trend: TrendingUp,
+  offline: WifiOff,
+  payment: HandCoins,
+  barcode: Barcode,
+  calendar: Calendar,
+  monthBack: ChevronLeft,
+  monthNext: ChevronRight,
+  yearBack: ChevronsLeft,
+  yearNext: ChevronsRight,
+  approved: CircleCheck,
+  count: ClipboardList,
+  photos: Images,
+  addStock: PackagePlus,
+  edit: Pencil,
+  vendor: Truck,
+} satisfies Record<string, LucideIcon>;
+
+export type IconName = keyof typeof GLYPHS;
+
+export const ICON_NAMES = Object.keys(GLYPHS) as readonly IconName[];
+
+export interface IconProps {
+  name: IconName;
+  size: number;
+  color?: ColorToken;
+  testID?: string;
+}
+
+export function Icon({ name, size, color = 'brand', testID }: IconProps) {
+  const { tokens } = useTheme();
+  const Glyph = GLYPHS[name];
+  return (
+    <View
+      testID={testID}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: size, height: size }}
+    >
+      <Glyph size={size} color={tokens.color[color]} strokeWidth={2} />
+    </View>
+  );
+}

@@ -1,0 +1,48 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { invoiceFileName, invoiceFilesOver, isUnauthorizedDownload } from './invoiceFiles';
+
+describe('invoiceFiles', () => {
+  it('names the file after the invoice number, safely', () => {
+    expect(invoiceFileName('INV-00040')).toBe('Invoice-INV-00040.pdf');
+    expect(invoiceFileName(' A/B 12 ')).toBe('Invoice-A-B-12.pdf');
+    expect(invoiceFileName('')).toBe('Invoice-bill.pdf');
+  });
+
+  it('downloads with the given headers, then shares that file', async () => {
+    const fs = {
+      download: vi.fn(async () => 'file:///cache/invoices/Invoice-INV-1.pdf'),
+      share: vi.fn(async () => undefined),
+      clear: vi.fn(async () => undefined),
+    };
+    await invoiceFilesOver(fs).share(
+      { url: 'https://x/pdf', headers: { Authorization: 'Bearer t' } },
+      'INV-1',
+    );
+    expect(fs.download).toHaveBeenCalledWith(
+      'https://x/pdf',
+      { Authorization: 'Bearer t' },
+      'Invoice-INV-1.pdf',
+    );
+    expect(fs.share).toHaveBeenCalledWith(
+      'file:///cache/invoices/Invoice-INV-1.pdf',
+      'Invoice-INV-1.pdf',
+    );
+  });
+
+  it('does not share when the download fails', async () => {
+    const fs = {
+      download: vi.fn(async () => {
+        throw new Error('Unable to download file: response has status 401');
+      }),
+      share: vi.fn(async () => undefined),
+      clear: vi.fn(async () => undefined),
+    };
+    const error = await invoiceFilesOver(fs)
+      .share({ url: 'u', headers: {} }, 'x')
+      .catch((e) => e);
+    expect(isUnauthorizedDownload(error)).toBe(true);
+    expect(fs.share).not.toHaveBeenCalled();
+    expect(isUnauthorizedDownload(new Error('status 500'))).toBe(false);
+  });
+});

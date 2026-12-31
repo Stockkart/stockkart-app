@@ -1,0 +1,101 @@
+/**
+ * Test stand-in for `lucide-react-native` (which needs `react-native-svg`, a native module): every
+ * named export is a component that renders an empty `<svg>` carrying the icon's name and colour,
+ * so a test can assert which glyph was drawn and in which colour.
+ */
+import { forwardRef } from 'react';
+
+interface FakeIconProps {
+  size?: number | string;
+  color?: string;
+  strokeWidth?: number | string;
+}
+
+function fakeIcon(name: string) {
+  const Fake = forwardRef<SVGSVGElement, FakeIconProps>(function FakeIcon(
+    { size = 24, color, strokeWidth },
+    ref,
+  ) {
+    return (
+      <svg
+        ref={ref}
+        data-icon={name}
+        data-color={color}
+        data-stroke-width={strokeWidth}
+        width={size}
+        height={size}
+      />
+    );
+  });
+  return Fake;
+}
+
+const cache = new Map<string, ReturnType<typeof fakeIcon>>();
+
+const handler: ProxyHandler<Record<string, unknown>> = {
+  get(_target, prop) {
+    if (typeof prop !== 'string' || prop === '__esModule' || prop === 'then') return undefined;
+    let icon = cache.get(prop);
+    if (!icon) {
+      icon = fakeIcon(prop);
+      cache.set(prop, icon);
+    }
+    return icon;
+  },
+};
+
+// Vitest reads named imports off the module namespace; a Proxy answers every name.
+const icons = new Proxy({}, handler) as Record<string, ReturnType<typeof fakeIcon>>;
+
+export const {
+  ArrowLeft,
+  Barcode,
+  Bell,
+  Calendar,
+  Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  CircleCheck,
+  CircleExclamationPoint,
+  CircleX,
+  ClipboardList,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  Flashlight,
+  HandCoins,
+  House,
+  Images,
+  Lock,
+  LogOut,
+  Menu,
+  Minus,
+  Monitor,
+  Package,
+  PackagePlus,
+  Palette,
+  Pencil,
+  Phone,
+  Plus,
+  Receipt,
+  RefreshCw,
+  ScanBarcode,
+  Search,
+  Share2,
+  ShoppingCart,
+  Store,
+  Trash,
+  TrendingUp,
+  TriangleExclamationPoint,
+  Truck,
+  User,
+  Wallet,
+  WifiOff,
+  X,
+} = icons;
+
+export type LucideIcon = ReturnType<typeof fakeIcon>;

@@ -1,0 +1,205 @@
+/**
+ * Every page of the web app's menu, and whether it is on the phone or stays on the computer. This
+ * is the one place that answers "where is feature X?": the More tab lists the computer pages from
+ * here with a link to each, and a test checks every phone page names the tab it lives in.
+ *
+ * Source: the `nav.ts` file of each web package in inventory-platform (`core/*\/src/nav.ts`,
+ * `plugins/cafe/src/nav.ts`), read Dec 2026. When the web adds, moves or renames a menu page,
+ * change this list in the same change.
+ */
+import type { StringId } from '../i18n';
+
+export type PhoneTab = 'Home' | 'Sell' | 'Products' | 'Credit' | 'More';
+
+/** Phone screens a menu page opens (pushed over the tabs). */
+export type PhoneScreen =
+  | 'StockEntry'
+  | 'EntryEstimates'
+  | 'StockCorrections'
+  | 'Barcodes'
+  | 'Restock';
+
+export interface WebPage {
+  /** The web route, opened as `<WEB_URL><path>`. */
+  path: string;
+  /** The web menu label (a string id, so the text lives with every other text). */
+  label: StringId;
+  group: StringId;
+  /** The tab that does this page's job on the phone. */
+  phone?: PhoneTab;
+  /** The phone screen that does this page's job (from More). */
+  screen?: PhoneScreen;
+  /** Stays on the computer for good (layout editors, printer set-up): not waiting for a wave. */
+  computerOnly?: boolean;
+  /** Only shops of this vertical have the page (cafe pages). */
+  vertical?: 'cafe';
+}
+
+export const WEB_PAGES: readonly WebPage[] = [
+  // Overview / dashboard
+  { path: '/dashboard', label: 'web.dashboard', group: 'webGroup.overview', phone: 'Home' },
+  { path: '/dashboard/shops', label: 'web.shops', group: 'webGroup.overview', phone: 'More' },
+  { path: '/dashboard/profile', label: 'web.profile', group: 'webGroup.overview' },
+  // Products & Sales
+  { path: '/dashboard/scan-sell', label: 'web.scanSell', group: 'webGroup.sales', phone: 'Sell' },
+  {
+    path: '/dashboard/product-search',
+    label: 'web.productSearch',
+    group: 'webGroup.sales',
+    phone: 'Products',
+  },
+  {
+    path: '/dashboard/product-entry',
+    label: 'web.productEntry',
+    group: 'webGroup.sales',
+    screen: 'StockEntry',
+  },
+  {
+    path: '/dashboard/entry-estimates',
+    label: 'web.entryEstimate',
+    group: 'webGroup.sales',
+    screen: 'EntryEstimates',
+  },
+  {
+    path: '/dashboard/barcodes',
+    label: 'web.barcodes',
+    group: 'webGroup.sales',
+    screen: 'Barcodes',
+  },
+  {
+    path: '/dashboard/stock-corrections',
+    label: 'web.stockCorrections',
+    group: 'webGroup.sales',
+    screen: 'StockCorrections',
+  },
+  { path: '/dashboard/restock', label: 'web.restock', group: 'webGroup.sales', screen: 'Restock' },
+  { path: '/dashboard/estimates', label: 'web.sellEstimate', group: 'webGroup.sales' },
+  { path: '/dashboard/history', label: 'web.history', group: 'webGroup.sales' },
+  { path: '/dashboard/pricing', label: 'web.pricing', group: 'webGroup.sales' },
+  // Returns
+  { path: '/dashboard/refund', label: 'web.returnToCustomer', group: 'webGroup.returns' },
+  { path: '/dashboard/vendor-return', label: 'web.returnToVendor', group: 'webGroup.returns' },
+  // Credit
+  { path: '/dashboard/credit', label: 'web.credit', group: 'webGroup.credit', phone: 'Credit' },
+  // Contacts
+  { path: '/dashboard/customers', label: 'web.customers', group: 'webGroup.contacts' },
+  { path: '/dashboard/vendors', label: 'web.vendors', group: 'webGroup.contacts' },
+  // Reminders & Alerts
+  { path: '/dashboard/reminders', label: 'web.reminders', group: 'webGroup.reminders' },
+  { path: '/dashboard/inventory-alert', label: 'web.inventoryAlert', group: 'webGroup.reminders' },
+  // Reports
+  { path: '/dashboard/analytics', label: 'web.analytics', group: 'webGroup.reports' },
+  { path: '/dashboard/mis/vendor-money', label: 'web.misVendor', group: 'webGroup.reports' },
+  { path: '/dashboard/mis/customer-money', label: 'web.misCustomer', group: 'webGroup.reports' },
+  { path: '/dashboard/mis/stock', label: 'web.misStock', group: 'webGroup.reports' },
+  // Accounting & Taxes
+  { path: '/dashboard/accounting', label: 'web.accounting', group: 'webGroup.accounting' },
+  { path: '/dashboard/accounting/journal', label: 'web.journal', group: 'webGroup.accounting' },
+  { path: '/dashboard/accounting/ledger', label: 'web.ledger', group: 'webGroup.accounting' },
+  {
+    path: '/dashboard/accounting/trial-balance',
+    label: 'web.trialBalance',
+    group: 'webGroup.accounting',
+  },
+  {
+    path: '/dashboard/accounting/chart-of-accounts',
+    label: 'web.chartOfAccounts',
+    group: 'webGroup.accounting',
+  },
+  { path: '/dashboard/taxes', label: 'web.taxes', group: 'webGroup.accounting' },
+  // HR
+  { path: '/dashboard/hr/employees', label: 'web.employees', group: 'webGroup.hr' },
+  { path: '/dashboard/hr/attendance', label: 'web.attendance', group: 'webGroup.hr' },
+  { path: '/dashboard/hr/leave', label: 'web.leave', group: 'webGroup.hr' },
+  { path: '/dashboard/hr/payroll', label: 'web.payroll', group: 'webGroup.hr' },
+  { path: '/dashboard/hr/advances', label: 'web.advances', group: 'webGroup.hr' },
+  { path: '/dashboard/hr/notices', label: 'web.notices', group: 'webGroup.hr' },
+  { path: '/dashboard/hr/settings', label: 'web.hrSettings', group: 'webGroup.hr' },
+  // Team & marketing
+  { path: '/dashboard/shop-users', label: 'web.shopUsers', group: 'webGroup.team' },
+  { path: '/dashboard/invitations', label: 'web.invitations', group: 'webGroup.team' },
+  { path: '/dashboard/join-requests', label: 'web.joinRequests', group: 'webGroup.team' },
+  {
+    path: '/dashboard/whatsapp-marketing',
+    label: 'web.whatsappMarketing',
+    group: 'webGroup.team',
+  },
+  // Plan & Billing
+  { path: '/dashboard/plan-status', label: 'web.myPlan', group: 'webGroup.plan' },
+  { path: '/dashboard/plan-payment', label: 'web.planPayment', group: 'webGroup.plan' },
+  { path: '/dashboard/referrals', label: 'web.referrals', group: 'webGroup.plan' },
+  // Cafe
+  {
+    path: '/dashboard/cafe-orders',
+    label: 'web.cafeDineIn',
+    group: 'webGroup.cafe',
+    vertical: 'cafe',
+  },
+  { path: '/dashboard/menu-sell', label: 'web.cafeSell', group: 'webGroup.cafe', vertical: 'cafe' },
+  { path: '/dashboard/menu', label: 'web.cafeMenu', group: 'webGroup.cafe', vertical: 'cafe' },
+  {
+    path: '/dashboard/cafe-tables',
+    label: 'web.cafeTables',
+    group: 'webGroup.cafe',
+    vertical: 'cafe',
+  },
+  {
+    path: '/dashboard/cafe-recipes',
+    label: 'web.cafeRecipes',
+    group: 'webGroup.cafe',
+    vertical: 'cafe',
+  },
+  {
+    path: '/dashboard/cafe-count',
+    label: 'web.cafeCount',
+    group: 'webGroup.cafe',
+    vertical: 'cafe',
+  },
+  {
+    path: '/dashboard/cafe-throw-away',
+    label: 'web.cafeThrowAway',
+    group: 'webGroup.cafe',
+    vertical: 'cafe',
+  },
+];
+
+export type MenuTarget = { kind: 'screen'; screen: PhoneScreen } | { kind: 'web' };
+
+export interface MenuGroup {
+  group: StringId;
+  pages: Array<WebPage & { target: MenuTarget }>;
+}
+
+/**
+ * The More menu for a shop of `verticalId`: every web page in the web's groups and order, except
+ * the ones a tab already does. A page with a phone screen opens it; the rest open the web (still
+ * waiting for its wave, or computer-only). A cafe shop's Scan and Sell is listed too: its billing
+ * is on the computer for now.
+ */
+export function menuGroups(verticalId: string): MenuGroup[] {
+  const isCafe = verticalId === 'cafe';
+  const groups: MenuGroup[] = [];
+  for (const page of WEB_PAGES) {
+    if (page.vertical && page.vertical !== verticalId) continue;
+    const onTab = page.phone !== undefined && !(isCafe && page.phone === 'Sell');
+    if (onTab) continue;
+    const target: MenuTarget = page.screen
+      ? { kind: 'screen', screen: page.screen }
+      : { kind: 'web' };
+    const last = groups[groups.length - 1];
+    const entry = { ...page, target };
+    if (last && last.group === page.group) last.pages.push(entry);
+    else groups.push({ group: page.group, pages: [entry] });
+  }
+  return groups;
+}
+
+/** A shop's vertical can sell on the phone (cafe billing stays on the computer in v1). */
+export function canSellOnPhone(verticalId: string): boolean {
+  return verticalId !== 'cafe';
+}
+
+/** `<web><path>` for a page. */
+export function webLink(webUrl: string, page: Pick<WebPage, 'path'>): string {
+  return `${webUrl.replace(/\/+$/, '')}${page.path}`;
+}

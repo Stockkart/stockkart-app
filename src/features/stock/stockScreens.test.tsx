@@ -1,0 +1,189 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import type { InventoryItem, RestockItem } from '../../api/contracts';
+import { navigation } from '../../../test-support/navigation';
+import { fakeClient, renderScreen } from '../../../test-support/screen-harness';
+import { generateCount } from './BarcodesScreen';
+import { EntryEstimatesScreen } from './EntryEstimatesScreen';
+import { buyText, byVendor, orderText } from './RestockScreen';
+import { countImpact, linesToSend, StockCorrectionsScreen } from './StockCorrectionsScreen';
+import { newVendorErrors, VendorPickerScreen } from './VendorPickerScreen';
+
+const LOT = {
+  id: 'i1',
+  name: 'Maggi',
+  currentCount: 10,
+  costPrice: 11,
+  priceToRetail: 14,
+} as InventoryItem;
+
+describe('stock corrections', () => {
+  it('a count is the shelf number: loss at cost, gain at selling price', () => {
+    expect(countImpact({ item: LOT, counted: '8' })).toEqual({ change: -2, impact: -22 });
+    expect(countImpact({ item: LOT, counted: '13' })).toEqual({ change: 3, impact: 42 });
+    expect(countImpact({ item: LOT, counted: '' })).toBeNull();
+  });
+
+  it('sends only counts that differ from the system', () => {
+    expect(
+      linesToSend([
+        { item: LOT, counted: '10' },
+        { item: { ...LOT, id: 'i2' }, counted: '7' },
+        { item: { ...LOT, id: 'i3' }, counted: '' },
+      ]),
+    ).toEqual([{ inventoryId: 'i2', requestedCurrentCount: 7 }]);
+  });
+
+  it('count a batch and send it for approval', async () => {
+    const client = fakeClient({
+      search: async () => ({
+        data: [LOT],
+        page: { page: 0, size: 20, totalItems: 1, totalPages: 1 },
+      }),
+      createCorrection: async () => ({ id: 'c1', status: 'PENDING', lines: [] }),
+    });
+    renderScreen(<StockCorrectionsScreen />, { client });
+    fireEvent.change(await screen.findByTestId('count-search'), { target: { value: 'mag' } });
+    fireEvent.click(await screen.findByTestId('count-result-i1'));
+    fireEvent.change(screen.getByTestId('count-row-0-counted-input'), { target: { value: '8' } });
+    expect(screen.getByTestId('count-row-0-impact').textContent).toContain('-2');
+    fireEvent.click(screen.getByTestId('count-send'));
+    await waitFor(() =>
+      expect(client.createCorrection).toHaveBeenCalledWith({
+        note: 'Shelf count from the phone',
+        lines: [{ inventoryId: 'i1', requestedCurrentCount: 8 }],
+      }),
+    );
+  });
+
+  it('an approver approves a pending count', async () => {
+    const pending = {
+      id: 'c1',
+      status: 'PENDING',
+      lines: [
+        {
+          lineId: 'l1',
+          inventoryId: 'i1',
+          productName: 'Maggi',
+          previousCurrentCount: 10,
+          requestedCurrentCount: 8,
+          status: 'PENDING',
+        },
+      ],
+    };
+    const client = fakeClient({
+      corrections: async () => ({
+        corrections: [pending],
+        page: { page: 0, size: 30, totalItems: 1, totalPages: 1 },
+      }),
+      approveCorrectionLine: async () => pending,
+    });
+    renderScreen(<StockCorrectionsScreen />, { client });
+    fireEvent.click(await screen.findByTestId('corrections-tabs-pending'));
+    fireEvent.click(await screen.findByTestId('pending-l1-approve'));
+    await waitFor(() => expect(client.approveCorrectionLine).toHaveBeenCalledWith('c1', 'l1'));
+  });
+});
+
+describe('vendor picker', () => {
+  it('a new vendor needs a name, a phone, and a GSTIN or a state', () => {
+    expect(newVendorErrors({ name: '', phone: '12', gstin: '', stateCode: '', city: '' })).toEqual({
+      name: 'Enter the vendor name.',
+      phone: 'Enter a 10-digit mobile number.',
+      stateCode: 'Choose the state, so GST can be worked out.',
+    });
+    expect(
+      newVendorErrors({
+        name: 'Ravi',
+        phone: '9812345678',
+        gstin: '29ABCDE1234F1ZW',
+        stateCode: '',
+        city: '',
+      }),
+    ).toEqual({});
+    expect(
+      newVendorErrors({ name: 'Ravi', phone: '9812345678', gstin: 'BAD', stateCode: '', city: '' })
+        .gstin,
+    ).toBeTruthy();
+  });
+
+  it('search picks a vendor for the entry', async () => {
+    const client = fakeClient({
+      searchVendors: async () => [{ vendorId: 'v1', name: 'Karnataka Traders' }],
+    });
+    renderScreen(<VendorPickerScreen />, { client });
+    fireEvent.change(screen.getByTestId('vendor-search'), { target: { value: 'kar' } });
+    fireEvent.click(await screen.findByTestId('vendor-row-v1'));
+    expect(navigation.goBack).toHaveBeenCalled();
+  });
+});
+
+describe('entry estimates', () => {
+  it('lists open estimates with lock and throw away; lock asks first', async () => {
+    const summary = {
+      id: 'e1',
+      estimateNo: 'EST-1',
+      state: 'OPEN' as const,
+      itemCount: 2,
+      invoiceTotal: 120,
+      taxable: false,
+      awaitingConversion: false,
+    };
+    const client = fakeClient({
+      entryEstimates: async () => ({
+        estimates: [summary],
+        total: 1,
+        page: 0,
+        size: 20,
+        totalPages: 1,
+      }),
+      lockEntryEstimate: async () => ({ ...summary, lines: [] }),
+    });
+    renderScreen(<EntryEstimatesScreen />, { client });
+    fireEvent.click(await screen.findByTestId('estimate-e1-lock'));
+    expect(screen.getByTestId('estimates-confirm-panel').textContent).toContain(
+      'sold only on estimates',
+    );
+    fireEvent.click(screen.getByTestId('estimates-confirm-confirm'));
+    await waitFor(() => expect(client.lockEntryEstimate).toHaveBeenCalledWith('e1'));
+  });
+});
+
+describe('barcodes and restock', () => {
+  it('makes 1 to 500 barcodes', () => {
+    expect(generateCount('10')).toBe(10);
+    expect(generateCount('0')).toBeNull();
+    expect(generateCount('501')).toBeNull();
+    expect(generateCount('2.5')).toBeNull();
+  });
+
+  const row = (over: Partial<RestockItem>): RestockItem => ({
+    productId: 'p',
+    name: 'Maggi',
+    status: 'LOW',
+    soldLast30: 30,
+    dailySale: 1,
+    stock: 2,
+    usableStock: 2,
+    suggestedQuantity: 36,
+    suggestedPacks: 3,
+    packSize: 12,
+    packUnitLabel: 'BOX',
+    baseUnitLabel: 'PIECES',
+    ...over,
+  });
+
+  it('says what to buy in packs, groups by vendor and writes the order without prices', () => {
+    expect(buyText(row({}))).toBe('3 BOX (36 PIECES)');
+    expect(buyText(row({ packSize: null, suggestedPacks: null }))).toBe('36 PIECES');
+    const groups = byVendor([
+      row({ productId: 'a', vendorName: null, estimatedCost: 5 }),
+      row({ productId: 'b', vendorName: 'Karnataka Traders', estimatedCost: 100 }),
+    ]);
+    expect(groups.map((g) => g.vendor)).toEqual(['Karnataka Traders', 'No vendor yet']);
+    expect(orderText('Sharma Store', groups[0])).toBe(
+      'Order from Sharma Store\nTo: Karnataka Traders\n\n1. Maggi — 3 BOX (36 PIECES)',
+    );
+  });
+});

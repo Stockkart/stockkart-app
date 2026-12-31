@@ -1,0 +1,354 @@
+/**
+ * Every inventory-api call the app makes, in one place. Signed-in calls carry
+ * `Authorization: Bearer <token>` and `X-Shop-Id: <shop>` (the web sends the same two headers,
+ * `platform/api-client/src/lib/client.ts`). A 401 on a signed-in call means the session is over:
+ * `onSessionEnded` runs once per call and the error is still thrown, so the screen stops loading.
+ *
+ * Pure apart from the injected transport: no Expo or React Native import.
+ */
+import type { PackagingUnit } from '@stockkart/shop-rules';
+
+import type {
+  AddToCartRequest,
+  BarcodeItem,
+  BarcodeStatus,
+  BulkStockRequest,
+  BulkStockResponse,
+  Correction,
+  CorrectionList,
+  CreateCorrectionRequest,
+  CreateVendorRequest,
+  EntryEstimate,
+  EntryEstimateList,
+  EstimateState,
+  HsnGstRates,
+  LastInventory,
+  ParsedBill,
+  ProductSuggestion,
+  PurchasePreview,
+  PurchasePreviewRequest,
+  RestockResponse,
+  ShopAccess,
+  ShopCapabilities,
+  ShopSchemaFull,
+  UpsertEntryEstimate,
+  Vendor,
+  CartResponse,
+  CreateBillRequest,
+  CreateSettlementRequest,
+  CreditAccount,
+  CreditEntriesPage,
+  CreditEntry,
+  CustomerListResponse,
+  DashboardResponse,
+  InventoryItem,
+  LoginRequest,
+  LoginResponse,
+  LogoutRequest,
+  SearchRequest,
+  SearchResponse,
+  SearchSurface,
+  ShopMembership,
+  ShopSchema,
+  UpdateBillStatusRequest,
+  UserShopListResponse,
+} from './contracts';
+import { isNotAuthenticated, type HttpMethod, type Transport } from './transport';
+
+export interface ShopClientDeps {
+  transport: Transport;
+  /** `https://…/api/v1`, no trailing slash. */
+  baseUrl: string;
+  /** The stored token, or null when signed out. */
+  token(): string | null;
+  /** The shop the user is working in, or null before one is picked. */
+  shopId(): string | null;
+  /** A signed-in call got 401: the token is no longer valid. */
+  onSessionEnded(): void;
+}
+
+/** One search page. The web's Scan & Sell asks for 20 at a time. */
+export const SEARCH_PAGE_SIZE = 20;
+
+export interface ShopClient {
+  login(request: LoginRequest): Promise<LoginResponse>;
+  logout(request: LogoutRequest): Promise<void>;
+  myShops(): Promise<ShopMembership[]>;
+  setActiveShop(shopId: string): Promise<void>;
+  shopSchema(): Promise<ShopSchema>;
+  dashboard(): Promise<DashboardResponse>;
+  search(text: string, surface: SearchSurface, page?: number): Promise<SearchResponse>;
+  inventoryItem(id: string): Promise<InventoryItem>;
+  createBill(request: CreateBillRequest): Promise<CartResponse>;
+  bill(purchaseId: string): Promise<CartResponse>;
+  changeBill(request: AddToCartRequest): Promise<CartResponse>;
+  setBillStatus(request: UpdateBillStatusRequest): Promise<CartResponse>;
+  discardBill(purchaseId: string): Promise<void>;
+  /** The invoice PDF's address and the headers a download must send. */
+  invoicePdf(purchaseId: string): { url: string; headers: Record<string, string> };
+  customers(query: string): Promise<CustomerListResponse>;
+  creditAccounts(): Promise<CreditAccount[]>;
+  creditEntries(accountId: string, page?: number, size?: number): Promise<CreditEntriesPage>;
+  recordSettlement(request: CreateSettlementRequest): Promise<CreditEntry>;
+
+  // --- wave 1: stock ---
+  shopAccess(): Promise<ShopAccess>;
+  shopCapabilities(): Promise<ShopCapabilities>;
+  shopSchemaFull(): Promise<ShopSchemaFull>;
+  packagingUnits(): Promise<PackagingUnit[]>;
+  hsnGstRates(hsn: string): Promise<HsnGstRates>;
+  searchVendors(query: string): Promise<Vendor[]>;
+  vendor(vendorId: string): Promise<Vendor>;
+  createVendor(request: CreateVendorRequest): Promise<Vendor>;
+  suggestProducts(query: string): Promise<ProductSuggestion[]>;
+  productsByBarcode(code: string): Promise<ProductSuggestion[]>;
+  lastInventory(productId: string): Promise<LastInventory | null>;
+  previewPurchase(request: PurchasePreviewRequest): Promise<PurchasePreview>;
+  addStock(request: BulkStockRequest): Promise<BulkStockResponse>;
+  /** Bill photos (JPEG files already on the phone, each under 2 MB). */
+  parseBillPhotos(photos: Array<{ uri: string; name: string }>): Promise<ParsedBill>;
+  entryEstimates(state: EstimateState | null, page?: number): Promise<EntryEstimateList>;
+  entryEstimate(id: string): Promise<EntryEstimate>;
+  saveEntryEstimate(id: string | null, body: UpsertEntryEstimate): Promise<EntryEstimate>;
+  lockEntryEstimate(id: string): Promise<EntryEstimate>;
+  discardEntryEstimate(id: string): Promise<void>;
+  markEntryEstimateConverted(id: string, vendorPurchaseInvoiceId: string): Promise<EntryEstimate>;
+  corrections(status: 'PENDING' | null, size?: number): Promise<CorrectionList>;
+  createCorrection(request: CreateCorrectionRequest): Promise<Correction>;
+  approveCorrectionLine(correctionId: string, lineId: string): Promise<Correction>;
+  rejectCorrectionLine(correctionId: string, lineId: string, reason?: string): Promise<Correction>;
+  barcodes(filter: {
+    source: 'GENERATED' | 'EXISTING';
+    status?: BarcodeStatus | null;
+    query?: string;
+  }): Promise<BarcodeItem[]>;
+  generateBarcodes(count: number, batchId?: string): Promise<BarcodeItem[]>;
+  attachBarcode(code: string, productId: string): Promise<BarcodeItem>;
+  deleteBarcodes(codes: string[]): Promise<{ deleted: number; skipped: number }>;
+  requestBarcodeDelete(codes: string[]): Promise<{ requested: number }>;
+  rejectBarcodeDelete(codes: string[]): Promise<{ requested: number }>;
+  restock(days: number): Promise<RestockResponse>;
+}
+
+/** The bill-photo scan can take a while (several pages, a busy reader). */
+export const PARSE_TIMEOUT_MS = 90_000;
+
+/** Regex characters taken out of a barcode search: the server puts the text into a pattern as it is. */
+export function plainSearchText(text: string): string {
+  return text
+    .replace(/[\\^$.*+?()[\]{}|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function createShopClient(deps: ShopClientDeps): ShopClient {
+  const { transport, baseUrl } = deps;
+
+  function headers(): Record<string, string> {
+    const sent: Record<string, string> = {};
+    const token = deps.token();
+    if (token) sent.Authorization = `Bearer ${token}`;
+    const shopId = deps.shopId();
+    if (shopId) sent['X-Shop-Id'] = shopId;
+    return sent;
+  }
+
+  async function call<T>(
+    method: HttpMethod,
+    path: string,
+    body?: unknown,
+    timeoutMs?: number,
+  ): Promise<T> {
+    try {
+      return await transport.send<T>(method, `${baseUrl}${path}`, headers(), body, timeoutMs);
+    } catch (error) {
+      if (isNotAuthenticated(error)) {
+        deps.onSessionEnded();
+      }
+      throw error;
+    }
+  }
+
+  const enc = encodeURIComponent;
+
+  return {
+    // A 401 here is a wrong password, not an ended session: no `onSessionEnded`.
+    login: (request) => transport.send<LoginResponse>('POST', `${baseUrl}/auth/login`, {}, request),
+
+    async logout(request) {
+      await transport.send<unknown>('POST', `${baseUrl}/auth/logout`, headers(), request);
+    },
+
+    async myShops() {
+      const list = await call<UserShopListResponse>('GET', '/users/me/shops');
+      return list?.data ?? [];
+    },
+
+    async setActiveShop(shopId) {
+      await call<unknown>('POST', '/users/me/active-shop', { shopId });
+    },
+
+    shopSchema: () => call<ShopSchema>('GET', '/shops/me/schema'),
+
+    dashboard: () => call<DashboardResponse>('GET', '/dashboard'),
+
+    search(text, surface, page = 0) {
+      const request: SearchRequest = {
+        text: text.trim(),
+        textMode: 'pattern',
+        filters: [],
+        match: 'all',
+        facets: [],
+        sort: null,
+        page,
+        size: SEARCH_PAGE_SIZE,
+        includeZeroStock: surface === 'product-search',
+        surface,
+      };
+      return call<SearchResponse>('POST', '/inventory/search', request);
+    },
+
+    inventoryItem: (id) => call<InventoryItem>('GET', `/inventory/${enc(id)}`),
+
+    createBill: (request) => call<CartResponse>('POST', '/cart/quotations', request),
+
+    bill: (purchaseId) => call<CartResponse>('GET', `/cart?purchaseId=${enc(purchaseId)}`),
+
+    changeBill: (request) => call<CartResponse>('POST', '/cart/upsert', request),
+
+    setBillStatus: (request) => call<CartResponse>('PUT', '/cart/status', request),
+
+    async discardBill(purchaseId) {
+      await call<unknown>('DELETE', `/cart/quotations/${enc(purchaseId)}`);
+    },
+
+    invoicePdf: (purchaseId) => ({
+      url: `${baseUrl}/invoices/${enc(purchaseId)}/pdf`,
+      headers: { ...headers(), Accept: 'application/pdf' },
+    }),
+
+    customers: (query) =>
+      call<CustomerListResponse>('GET', `/customers?page=0&limit=20&q=${enc(query.trim())}`),
+
+    async creditAccounts() {
+      const accounts = await call<CreditAccount[]>('GET', '/credit/accounts');
+      return (accounts ?? []).map((a) => ({ ...a, currentBalance: Number(a.currentBalance) || 0 }));
+    },
+
+    creditEntries: (accountId, page = 0, size = 30) =>
+      call<CreditEntriesPage>(
+        'GET',
+        `/credit/accounts/${enc(accountId)}/entries?page=${page}&size=${size}`,
+      ),
+
+    recordSettlement: (request) => call<CreditEntry>('POST', '/credit/settlement', request),
+
+    shopAccess: () => call<ShopAccess>('GET', '/shops/me/access'),
+    shopCapabilities: () => call<ShopCapabilities>('GET', '/shops/me/capabilities'),
+    shopSchemaFull: () => call<ShopSchemaFull>('GET', '/shops/me/schema?mode=regular'),
+    async packagingUnits() {
+      const units = await call<PackagingUnit[]>('GET', '/inventory/packaging-units');
+      return (units ?? []).filter((u) => Boolean(u?.uqc));
+    },
+    hsnGstRates: (hsn) => call<HsnGstRates>('GET', `/taxation/hsn-gst-rates?hsn=${enc(hsn)}`),
+    async searchVendors(query) {
+      const text = query.trim();
+      if (text === '') return [];
+      return (await call<Vendor[]>('GET', `/vendors/search?q=${enc(text)}`)) ?? [];
+    },
+    vendor: (vendorId) => call<Vendor>('GET', `/vendors/${enc(vendorId)}`),
+    createVendor: (request) => call<Vendor>('POST', '/vendors', request),
+    async suggestProducts(query) {
+      return (
+        (await call<ProductSuggestion[]>('GET', `/products/suggest?q=${enc(query.trim())}`)) ?? []
+      );
+    },
+    async productsByBarcode(code) {
+      return (
+        (await call<ProductSuggestion[]>('GET', `/products/by-barcode?code=${enc(code.trim())}`)) ??
+        []
+      );
+    },
+    lastInventory: (productId) =>
+      call<LastInventory | null>('GET', `/products/${enc(productId)}/last-inventory`),
+    previewPurchase: (request) =>
+      call<PurchasePreview>('POST', '/vendor-purchase-invoices/preview-totals', request),
+    addStock: (request) =>
+      call<BulkStockResponse>('POST', '/inventory/bulk', request, PARSE_TIMEOUT_MS),
+    parseBillPhotos(photos) {
+      const form = new FormData();
+      for (const photo of photos) {
+        // React Native's FormData takes a file as { uri, name, type }.
+        form.append('images', {
+          uri: photo.uri,
+          name: photo.name,
+          type: 'image/jpeg',
+        } as unknown as Blob);
+      }
+      return call<ParsedBill>('POST', '/inventory/parse-invoice', form, PARSE_TIMEOUT_MS);
+    },
+    entryEstimates: (state, page = 0) =>
+      call<EntryEstimateList>(
+        'GET',
+        `/stock-entry-estimates?page=${page}&size=20${state ? `&state=${state}` : ''}`,
+      ),
+    entryEstimate: (id) => call<EntryEstimate>('GET', `/stock-entry-estimates/${enc(id)}`),
+    saveEntryEstimate: (id, body) =>
+      id
+        ? call<EntryEstimate>('PUT', `/stock-entry-estimates/${enc(id)}`, body)
+        : call<EntryEstimate>('POST', '/stock-entry-estimates', body),
+    lockEntryEstimate: (id) =>
+      call<EntryEstimate>('POST', `/stock-entry-estimates/${enc(id)}/lock`, {}),
+    async discardEntryEstimate(id) {
+      await call<unknown>('DELETE', `/stock-entry-estimates/${enc(id)}`);
+    },
+    markEntryEstimateConverted: (id, vendorPurchaseInvoiceId) =>
+      call<EntryEstimate>('POST', `/stock-entry-estimates/${enc(id)}/mark-converted`, {
+        vendorPurchaseInvoiceId,
+      }),
+    corrections: (status, size = 30) =>
+      call<CorrectionList>(
+        'GET',
+        `/inventory-corrections?page=0&size=${size}${status ? `&status=${status}` : ''}`,
+      ),
+    createCorrection: (request) => call<Correction>('POST', '/inventory-corrections', request),
+    approveCorrectionLine: (correctionId, lineId) =>
+      call<Correction>(
+        'POST',
+        `/inventory-corrections/${enc(correctionId)}/lines/${enc(lineId)}/approve`,
+        {},
+      ),
+    rejectCorrectionLine: (correctionId, lineId, reason) =>
+      call<Correction>(
+        'POST',
+        `/inventory-corrections/${enc(correctionId)}/lines/${enc(lineId)}/reject`,
+        {
+          reason: reason?.trim() ? reason.trim() : null,
+        },
+      ),
+    async barcodes({ source, status, query }) {
+      const params = [`source=${source}`, 'limit=200'];
+      if (status) params.push(`status=${status}`);
+      const q = plainSearchText(query ?? '');
+      if (q) params.push(`q=${enc(q)}`);
+      const list = await call<{ items: BarcodeItem[] }>('GET', `/barcodes?${params.join('&')}`);
+      return list?.items ?? [];
+    },
+    async generateBarcodes(count, batchId) {
+      const list = await call<{ items: BarcodeItem[] }>('POST', '/barcodes/generate', {
+        count,
+        ...(batchId?.trim() ? { batchId: batchId.trim() } : {}),
+      });
+      return list?.items ?? [];
+    },
+    attachBarcode: (code, productId) =>
+      call<BarcodeItem>('POST', `/barcodes/${enc(code)}/attach`, { productId }),
+    deleteBarcodes: (codes) =>
+      call<{ deleted: number; skipped: number }>('POST', '/barcodes/delete', { codes }),
+    requestBarcodeDelete: (codes) =>
+      call<{ requested: number }>('POST', '/barcodes/delete-requests', { codes }),
+    rejectBarcodeDelete: (codes) =>
+      call<{ requested: number }>('POST', '/barcodes/delete-requests/reject', { codes }),
+    restock: (days) => call<RestockResponse>('GET', `/inventory/purchase-suggestions?days=${days}`),
+  };
+}

@@ -1,0 +1,133 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import type { CartResponse, InventoryItem } from '../../api/contracts';
+import { ServerRefusal } from '../../api/transport';
+import { navigation } from '../../../test-support/navigation';
+import { fakeClient, renderScreen, SHOP, USER } from '../../../test-support/screen-harness';
+import { SellScreen } from './SellScreen';
+
+const MAGGI: InventoryItem = {
+  id: 'lot-maggi',
+  lotId: 'LOT-1',
+  barcode: '8901058851434',
+  name: 'Maggi Noodles 70g',
+  companyName: 'Nestle',
+  maximumRetailPrice: 14,
+  priceToRetail: 14,
+  currentCount: 170,
+  availableCount: 170,
+};
+
+const EMPTY: CartResponse = {
+  purchaseId: 'p1',
+  items: [],
+  subTotal: 0,
+  taxTotal: 0,
+  grandTotal: 0,
+  status: 'CREATED',
+};
+const withMaggi = (quantity: number): CartResponse => ({
+  ...EMPTY,
+  items: [
+    {
+      inventoryId: MAGGI.id,
+      sellableRef: `inventory:${MAGGI.id}`,
+      name: MAGGI.name ?? '',
+      quantity,
+      maximumRetailPrice: 14,
+      priceToRetail: 14,
+      totalAmount: 14 * quantity,
+    },
+  ],
+  subTotal: 11.86 * quantity,
+  taxTotal: 2.14 * quantity,
+  grandTotal: 14 * quantity,
+});
+
+const found = (items: InventoryItem[]) => ({
+  data: items,
+  page: { page: 0, size: 20, totalItems: items.length, totalPages: 1 },
+});
+
+describe('SellScreen', () => {
+  it('starts with an empty bill and the scan button', async () => {
+    renderScreen(<SellScreen />);
+    expect(await screen.findByTestId('sell-empty')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('sell-scan'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Scanner');
+    expect(screen.queryByTestId('sell-pay')).toBeNull();
+  });
+
+  it('typing searches in-stock batches; a tap adds one and shows the server totals', async () => {
+    const client = fakeClient({
+      search: async () => found([MAGGI]),
+      createBill: async () => EMPTY,
+      changeBill: async () => withMaggi(1),
+    });
+    renderScreen(<SellScreen />, { client });
+    fireEvent.change(await screen.findByTestId('sell-search'), { target: { value: 'mag' } });
+    fireEvent.click(await screen.findByTestId(`sell-result-${MAGGI.id}`));
+    await screen.findByTestId('sell-line-0');
+    expect(client.search).toHaveBeenCalledWith('mag', 'scan-sell');
+    expect(client.createBill).toHaveBeenCalledWith({ businessType: 'grocery' });
+    expect(client.changeBill).toHaveBeenCalledWith({
+      businessType: 'grocery',
+      purchaseId: 'p1',
+      items: [{ id: MAGGI.id, quantity: 1 }],
+    });
+    expect(screen.getByTestId('sell-line-0-total').textContent).toBe('₹ 14.00');
+    expect(screen.getByTestId('sell-pay').textContent).toContain('Pay ₹ 14.00');
+    expect((screen.getByTestId('sell-search') as HTMLInputElement).value).toBe('');
+  });
+
+  it('+ and − send changes of one', async () => {
+    const answers = [withMaggi(2), withMaggi(1)];
+    const client = fakeClient({
+      bill: async () => withMaggi(1),
+      changeBill: async () => answers.shift(),
+    });
+    renderScreen(<SellScreen />, { client, openBill: 'p1' });
+    fireEvent.click(await screen.findByTestId('sell-line-0-qty-plus'));
+    await waitFor(() => expect(screen.getByTestId('sell-line-0-qty-value').textContent).toBe('2'));
+    fireEvent.click(screen.getByTestId('sell-line-0-qty-minus'));
+    await waitFor(() => expect(screen.getByTestId('sell-line-0-qty-value').textContent).toBe('1'));
+    expect(client.changeBill.mock.calls.map((c) => c[0].items)).toEqual([
+      [{ id: MAGGI.id, quantity: 1 }],
+      [{ id: MAGGI.id, quantity: -1 }],
+    ]);
+  });
+
+  it("shows the server's refusal word for word", async () => {
+    const client = fakeClient({
+      search: async () => found([MAGGI]),
+      createBill: async () => EMPTY,
+      changeBill: async () => {
+        throw new ServerRefusal(400, 'Insufficient stock for product: Maggi Noodles 70g');
+      },
+    });
+    renderScreen(<SellScreen />, { client });
+    fireEvent.change(await screen.findByTestId('sell-search'), { target: { value: 'mag' } });
+    fireEvent.click(await screen.findByTestId(`sell-result-${MAGGI.id}`));
+    expect((await screen.findByTestId('sell-error')).textContent).toContain(
+      'Insufficient stock for product: Maggi Noodles 70g',
+    );
+  });
+
+  it('pay opens the payment screen; discard asks first', async () => {
+    const client = fakeClient({ bill: async () => withMaggi(1) });
+    renderScreen(<SellScreen />, { client, openBill: 'p1' });
+    fireEvent.click(await screen.findByTestId('sell-pay'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Pay');
+    fireEvent.click(screen.getByTestId('sell-discard'));
+    fireEvent.click(await screen.findByTestId('sell-discard-sheet-confirm'));
+    await waitFor(() => expect(client.discardBill).toHaveBeenCalledWith('p1'));
+  });
+
+  it('a cafe shop is told its billing is on the computer', () => {
+    renderScreen(<SellScreen />, {
+      state: { phase: 'ready', user: USER, shop: { ...SHOP, verticalId: 'cafe' } },
+    });
+    expect(screen.getByTestId('sell-cafe').textContent).toContain('on the computer');
+  });
+});
