@@ -29,6 +29,27 @@ import { AccountLedgerScreen, LedgerScreen } from '../features/reports/LedgerScr
 import { CustomerMoneyScreen, VendorMoneyScreen } from '../features/reports/MoneyReportScreen';
 import { StockValueScreen } from '../features/reports/StockValueScreen';
 import { TrialBalanceScreen } from '../features/reports/TrialBalanceScreen';
+// --- parity: reports ---
+import { ChartOfAccountsScreen } from '../features/reports/accounting/ChartOfAccountsScreen';
+import {
+  JournalNewScreen,
+  OpeningBalancesScreen,
+} from '../features/reports/accounting/JournalNewScreen';
+import {
+  CustomerAccountsScreen,
+  PartyStatementScreen,
+  VendorAccountsScreen,
+} from '../features/reports/accounting/PartyScreens';
+import {
+  BalanceSheetScreen,
+  ProfitLossScreen,
+} from '../features/reports/accounting/StatementScreens';
+import {
+  CustomerRecordScreen,
+  ProductRecordScreen,
+} from '../features/reports/analytics/RecordScreens';
+import { GstLinesScreen } from '../features/reports/GstLinesScreen';
+// --- end parity: reports ---
 // --- end wave 4 ---
 import { CreditDetailScreen } from '../features/credit/CreditDetailScreen';
 import { CreditScreen } from '../features/credit/CreditScreen';
@@ -303,6 +324,19 @@ export function RootNavigator() {
               <Stack.Screen name="CafeCount" component={CafeCountScreen} />
               <Stack.Screen name="CafeThrowAway" component={CafeThrowAwayScreen} />
               {/* --- end wave 7 --- */}
+              {/* --- parity: reports --- */}
+              <Stack.Screen name="CustomerRecord" component={CustomerRecordScreen} />
+              <Stack.Screen name="ProductRecord" component={ProductRecordScreen} />
+              <Stack.Screen name="ProfitLoss" component={ProfitLossScreen} />
+              <Stack.Screen name="BalanceSheet" component={BalanceSheetScreen} />
+              <Stack.Screen name="ChartOfAccounts" component={ChartOfAccountsScreen} />
+              <Stack.Screen name="JournalNew" component={JournalNewScreen} />
+              <Stack.Screen name="OpeningBalances" component={OpeningBalancesScreen} />
+              <Stack.Screen name="CustomerAccounts" component={CustomerAccountsScreen} />
+              <Stack.Screen name="VendorAccounts" component={VendorAccountsScreen} />
+              <Stack.Screen name="PartyStatement" component={PartyStatementScreen} />
+              <Stack.Screen name="GstLines" component={GstLinesScreen} />
+              {/* --- end parity: reports --- */}
             </Stack.Navigator>
           </StockDraftProvider>
         </BillProvider>

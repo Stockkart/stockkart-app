@@ -1,8 +1,7 @@
 /**
- * Analytics hub (the web's Analytics page): pick a period, see the Sales headline for it (one
- * call, `GET /analytics/sales`), and open one of the six reports, each loading only its own
- * endpoint. The server runs at most three analytics calls at once, so nothing else is fetched
- * ahead; a busy answer says so calmly.
+ * Analytics hub (the web's Analytics page): pick a period, see the Sales headline and the sales
+ * trend for it (one call, `GET /analytics/sales`), and open one of the six reports. Nothing else
+ * is fetched ahead: the server runs at most three analytics calls at once.
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
@@ -13,13 +12,15 @@ import { t } from '../../i18n';
 import { analyticsRange, type Period } from '../../lib/reportPeriod';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
+import { SALES_SERIES, salesFigures, salesTrend } from './analytics/analyticsCharts';
 import {
   ANALYTICS_KINDS,
   ANALYTICS_LINE,
   ANALYTICS_TITLE,
-  loadAnalytics,
   type AnalyticsKind,
 } from './analyticsView';
+import { ChartCard, TrendChart } from './charts/Charts';
+import { defaultGranularity } from './charts/chartText';
 import {
   defaultPeriod,
   FigureCard,
@@ -44,10 +45,17 @@ export function AnalyticsScreen() {
   const shop = useShop();
   const [period, setPeriod] = useState<Period>(defaultPeriod);
   const { state, refreshing, reload } = useLoad(
-    () => loadAnalytics(client, 'sales', analyticsRange(period)),
+    () =>
+      client.salesChart({
+        ...analyticsRange(period),
+        groupBy: 'product',
+        timeSeries: defaultGranularity(period),
+        topN: 1,
+        compare: true,
+      }),
     [client, shop.shopId, period.from, period.to],
   );
-  const headline = state.data?.figures.slice(0, 3) ?? [];
+  const data = state.data;
 
   return (
     <Screen
@@ -60,11 +68,25 @@ export function AnalyticsScreen() {
         <PeriodChips value={period} onChange={setPeriod} testID="analytics-period" />
         {state.status === 'failed' ? (
           <ReportProblem error={state.error} onRetry={reload} testID="analytics-error" />
-        ) : state.status === 'loading' && !state.data ? (
+        ) : state.status === 'loading' && !data ? (
           <ReportSkeleton testID="analytics-loading" />
-        ) : (
-          <FigureCard title={t('analytics.sales')} figures={headline} testID="analytics-headline" />
-        )}
+        ) : data ? (
+          <>
+            <FigureCard
+              title={t('analytics.sales')}
+              figures={salesFigures(data).slice(0, 3)}
+              testID="analytics-headline"
+            />
+            <ChartCard title={t('analytics.salesOverTime')} testID="analytics-trend-card">
+              <TrendChart
+                title={t('analytics.salesOverTime')}
+                points={salesTrend(data.timeSeries)}
+                series={SALES_SERIES()}
+                testID="analytics-trend"
+              />
+            </ChartCard>
+          </>
+        ) : null}
         <ListCard testID="analytics-reports">
           {ANALYTICS_KINDS.map((kind, i) => (
             <ListRow

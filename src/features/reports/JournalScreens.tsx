@@ -1,40 +1,50 @@
 /**
- * Entries (the web's Journal) and one entry's detail, read-only.
+ * Entries (the web's Journal) and one entry's detail.
  *
- * The list has a chip per source (All, Sales, Purchases, Money in, Money out, Manual, Reversals).
+ * The list has a chip per source (the web's Source filter). A user who may write to the books
+ * gets "New entry" at the bottom.
  * The server ignores dates when a source is set, so the period chips show under All only. Dates
  * are widened a day each side before sending: the server's date filter leaves both end days out
  * (`accountingQueryDays`).
  *
  * The detail shows each line (account, party, Dr / Cr, memo) with the server's totals, and links
- * to the entry it reverses or that reversed it. Reverse stays on the computer: it does not change
- * the bill or the stock it came from.
+ * to the entry it reverses or that reversed it. A posted entry can be reversed (the server posts
+ * the opposite entry on the same date): the phone asks first, says that the bill, payment or
+ * stock behind the entry does not change, sends one request and opens the reversal.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import type { JournalEntriesPage, JournalEntry } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
 import {
   AppText,
+  BottomSheet,
   Card,
   ChoiceChips,
   Chip,
   EmptyState,
+  FormField,
   ListCard,
   ListRow,
+  Notice,
+  PrimaryButton,
   Screen,
+  TextButton,
   type Choice,
 } from '../../components';
 import { t } from '../../i18n';
+import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
 import { dotJoin, nb } from '../../lib/text';
 import { accountingQueryDays, type Period } from '../../lib/reportPeriod';
+import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { shortDate } from '../products/productView';
+import { useBooksWrite } from './accounting/useBooksWrite';
 import {
   JOURNAL_FILTERS,
   journalItem,
@@ -44,7 +54,6 @@ import {
 } from './booksView';
 import { MoreButton } from './MoneyReportScreen';
 import {
-  ComputerRows,
   defaultPeriod,
   FigureCard,
   ItemList,
@@ -62,6 +71,7 @@ export function JournalScreen() {
   const navigation = useNavigation<RootNavigation>();
   const { client } = useServices();
   const shop = useShop();
+  const canWrite = useBooksWrite();
   const [filter, setFilter] = useState<JournalFilter>('ALL');
   const [period, setPeriod] = useState<Period>(defaultPeriod);
   const days = accountingQueryDays(period);
@@ -84,6 +94,7 @@ export function JournalScreen() {
     value: f.value,
     label: t(f.label),
   }));
+  useFocusReload(paged.reload);
 
   return (
     <Screen
@@ -91,6 +102,16 @@ export function JournalScreen() {
       onBack={() => navigation.goBack()}
       backTestID="journal-back"
       testID="journal"
+      footer={
+        canWrite ? (
+          <PrimaryButton
+            label={t('journal.new')}
+            icon="plus"
+            onPress={() => navigation.navigate('JournalNew')}
+            testID="journal-new-entry"
+          />
+        ) : undefined
+      }
     >
       <ReportScroll refreshing={paged.refreshing} onRefresh={paged.reload}>
         <ChoiceChips
@@ -127,10 +148,6 @@ export function JournalScreen() {
             <MoreButton paged={paged} testID="journal-more" />
           </>
         )}
-        <ComputerRows
-          rows={[{ label: 'books.manualEntry', path: '/dashboard/accounting/journal/new' }]}
-          testID="journal-computer"
-        />
       </ReportScroll>
     </Screen>
   );
@@ -142,8 +159,32 @@ export function JournalEntryScreen() {
   const { id } = route.params;
   const { client } = useServices();
   const { tokens } = useTheme();
+  const canWrite = useBooksWrite();
   const { state, refreshing, reload } = useLoad(() => client.accountingJournal(id), [client, id]);
   const entry = state.data;
+  const [reversing, setReversing] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  useFocusReload(reload);
+
+  async function reverse() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const reversal = await client.reverseJournal(id, reason);
+      setReversing(false);
+      navigation.replace('JournalEntry', { id: reversal.id });
+    } catch (error) {
+      setProblem(errorText(error).title);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
 
   return (
     <Screen
@@ -230,11 +271,49 @@ export function JournalEntryScreen() {
             ) : null}
           </>
         ) : null}
-        <ComputerRows
-          rows={[{ label: 'books.reverseOnComputer', path: `/dashboard/accounting/journal/${id}` }]}
-          testID="journal-entry-computer"
-        />
+        {entry && entry.status === 'POSTED' && canWrite ? (
+          <TextButton
+            label={t('journal.reverse')}
+            onPress={() => {
+              setReason('');
+              setProblem(null);
+              setReversing(true);
+            }}
+            testID="journal-entry-reverse"
+          />
+        ) : null}
       </ReportScroll>
+      <BottomSheet
+        visible={reversing}
+        title={t('journal.reverseQuestion')}
+        closeLabel={t('common.cancel')}
+        onClose={() => setReversing(false)}
+        testID="journal-reverse-sheet"
+      >
+        <View style={{ gap: tokens.space.md }}>
+          <AppText color="textSecondary">
+            {entry && entry.sourceType !== 'MANUAL' && entry.sourceType !== 'OPENING_BALANCE'
+              ? t('journal.reverseFromBill', { source: sourceLabel(entry.sourceType) })
+              : t('journal.reverseLine')}
+          </AppText>
+          <FormField
+            label={t('journal.reverseReason')}
+            value={reason}
+            onChangeText={setReason}
+            maxLength={280}
+            testID="journal-reverse-reason"
+          />
+          {problem ? (
+            <Notice tone="warning" title={problem} testID="journal-reverse-problem" />
+          ) : null}
+          <PrimaryButton
+            label={t('journal.reverseConfirm')}
+            onPress={() => void reverse()}
+            loading={busy}
+            testID="journal-reverse-confirm"
+          />
+        </View>
+      </BottomSheet>
     </Screen>
   );
 }

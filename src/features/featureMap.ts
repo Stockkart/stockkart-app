@@ -60,7 +60,13 @@ export type PhoneScreen =
   | 'CafeSoldOut'
   | 'CafeTables'
   | 'CafeCount'
-  | 'CafeThrowAway';
+  | 'CafeThrowAway'
+  // --- parity: reports (the block ends at the semicolon) ---
+  | 'ProfitLoss'
+  | 'BalanceSheet'
+  | 'ChartOfAccounts'
+  | 'CustomerAccounts'
+  | 'VendorAccounts';
 
 export interface WebPage {
   /** The web route, opened as `<WEB_URL><path>`. */
@@ -247,6 +253,7 @@ export const WEB_PAGES: readonly WebPage[] = [
     path: '/dashboard/accounting/vendors',
     label: 'web.accountingVendors',
     group: 'webGroup.accounting',
+    screen: 'VendorAccounts',
     module: 'accounting',
     planFeature: 'ACCOUNTING',
   },
@@ -254,6 +261,7 @@ export const WEB_PAGES: readonly WebPage[] = [
     path: '/dashboard/accounting/customers',
     label: 'web.accountingCustomers',
     group: 'webGroup.accounting',
+    screen: 'CustomerAccounts',
     module: 'accounting',
     planFeature: 'ACCOUNTING',
   },
@@ -269,6 +277,7 @@ export const WEB_PAGES: readonly WebPage[] = [
     path: '/dashboard/accounting/chart-of-accounts',
     label: 'web.chartOfAccounts',
     group: 'webGroup.accounting',
+    screen: 'ChartOfAccounts',
     module: 'accounting',
     planFeature: 'ACCOUNTING',
   },
@@ -426,6 +435,24 @@ export const WEB_PAGES: readonly WebPage[] = [
     vertical: 'cafe',
     screen: 'CafeThrowAway',
   },
+  // --- parity: reports --- (linked from the web's Accounting overview, not in its side menu)
+  {
+    path: '/dashboard/accounting/reports/profit-and-loss',
+    label: 'web.profitLoss',
+    group: 'webGroup.accounting',
+    screen: 'ProfitLoss',
+    module: 'accounting',
+    planFeature: 'ACCOUNTING',
+  },
+  {
+    path: '/dashboard/accounting/reports/balance-sheet',
+    label: 'web.balanceSheet',
+    group: 'webGroup.accounting',
+    screen: 'BalanceSheet',
+    module: 'accounting',
+    planFeature: 'ACCOUNTING',
+  },
+  // --- end parity: reports ---
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -851,6 +878,53 @@ export const PHONE_ENTRIES: readonly PhoneEntry[] = [
     target: { kind: 'tab', tab: 'More' },
     paths: [],
   },
+  // --- parity: reports ---
+  {
+    id: 'profitLoss',
+    label: 'books.profitLoss',
+    icon: 'trend',
+    group: 'accounts',
+    target: screen('ProfitLoss'),
+    paths: ['/dashboard/accounting/reports/profit-and-loss'],
+    keywords: ['accounting', 'p&l', 'income', 'expenses', 'net profit', 'loss'],
+  },
+  {
+    id: 'balanceSheet',
+    label: 'books.balanceSheet',
+    icon: 'credit',
+    group: 'accounts',
+    target: screen('BalanceSheet'),
+    paths: ['/dashboard/accounting/reports/balance-sheet'],
+    keywords: ['accounting', 'assets', 'liabilities', 'equity', 'capital'],
+  },
+  {
+    id: 'customerAccounts',
+    label: 'books.partyCustomers',
+    icon: 'person',
+    group: 'accounts',
+    target: screen('CustomerAccounts'),
+    paths: ['/dashboard/accounting/customers'],
+    keywords: ['accounting', 'debtors', 'receivable', 'statement', 'khata'],
+  },
+  {
+    id: 'vendorAccounts',
+    label: 'books.partyVendors',
+    icon: 'vendor',
+    group: 'accounts',
+    target: screen('VendorAccounts'),
+    paths: ['/dashboard/accounting/vendors'],
+    keywords: ['accounting', 'creditors', 'payable', 'statement', 'supplier'],
+  },
+  {
+    id: 'chartOfAccounts',
+    label: 'accounts.title',
+    icon: 'document',
+    group: 'accounts',
+    target: screen('ChartOfAccounts'),
+    paths: ['/dashboard/accounting/chart-of-accounts'],
+    keywords: ['accounting', 'account', 'heads', 'add account', 'expense head'],
+  },
+  // --- end parity: reports ---
 ];
 
 /** The most shortcuts Home shows. */

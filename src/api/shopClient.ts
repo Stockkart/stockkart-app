@@ -153,6 +153,9 @@ import type {
 } from './contracts';
 import type { GstFileKind } from '../lib/reportFiles';
 import { type CafeClient, cafeClientMethods } from './cafeClient';
+// --- parity: reports ---
+import { createReportsCalls, type ReportsCalls } from './reportsCalls';
+// --- end parity: reports ---
 
 export interface ShopClientDeps {
   transport: Transport;
@@ -1019,5 +1022,14 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
       }),
     }),
     // --- end wave 7 ---
+    // --- parity: reports ---
+    ...createReportsCalls({ call }),
+    // --- end parity: reports ---
   };
 }
+
+// --- parity: reports ---
+/** The reports, analytics and accounting calls live in `reportsCalls.ts`. */
+// eslint-disable-next-line @typescript-eslint/no-empty-interface, @typescript-eslint/no-empty-object-type
+export interface ShopClient extends ReportsCalls {}
+// --- end parity: reports ---

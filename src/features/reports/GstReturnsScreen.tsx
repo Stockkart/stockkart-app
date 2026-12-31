@@ -4,7 +4,8 @@
  * GSTR-1 warns about sale lines whose HSN the GST portal will reject. Share sends the server's
  * Excel (and, for GSTR-1, the GST portal's offline JSON); it is offered once the return has
  * loaded, so a refusal such as "Shop state is not configured…" shows word for word first.
- * The line-by-line tables stay on the computer.
+ * Under the cards, "Line by line" lists every table of GSTR-1 / GSTR-2 that has rows; each opens
+ * its rows (`GstLinesScreen`). GSTR-3B shows all its sections, 3.2 as a list.
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
@@ -17,6 +18,8 @@ import {
   ChoiceChips,
   DateSheet,
   EmptyState,
+  ListCard,
+  ListRow,
   Notice,
   OptionSheet,
   PrimaryButton,
@@ -31,17 +34,18 @@ import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { shortDate } from '../products/productView';
+import { gstr3bMoreGroups, gstTables, interStateItems, type GstTableRow } from './gstLinesView';
 import { GST_RETURNS, gstr1Groups, gstr2Groups, gstr3bGroups, type GstReturn } from './gstView';
 import {
-  ComputerRows,
   FigureCard,
+  ItemList,
   ReportProblem,
   ReportScroll,
   ReportSkeleton,
   ShareProblem,
   useReportShare,
 } from './ReportParts';
-import type { FigureGroup } from './reportView';
+import type { FigureGroup, ReportItem } from './reportView';
 import type { GstHsnIssue } from '../../api/contracts';
 
 type MonthChoice = 'this' | 'last' | 'pick';
@@ -54,6 +58,10 @@ export function monthLabel(month: string): string {
 interface Loaded {
   groups: FigureGroup[];
   issues: GstHsnIssue[];
+  /** GSTR-1 / GSTR-2: the tables that have rows. */
+  tables: GstTableRow[];
+  /** GSTR-3B 3.2: supplies to other states. */
+  interState: ReportItem[];
 }
 
 export function GstReturnsScreen() {
@@ -73,10 +81,24 @@ export function GstReturnsScreen() {
   const { state, refreshing, reload } = useLoad<Loaded>(async () => {
     if (kind === 'gstr1') {
       const r = await client.gstr1(month);
-      return { groups: gstr1Groups(r), issues: r.hsnIssues ?? [] };
+      return {
+        groups: gstr1Groups(r),
+        issues: r.hsnIssues ?? [],
+        tables: gstTables('gstr1', r),
+        interState: [],
+      };
     }
-    if (kind === 'gstr2') return { groups: gstr2Groups(await client.gstr2(month)), issues: [] };
-    return { groups: gstr3bGroups(await client.gstr3b(month)), issues: [] };
+    if (kind === 'gstr2') {
+      const r = await client.gstr2(month);
+      return { groups: gstr2Groups(r), issues: [], tables: gstTables('gstr2', r), interState: [] };
+    }
+    const r = await client.gstr3b(month);
+    return {
+      groups: [...gstr3bGroups(r), ...gstr3bMoreGroups(r)],
+      issues: [],
+      tables: [],
+      interState: interStateItems(r),
+    };
   }, [client, shop.shopId, kind, month]);
 
   const monthChoice: MonthChoice =
@@ -174,12 +196,47 @@ export function GstReturnsScreen() {
                 />
               ))
             )}
+            {state.data.interState.length > 0 ? (
+              <>
+                <AppText variant="heading" accessibilityRole="header">
+                  {t('gst.s32')}
+                </AppText>
+                <ItemList
+                  entries={state.data.interState.map((item, i) => ({
+                    item,
+                    testID: `gst-interstate-${i}`,
+                  }))}
+                  testID="gst-interstate"
+                />
+              </>
+            ) : null}
+            {state.data.tables.length > 0 && kind !== 'gstr3b' ? (
+              <>
+                <AppText variant="heading" accessibilityRole="header">
+                  {t('gst.lineByLine')}
+                </AppText>
+                <ListCard testID="gst-tables">
+                  {state.data.tables.map((table, i, all) => (
+                    <ListRow
+                      key={table.key}
+                      label={table.label}
+                      line={t('gst.linesCount', { count: table.lines })}
+                      onPress={() =>
+                        navigation.navigate('GstLines', {
+                          ret: kind,
+                          table: table.key,
+                          period: month,
+                        })
+                      }
+                      last={i === all.length - 1}
+                      testID={`gst-table-${i}`}
+                    />
+                  ))}
+                </ListCard>
+              </>
+            ) : null}
           </View>
         ) : null}
-        <ComputerRows
-          rows={[{ label: 'gst.linesOnComputer', path: '/dashboard/taxes' }]}
-          testID="gst-computer"
-        />
       </ReportScroll>
       <DateSheet
         visible={picking}

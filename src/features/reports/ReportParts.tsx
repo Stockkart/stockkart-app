@@ -20,6 +20,7 @@ import {
   ListCard,
   ListRow,
   Notice,
+  SecondaryButton,
   SkeletonList,
   type Choice,
 } from '../../components';
@@ -204,6 +205,8 @@ export interface ItemListEntry {
   item: ReportItem;
   /** Opens the row's own screen. A row without it opens its details sheet when it has `more`. */
   onPress?: () => void;
+  /** A button under the details in the row's sheet (Open product, See the ledger). */
+  action?: { label: string; onPress: () => void };
   testID: string;
 }
 
@@ -218,7 +221,11 @@ export function ItemList({
   entries: readonly ItemListEntry[];
   testID?: string;
 }) {
-  const [open, setOpen] = useState<ReportItem | null>(null);
+  const { tokens } = useTheme();
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const opened = entries.find((e) => e.item.key === openKey) ?? null;
+  const open = opened?.item ?? null;
+  const setOpen = (item: ReportItem | null) => setOpenKey(item?.key ?? null);
   return (
     <>
       <ListCard testID={testID}>
@@ -254,13 +261,24 @@ export function ItemList({
         testID={testID ? `${testID}-sheet` : 'report-item-sheet'}
       >
         {open ? (
-          <View>
+          <View style={{ gap: tokens.space.md }}>
             {open.line ? (
-              <AppText variant="secondary" color="textSecondary" style={{ marginBottom: 12 }}>
+              <AppText variant="secondary" color="textSecondary">
                 {open.line}
               </AppText>
             ) : null}
             <FigureLines figures={open.more ?? []} testID="report-item-more" />
+            {opened?.action ? (
+              <SecondaryButton
+                label={opened.action.label}
+                onPress={() => {
+                  const run = opened.action?.onPress;
+                  setOpen(null);
+                  run?.();
+                }}
+                testID="report-item-action"
+              />
+            ) : null}
           </View>
         ) : null}
       </BottomSheet>
@@ -312,6 +330,66 @@ export function ActiveFilters({
         </Pressable>
       ))}
     </ScrollView>
+  );
+}
+
+/**
+ * Tick several: the web's check boxes as chips (transaction types). Nothing ticked is allowed;
+ * what that means is the caller's to say.
+ */
+export function ToggleChips({
+  choices,
+  values,
+  onToggle,
+  label,
+  testID,
+}: {
+  choices: ReadonlyArray<{ value: string; label: string }>;
+  values: readonly string[];
+  onToggle: (value: string) => void;
+  label: string;
+  testID: string;
+}) {
+  const { tokens } = useTheme();
+  return (
+    <View
+      accessibilityLabel={label}
+      style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space.sm }}
+      testID={testID}
+    >
+      {choices.map((choice) => {
+        const checked = values.includes(choice.value);
+        return (
+          <Pressable
+            key={choice.value}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked }}
+            accessibilityLabel={choice.label}
+            onPress={() => onToggle(choice.value)}
+            style={({ pressed }) => ({
+              minHeight: 48,
+              maxWidth: '100%',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: tokens.space.xs,
+              paddingHorizontal: tokens.space.md,
+              paddingVertical: tokens.space.xs,
+              borderRadius: tokens.radius.pill,
+              borderWidth: 1,
+              borderColor: checked ? tokens.color.brand : tokens.color.borderStrong,
+              backgroundColor: checked ? tokens.color.brand : tokens.color.bgElevated,
+              opacity: pressed ? 0.85 : 1,
+            })}
+            testID={`${testID}-${choice.value}`}
+          >
+            {checked ? <Icon name="check" size={18} color="textInverse" /> : null}
+            <AppText color={checked ? 'textInverse' : 'textPrimary'} style={{ flexShrink: 1 }}>
+              {choice.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
