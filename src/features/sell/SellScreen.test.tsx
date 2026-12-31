@@ -5,6 +5,7 @@ import type { CartResponse, InventoryItem } from '../../api/contracts';
 import { ServerRefusal } from '../../api/transport';
 import { navigation } from '../../../test-support/navigation';
 import { fakeClient, renderScreen, SHOP, USER } from '../../../test-support/screen-harness';
+import { sellSearchRequest } from './searchRequest';
 import { SellScreen } from './SellScreen';
 
 const MAGGI: InventoryItem = {
@@ -48,6 +49,8 @@ const withMaggi = (quantity: number): CartResponse => ({
 const found = (items: InventoryItem[]) => ({
   data: items,
   page: { page: 0, size: 20, totalItems: items.length, totalPages: 1 },
+  facets: {},
+  appliedSort: null,
 });
 
 describe('SellScreen', () => {
@@ -61,7 +64,7 @@ describe('SellScreen', () => {
 
   it('typing searches in-stock batches; a tap adds one and shows the server totals', async () => {
     const client = fakeClient({
-      search: async () => found([MAGGI]),
+      searchProducts: async () => found([MAGGI]),
       createBill: async () => EMPTY,
       changeBill: async () => withMaggi(1),
     });
@@ -69,7 +72,7 @@ describe('SellScreen', () => {
     fireEvent.change(await screen.findByTestId('sell-search'), { target: { value: 'mag' } });
     fireEvent.click(await screen.findByTestId(`sell-result-${MAGGI.id}`));
     await screen.findByTestId('sell-line-0');
-    expect(client.search).toHaveBeenCalledWith('mag', 'scan-sell');
+    expect(client.searchProducts).toHaveBeenCalledWith(sellSearchRequest('mag', null, 0));
     expect(client.createBill).toHaveBeenCalledWith({ businessType: 'grocery' });
     expect(client.changeBill).toHaveBeenCalledWith({
       businessType: 'grocery',
@@ -103,7 +106,7 @@ describe('SellScreen', () => {
 
   it("shows the server's refusal word for word", async () => {
     const client = fakeClient({
-      search: async () => found([MAGGI]),
+      searchProducts: async () => found([MAGGI]),
       createBill: async () => EMPTY,
       changeBill: async () => {
         throw new ServerRefusal(400, 'Insufficient stock for product: Maggi Noodles 70g');

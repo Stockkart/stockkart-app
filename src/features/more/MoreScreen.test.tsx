@@ -125,4 +125,20 @@ describe('MoreScreen (the Menu tab)', () => {
     expect(screen.queryByTestId('more-page-/dashboard/mis/stock')).toBeNull();
     expect(screen.getByTestId('more-page-/dashboard/product-entry')).toBeTruthy();
   });
+
+  // --- parity: search and products ---
+  it('searching "product search" finds the Products tab and jumps to it', async () => {
+    renderScreen(<MoreScreen />);
+    // The tabs are not tiles of the Menu.
+    expect(screen.queryByTestId('more-page-/dashboard/product-search')).toBeNull();
+    fireEvent.change(screen.getByTestId('more-search'), { target: { value: 'product search' } });
+    const tile = await screen.findByTestId('more-page-/dashboard/product-search');
+    expect(tile.textContent).toContain('Products');
+    fireEvent.click(tile);
+    expect(navigation.navigate).toHaveBeenCalledWith('Main', { screen: 'Products' });
+    fireEvent.change(screen.getByTestId('more-search'), { target: { value: 'credit' } });
+    fireEvent.click(await screen.findByTestId('more-page-/dashboard/credit'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Main', { screen: 'Credit' });
+  });
+  // --- end parity: search and products ---
 });

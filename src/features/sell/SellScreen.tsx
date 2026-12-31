@@ -8,7 +8,7 @@
  * and the totals are always the server's. A cafe shop sees that its billing is on the computer.
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -33,15 +33,14 @@ import {
 import { t, tn } from '../../i18n';
 import { errorText } from '../../lib/errors';
 import { rupees } from '../../lib/money';
-import { dotJoin } from '../../lib/text';
 import type { RootNavigation, TabParams } from '../../navigation/routes';
 import { typeScale, useTheme } from '../../theme';
 import { actionRefused, itemAdded } from '../../theme/haptics';
 // wave 7: cafe
 import { CafeOrdersTab } from '../cafe/CafeOrdersTab';
-import { stockLine } from '../products/productView';
 import { lineItemId } from './billController';
-import { looksLikeBarcode, pickDirectAddMatch, SEARCH_DEBOUNCE_MS } from './directAdd';
+import { looksLikeBarcode, pickDirectAddMatch } from './directAdd';
+import { SellSearchResults, useSellSearch } from './SellSearch';
 
 export type Results =
   | { status: 'idle' }
@@ -64,10 +63,10 @@ function SellCounter() {
   const { tokens } = useTheme();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Results>({ status: 'idle' });
   const [failure, setFailure] = useState<unknown>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const searchRun = useRef(0);
+  // parity: search and products (the search itself lives in `SellSearch.tsx`)
+  const search = useSellSearch(query);
 
   // A scan with several matches comes back here with its barcode in the search box.
   const routeQuery = route.params?.query;
@@ -75,34 +74,6 @@ function SellCounter() {
   useEffect(() => {
     if (routeQuery) setQuery(routeQuery);
   }, [routeQuery, routeNonce]);
-
-  // Debounced search; a newer keystroke cancels an older answer.
-  useEffect(() => {
-    const text = query.trim();
-    const id = ++searchRun.current;
-    if (text === '') {
-      setResults({ status: 'idle' });
-      return;
-    }
-    setResults({ status: 'searching' });
-    const timer = setTimeout(() => {
-      client.search(text, 'scan-sell').then(
-        (answer) => {
-          if (id !== searchRun.current) return;
-          setResults({
-            status: 'ready',
-            items: answer.data ?? [],
-            total: answer.page?.totalItems ?? 0,
-          });
-        },
-        (error: unknown) => {
-          if (id !== searchRun.current) return;
-          setResults({ status: 'failed', error });
-        },
-      );
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [query, client]);
 
   async function act(work: () => Promise<void>) {
     setFailure(null);
@@ -192,7 +163,7 @@ function SellCounter() {
       </View>
 
       {searching ? (
-        <SearchResults results={results} onPick={add} />
+        <SellSearchResults search={search} onPick={add} />
       ) : state.restoring ? (
         <View style={{ paddingHorizontal: SCREEN_PADDING }}>
           <SkeletonList rows={3} testID="sell-skeleton" />
@@ -297,67 +268,8 @@ function SellCounter() {
   );
 }
 
-function SearchResults({
-  results,
-  onPick,
-}: {
-  results: Results;
-  onPick: (item: InventoryItem) => void;
-}) {
-  if (results.status === 'searching' || results.status === 'idle') {
-    return (
-      <View style={{ paddingHorizontal: SCREEN_PADDING }}>
-        <SkeletonList rows={4} testID="sell-results-loading" />
-      </View>
-    );
-  }
-  if (results.status === 'failed') {
-    const text = errorText(results.error);
-    return (
-      <View style={{ paddingHorizontal: SCREEN_PADDING }}>
-        <Notice tone="danger" title={text.title} line={text.line} testID="sell-results-error" />
-      </View>
-    );
-  }
-  if (results.items.length === 0) {
-    return <EmptyState sentence={t('sell.noMatch')} testID="sell-no-match" />;
-  }
-  return (
-    <ScrollView
-      style={{ flex: 1 }}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingHorizontal: SCREEN_PADDING, paddingBottom: SCREEN_PADDING }}
-      testID="sell-results"
-    >
-      <ListCard>
-        {results.items.map((item, i) => (
-          <ListRow
-            key={item.id}
-            label={item.name ?? t('common.unnamed')}
-            line={resultLine(item)}
-            amount={rupees(item.priceToRetail)}
-            onPress={() => onPick(item)}
-            accessibilityLabel={t('sell.addItem', {
-              name: item.name ?? t('common.unnamed'),
-              price: rupees(item.priceToRetail),
-            })}
-            last={i === results.items.length - 1}
-            testID={`sell-result-${item.id}`}
-          />
-        ))}
-      </ListCard>
-    </ScrollView>
-  );
-}
-
-/** A search row's second line: company, stock left, batch. */
-export function resultLine(item: InventoryItem): string {
-  return dotJoin(
-    item.companyName,
-    stockLine(item),
-    item.batchNo ? t('sell.batch', { batch: item.batchNo }) : null,
-  );
-}
+/** A search row's second line: company, stock left, batch (also used by the estimate editor). */
+export { sellResultLine as resultLine } from './SellSearch';
 
 /** Units on the bill (2 Parle-G + 1 salt = 3), for the pinned bar. */
 export function itemCount(lines: readonly Pick<CartLine, 'quantity'>[]): number {
