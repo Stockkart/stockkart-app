@@ -2719,3 +2719,25 @@ export interface AmendVendorBillPreview {
   journalReposted?: boolean;
 }
 // --- end parity: sales ---
+// --- parity: search and products ---
+/**
+ * (`InventoryDetailResponse`, adds to `InventoryItem` above) What the desktop's product details
+ * show: counts, alert level, pack, dates, supplier. Search types live in `searchCalls.ts`.
+ */
+export interface InventoryItem {
+  productId?: string | null;
+  description?: string | null;
+  /** Units ever received / sold from this batch, in the unit stock is shown in. */
+  receivedCount?: number | null;
+  soldCount?: number | null;
+  /** The low-stock alert level; null when none is set. */
+  thresholdCount?: number | null;
+  unitsPerPack?: number | null;
+  unitConversions?: { unit?: string | null; factor?: number | null } | null;
+  purchaseDate?: string | null;
+  createdAt?: string | null;
+  vendorId?: string | null;
+  billingMode?: 'REGULAR' | 'BASIC' | null;
+  saleAdditionalDiscount?: number | null;
+}
+// --- end parity: search and products ---

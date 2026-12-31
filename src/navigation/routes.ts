@@ -156,6 +156,10 @@ export type RootParams = {
   /** Correct a purchase bill's charges, discount or round off. */
   VendorBillAmend: { bill: VendorBill };
   // --- end parity: sales ---
+  // --- parity: search and products ---
+  /** Edit a batch's details (name, company, barcode, location, HSN, the shop's own fields). */
+  ProductEdit: { item: InventoryItem };
+  // --- end parity: search and products ---
 };
 
 /** wave 7: the table session an Order screen is for (from the table board). */

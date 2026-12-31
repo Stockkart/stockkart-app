@@ -156,6 +156,9 @@ import type {
 } from './contracts';
 import type { GstFileKind } from '../lib/reportFiles';
 import { type CafeClient, cafeClientMethods } from './cafeClient';
+// --- parity: search and products ---
+import { createSearchCalls, type SearchCalls } from './searchCalls';
+// --- end parity: search and products ---
 
 export interface ShopClientDeps {
   transport: Transport;
@@ -180,7 +183,7 @@ export function isPlanExpiredRefusal(error: unknown): boolean {
 export const SEARCH_PAGE_SIZE = 20;
 
 /** wave 7: the cafe calls live in `cafeClient.ts`. */
-export interface ShopClient extends TeamPlanCalls, CafeClient, SalesCalls {
+export interface ShopClient extends TeamPlanCalls, CafeClient, SalesCalls, SearchCalls {
   login(request: LoginRequest): Promise<LoginResponse>;
   logout(request: LogoutRequest): Promise<void>;
   myShops(): Promise<ShopMembership[]>;
@@ -1025,5 +1028,8 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
     // --- parity: sales (`salesCalls.ts`) ---
     ...createSalesCalls({ call: (method, path, body) => call(method, path, body) }),
     // --- end parity: sales ---
+    // --- parity: search and products (`searchCalls.ts`) ---
+    ...createSearchCalls({ call }),
+    // --- end parity: search and products ---
   };
 }

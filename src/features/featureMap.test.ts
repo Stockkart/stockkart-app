@@ -11,6 +11,7 @@ import {
   PHONE_ENTRIES,
   phoneMenu,
   searchMenu,
+  TAB_ENTRIES,
   WEB_PAGES,
   webLink,
   type WebPage,
@@ -44,6 +45,8 @@ describe('featureMap: the web menu', () => {
       ['/dashboard/credit', 'Credit'],
       ['/dashboard/cafe-orders', 'Sell'],
       ['/dashboard/menu-sell', 'Sell'],
+      // parity: search and products — a cafe's Ingredient Search is its Products tab
+      ['/dashboard/manual-stock', 'Products'],
     ]);
   });
 
@@ -256,4 +259,40 @@ describe('featureMap: search', () => {
       '/dashboard/accounting/chart-of-accounts',
     ]);
   });
+
+  // --- parity: search and products ---
+  it('finds the tabs by name, website name and everyday words, ahead of Menu pages', () => {
+    expect(found('grocery', 'product search')).toEqual(['tabProducts']);
+    expect(found('grocery', 'products')[0]).toBe('tabProducts');
+    expect(found('grocery', 'sell')[0]).toBe('tabSell');
+    expect(found('grocery', 'scan')).toContain('tabSell');
+    expect(found('grocery', 'credit')[0]).toBe('tabCredit');
+    expect(found('grocery', 'udhaar')[0]).toBe('tabCredit');
+    expect(found('grocery', 'home')[0]).toBe('tabHome');
+    expect(found('grocery', 'dashboard')).toContain('tabHome');
+  });
+
+  it('a cafe finds Ingredients and Orders in place of Products and Sell', () => {
+    expect(found('cafe', 'ingredient search')).toEqual(['tabIngredients']);
+    expect(found('cafe', 'product search')).toEqual(['tabIngredients']);
+    expect(found('cafe', 'sell')).toContain('tabOrders');
+    expect(found('cafe', 'sell')).not.toContain('tabSell');
+    expect(found('grocery', 'ingredient')).not.toContain('tabIngredients');
+  });
+
+  it('tabs are search results only: never tiles, shortcuts or duplicates of a Menu page', () => {
+    const menu = phoneMenu('grocery');
+    const tabIds = (menu.tabs ?? []).map((e) => e.id);
+    expect(tabIds).toEqual(['tabHome', 'tabSell', 'tabProducts', 'tabCredit']);
+    expect(menu.entries.map((e) => e.id).filter((id) => tabIds.includes(id))).toEqual([]);
+    const ids = new Set(PHONE_ENTRIES.map((e) => e.id));
+    for (const entry of TAB_ENTRIES) {
+      expect(ids.has(entry.id), entry.id).toBe(false);
+      expect(entry.target.kind, entry.id).toBe('tab');
+      expect(STRINGS_EN[entry.label], entry.id).toBeTruthy();
+      expect(ICON_NAMES, entry.id).toContain(entry.icon);
+      for (const word of entry.keywords ?? []) expect(word, entry.id).toBe(word.toLowerCase());
+    }
+  });
+  // --- end parity: search and products ---
 });

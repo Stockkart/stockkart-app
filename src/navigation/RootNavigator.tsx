@@ -37,6 +37,8 @@ import { EditShortcutsScreen } from '../features/home/EditShortcutsScreen';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { MoreScreen } from '../features/more/MoreScreen';
 import { ProductDetailScreen } from '../features/products/ProductDetailScreen';
+// parity: search and products
+import { ProductEditScreen } from '../features/products/ProductEditScreen';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { LowStockScreen } from '../features/reminders/LowStockScreen';
 import { ReminderDetailScreen } from '../features/reminders/ReminderDetailScreen';
@@ -165,7 +167,14 @@ function MainTabs() {
           fontSize: TAB_LABEL_SIZE,
           lineHeight: TAB_LABEL_LINE,
         },
-        tabBarLabel: t(cafe && route.name === 'Sell' ? 'tab.orders' : TAB_LABEL[route.name]),
+        // parity: search and products — a cafe's Products tab reads "Stock" (its screen is Ingredients).
+        tabBarLabel: t(
+          cafe && route.name === 'Sell'
+            ? 'tab.orders'
+            : cafe && route.name === 'Products'
+            ? 'tab.ingredients'
+            : TAB_LABEL[route.name],
+        ),
         tabBarButtonTestID: `tab-${route.name}`,
         tabBarIcon: ({ focused }) => (
           <Icon
@@ -315,6 +324,9 @@ export function RootNavigator() {
               <Stack.Screen name="EstimateBill" component={EstimateBillScreen} />
               <Stack.Screen name="VendorBillAmend" component={VendorBillAmendScreen} />
               {/* --- end parity: sales --- */}
+              {/* --- parity: search and products --- */}
+              <Stack.Screen name="ProductEdit" component={ProductEditScreen} />
+              {/* --- end parity: search and products --- */}
             </Stack.Navigator>
           </StockDraftProvider>
         </BillProvider>

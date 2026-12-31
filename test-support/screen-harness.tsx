@@ -304,6 +304,17 @@ export function fakeClient(overrides: Partial<Record<keyof ShopClient, unknown>>
     previewVendorBillAmend: never,
     amendVendorBill: never,
     // --- end parity: sales ---
+    // --- parity: search and products ---
+    searchFields: async () => ({ fields: [], defaultSort: null }),
+    searchProducts: async () => ({
+      data: [],
+      page: { page: 0, size: 20, totalItems: 0, totalPages: 0 },
+      facets: {},
+      appliedSort: null,
+    }),
+    searchValues: async () => [],
+    updateProduct: never,
+    // --- end parity: search and products ---
     ...overrides,
   };
   const client = {} as Record<string, unknown>;

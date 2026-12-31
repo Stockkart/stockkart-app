@@ -426,6 +426,17 @@ export const WEB_PAGES: readonly WebPage[] = [
     vertical: 'cafe',
     screen: 'CafeThrowAway',
   },
+  // --- parity: search and products ---
+  // A cafe has Ingredient Search where other shops have Product Search (`plugins/cafe/src/nav.ts`):
+  // the Products tab does it, with the cafe's wording.
+  {
+    path: '/dashboard/manual-stock',
+    label: 'web.cafeIngredientSearch',
+    group: 'webGroup.cafe',
+    vertical: 'cafe',
+    phone: 'Products',
+  },
+  // --- end parity: search and products ---
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -916,6 +927,8 @@ export interface PhoneMenu {
   computer: WebPage[];
   /** Every entry the user can open, Menu pages first and then "All": the shortcut choices. */
   entries: PhoneEntry[];
+  /** parity: search and products — the tabs, found by the Menu's search only (never tiles). */
+  tabs?: PhoneEntry[];
 }
 
 /**
@@ -935,7 +948,7 @@ export function phoneMenu(
   const computer = WEB_PAGES.filter(
     (page) => page.phone === undefined && !page.screen && pageShown(page, verticalId, opens),
   );
-  return { groups, computer, entries };
+  return { groups, computer, entries, tabs: tabEntries(verticalId) };
 }
 
 /** The test id of an entry's tile: its first web page, as the old More rows had. */
@@ -969,6 +982,20 @@ export function searchMenu(menu: PhoneMenu, query: string): MenuSearch {
   const hits = (haystack: string[]) =>
     typed.every((word) => haystack.some((have) => have.startsWith(word)));
   const ranked: Array<{ entry: PhoneEntry; rank: number }> = [];
+  // parity: search and products — a tab is found by its name, its website name ("product
+  // search") and its everyday words; at the same rank it comes before a Menu page.
+  for (const entry of menu.tabs ?? []) {
+    const name = words(t(entry.label));
+    const web = entry.paths.flatMap((path) => {
+      const page = PAGE_BY_PATH.get(path);
+      return page ? words(t(page.label)) : [];
+    });
+    if (hits(name)) ranked.push({ entry, rank: 0 });
+    else if (hits([...name, ...web])) ranked.push({ entry, rank: 1 });
+    else if (hits([...name, ...web, ...(entry.keywords ?? []).flatMap(words)])) {
+      ranked.push({ entry, rank: 2 });
+    }
+  }
   for (const group of menu.groups) {
     for (const entry of group.entries) {
       const name = words(`${t(entry.label)} ${entry.short ? t(entry.short) : ''}`);
@@ -999,3 +1026,81 @@ export function canSellOnPhone(verticalId: string): boolean {
 export function webLink(webUrl: string, page: Pick<WebPage, 'path'>): string {
   return `${webUrl.replace(/\/+$/, '')}${page.path}`;
 }
+
+// --- parity: search and products ---
+/** A tab as a Menu search result; `vertical` / `notVertical` as on a web page. */
+export interface TabEntry extends PhoneEntry {
+  vertical?: 'cafe';
+  notVertical?: 'cafe';
+}
+
+/**
+ * The bottom tabs as things the Menu's search can find: typing "product search", "sell",
+ * "credit" or "home" shows the tab and a tap jumps to it. They are never tiles or shortcuts (the
+ * tabs are always on screen); a cafe gets Orders and Ingredients in place of Sell and Products.
+ */
+export const TAB_ENTRIES: readonly TabEntry[] = [
+  {
+    id: 'tabHome',
+    label: 'tab.home',
+    icon: 'home',
+    target: { kind: 'tab', tab: 'Home' },
+    paths: ['/dashboard'],
+    keywords: ['today', 'sales today', 'overview', 'summary', 'start'],
+  },
+  {
+    id: 'tabSell',
+    label: 'tab.sell',
+    icon: 'sell',
+    target: { kind: 'tab', tab: 'Sell' },
+    paths: ['/dashboard/scan-sell'],
+    keywords: ['bill', 'billing', 'new bill', 'counter', 'cart', 'checkout', 'invoice'],
+    notVertical: 'cafe',
+  },
+  {
+    id: 'tabOrders',
+    label: 'tab.orders',
+    icon: 'sell',
+    target: { kind: 'tab', tab: 'Sell' },
+    paths: ['/dashboard/cafe-orders', '/dashboard/menu-sell'],
+    keywords: ['sell', 'bill', 'billing', 'counter', 'kitchen', 'kot', 'take away'],
+    vertical: 'cafe',
+  },
+  {
+    id: 'tabProducts',
+    label: 'tab.products',
+    icon: 'products',
+    target: { kind: 'tab', tab: 'Products' },
+    paths: ['/dashboard/product-search'],
+    keywords: ['find', 'item', 'items', 'lookup', 'price check', 'barcode', 'batch', 'expiry'],
+    notVertical: 'cafe',
+  },
+  {
+    id: 'tabIngredients',
+    // The screen's title; the tab itself reads "Stock" (the longer word does not fit a tab).
+    label: 'products.ingredientsTitle',
+    icon: 'products',
+    target: { kind: 'tab', tab: 'Products' },
+    paths: ['/dashboard/manual-stock'],
+    keywords: ['stock', 'products', 'product search', 'find', 'item', 'items', 'raw material'],
+    vertical: 'cafe',
+  },
+  {
+    id: 'tabCredit',
+    label: 'tab.credit',
+    icon: 'credit',
+    target: { kind: 'tab', tab: 'Credit' },
+    paths: ['/dashboard/credit'],
+    keywords: ['udhaar', 'udhar', 'khata', 'owe', 'owes', 'dues', 'due', 'collect'],
+  },
+];
+
+/** The tabs a shop of `verticalId` has, as search results. */
+export function tabEntries(verticalId: string): PhoneEntry[] {
+  return TAB_ENTRIES.filter(
+    (entry) =>
+      !(entry.vertical && entry.vertical !== verticalId) &&
+      !(entry.notVertical && entry.notVertical === verticalId),
+  );
+}
+// --- end parity: search and products ---
