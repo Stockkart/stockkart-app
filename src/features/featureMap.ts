@@ -45,7 +45,15 @@ export type PhoneScreen =
   | 'Journal'
   | 'Ledger'
   | 'TrialBalance'
-  | 'GstReturns';
+  | 'GstReturns'
+  // wave 5: staff (HR for owners)
+  | 'StaffPeople'
+  | 'StaffToday'
+  | 'StaffRequests'
+  | 'StaffSalaries'
+  | 'StaffAdvances'
+  | 'StaffNotices'
+  | 'StaffSettings';
 
 export interface WebPage {
   /** The web route, opened as `<WEB_URL><path>`. */
@@ -265,13 +273,49 @@ export const WEB_PAGES: readonly WebPage[] = [
     module: 'taxes',
   },
   // HR
-  { path: '/dashboard/hr/employees', label: 'web.employees', group: 'webGroup.hr' },
-  { path: '/dashboard/hr/attendance', label: 'web.attendance', group: 'webGroup.hr' },
-  { path: '/dashboard/hr/leave', label: 'web.leave', group: 'webGroup.hr' },
-  { path: '/dashboard/hr/payroll', label: 'web.payroll', group: 'webGroup.hr' },
-  { path: '/dashboard/hr/advances', label: 'web.advances', group: 'webGroup.hr' },
-  { path: '/dashboard/hr/notices', label: 'web.notices', group: 'webGroup.hr' },
-  { path: '/dashboard/hr/settings', label: 'web.hrSettings', group: 'webGroup.hr' },
+  // HR (wave 5: every page has a phone screen; More also has one "Staff" entry for all of them)
+  {
+    path: '/dashboard/hr/employees',
+    label: 'web.employees',
+    group: 'webGroup.hr',
+    screen: 'StaffPeople',
+  },
+  {
+    path: '/dashboard/hr/attendance',
+    label: 'web.attendance',
+    group: 'webGroup.hr',
+    screen: 'StaffToday',
+  },
+  {
+    path: '/dashboard/hr/leave',
+    label: 'web.leave',
+    group: 'webGroup.hr',
+    screen: 'StaffRequests',
+  },
+  {
+    path: '/dashboard/hr/payroll',
+    label: 'web.payroll',
+    group: 'webGroup.hr',
+    screen: 'StaffSalaries',
+  },
+  {
+    path: '/dashboard/hr/advances',
+    label: 'web.advances',
+    group: 'webGroup.hr',
+    screen: 'StaffAdvances',
+  },
+  {
+    path: '/dashboard/hr/notices',
+    label: 'web.notices',
+    group: 'webGroup.hr',
+    screen: 'StaffNotices',
+  },
+  {
+    path: '/dashboard/hr/settings',
+    label: 'web.hrSettings',
+    group: 'webGroup.hr',
+    screen: 'StaffSettings',
+  },
   // Team & marketing (wave 6: one Team screen; My Invitations is also on the shop picker)
   {
     path: '/dashboard/invitations',

@@ -36,6 +36,7 @@ export interface FormFieldProps
     | 'maxLength'
     | 'editable'
     | 'textContentType'
+    | 'multiline'
   > {
   label: string;
   /** Shown under the input in `danger`; replaces the helper while present. */

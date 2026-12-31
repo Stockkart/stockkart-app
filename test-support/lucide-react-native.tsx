@@ -106,6 +106,12 @@ export const {
   History,
   Tag,
   Undo2,
+  // wave 5: staff
+  Clock,
+  Inbox,
+  IndianRupee,
+  Megaphone,
+  Settings,
 } = icons;
 
 export type LucideIcon = ReturnType<typeof fakeIcon>;

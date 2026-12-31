@@ -70,4 +70,19 @@ describe('invoiceFiles', () => {
       expect.objectContaining({ uti: 'org.openxmlformats.spreadsheetml.sheet' }),
     );
   });
+
+  // wave 5: payslips
+  it('shares any PDF under the name it is given (a payslip)', async () => {
+    const fs = {
+      download: vi.fn(async () => 'file:///cache/invoices/payslip-EMP-1-2026-11.pdf'),
+      share: vi.fn(async () => undefined),
+      clear: vi.fn(async () => undefined),
+    };
+    await invoiceFilesOver(fs).sharePdf({ url: 'u', headers: {} }, 'payslip-EMP-1-2026-11.pdf');
+    expect(fs.download).toHaveBeenCalledWith('u', {}, 'payslip-EMP-1-2026-11.pdf');
+    expect(fs.share).toHaveBeenCalledWith(
+      'file:///cache/invoices/payslip-EMP-1-2026-11.pdf',
+      'payslip-EMP-1-2026-11.pdf',
+    );
+  });
 });

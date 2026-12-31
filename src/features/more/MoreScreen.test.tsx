@@ -8,13 +8,15 @@ import { MoreScreen } from './MoreScreen';
 describe('MoreScreen', () => {
   it('lists the web menu: phone screens open, the rest open the website', () => {
     const { services } = renderScreen(<MoreScreen />, { bill: false });
-    expect(screen.getByTestId('more-page-/dashboard/hr/payroll').textContent).toContain(
+    expect(screen.getByTestId('more-page-/dashboard/whatsapp-marketing').textContent).toContain(
       'Opens the website',
     );
     expect(screen.queryByTestId('more-page-/dashboard/scan-sell')).toBeNull();
     expect(screen.queryByTestId('more-page-/dashboard/cafe-orders')).toBeNull();
-    fireEvent.click(screen.getByTestId('more-page-/dashboard/hr/payroll'));
-    expect(services.openUrl).toHaveBeenCalledWith('https://stockkart.co.in/dashboard/hr/payroll');
+    fireEvent.click(screen.getByTestId('more-page-/dashboard/whatsapp-marketing'));
+    expect(services.openUrl).toHaveBeenCalledWith(
+      'https://stockkart.co.in/dashboard/whatsapp-marketing',
+    );
     fireEvent.click(screen.getByTestId('more-page-/dashboard/product-entry'));
     expect(navigation.navigate).toHaveBeenCalledWith('StockEntry');
     fireEvent.click(screen.getByTestId('more-page-/dashboard/restock'));
@@ -64,5 +66,14 @@ describe('MoreScreen', () => {
     renderScreen(<MoreScreen />, { bill: false });
     expect(screen.queryByTestId('more-page-/dashboard/mis/stock')).toBeNull();
     expect(screen.getByTestId('more-page-/dashboard/product-entry')).toBeTruthy();
+  });
+
+  // wave 5
+  it('has one Staff entry, and the HR menu pages open their phone screens', () => {
+    renderScreen(<MoreScreen />, { bill: false });
+    fireEvent.click(screen.getByTestId('more-staff'));
+    expect(navigation.navigate).toHaveBeenCalledWith('StaffHome');
+    fireEvent.click(screen.getByTestId('more-page-/dashboard/hr/payroll'));
+    expect(navigation.navigate).toHaveBeenCalledWith('StaffSalaries');
   });
 });

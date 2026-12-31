@@ -250,6 +250,7 @@ describe('MIS', () => {
       services: {
         invoices: {
           share: vi.fn(async () => undefined),
+          sharePdf: vi.fn(async () => undefined),
           shareFile: vi.fn(async () => {
             throw new Error('Unable to download file: response has status 503');
           }),

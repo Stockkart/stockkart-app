@@ -49,7 +49,7 @@ describe('featureMap', () => {
     expect(new Set(groups).size).toBe(groups.length);
   });
 
-  it('wave 1, 2, 3, 4 and 6 pages open phone screens; the rest open the web', () => {
+  it('wave 1 to 6 pages open phone screens; the rest open the web', () => {
     const pages = menuGroups('grocery').flatMap((g) => g.pages);
     const native = pages.filter((p) => p.target.kind === 'screen').map((p) => p.path);
     expect(native).toEqual([
@@ -80,6 +80,14 @@ describe('featureMap', () => {
       '/dashboard/accounting/ledger',
       '/dashboard/accounting/trial-balance',
       '/dashboard/taxes',
+      // wave 5: staff
+      '/dashboard/hr/employees',
+      '/dashboard/hr/attendance',
+      '/dashboard/hr/leave',
+      '/dashboard/hr/payroll',
+      '/dashboard/hr/advances',
+      '/dashboard/hr/notices',
+      '/dashboard/hr/settings',
       // wave 6
       '/dashboard/invitations',
       '/dashboard/my-invitations',

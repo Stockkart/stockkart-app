@@ -90,16 +90,39 @@ import type {
 import { createTeamPlanCalls, type TeamPlanCalls } from './teamPlanCalls';
 import { type HttpMethod, isNotAuthenticated, isServerRefusal, type Transport } from './transport';
 import type {
+  Advance,
   AnalyticsPeriodQuery,
+  AttendanceRequest,
+  AttendanceRequestsPage,
+  AttendanceRow,
+  CreateNoticeRequest,
   CustomerAnalytics,
+  DailyRegister,
+  Employee,
+  EmployeeListParams,
+  EmployeesPage,
+  GiveAdvanceRequest,
   Gstr1Report,
   Gstr2Report,
   Gstr3bReport,
+  Holiday,
+  HrSettings,
   InventoryAnalytics,
+  JoinRequestDecision,
+  JoinRequestDetail,
+  JoinRequestsPage,
   JournalEntriesPage,
   JournalEntry,
   JournalSource,
+  LeaveBalanceRow,
+  LeaveDecision,
+  LeavePreview,
+  LeaveRequest,
+  LeaveRequestsPage,
+  LeaveRequestStatus,
+  LeaveType,
   LedgerPage,
+  MarkUnmarkedPresentRequest,
   MisFileKind,
   MisMoneyQuery,
   MisMoneyReport,
@@ -108,9 +131,22 @@ import type {
   MisSalesReport,
   MisStockQuery,
   MisStockReport,
+  Notice,
+  NoticeRecipient,
+  NoticesPage,
+  PayrollLine,
+  PayrollRun,
+  PaySalariesRequest,
   ProductAnalytics,
+  ProfileChange,
   ProfitAnalytics,
+  RecordLeaveRequest,
+  SalaryPaymentsResult,
   SalesAnalytics,
+  SaveDayRow,
+  SaveEmployeeRequest,
+  SaveHolidayRequest,
+  SaveLeaveTypeRequest,
   ShopEntitlements,
   TrialBalance,
   VendorAnalytics,
@@ -284,6 +320,65 @@ export interface ShopClient extends TeamPlanCalls {
   gstr3b(period: string): Promise<Gstr3bReport>;
   /** A GST file's address and headers (`period` = `YYYY-MM`). */
   gstFile(kind: GstFileKind, period: string): { url: string; headers: Record<string, string> };
+  // --- wave 5: HR for owners (every path under /hr needs the HR permission named in contracts) ---
+  employees(params: EmployeeListParams): Promise<EmployeesPage>;
+  employee(id: string): Promise<Employee>;
+  createEmployee(body: SaveEmployeeRequest): Promise<Employee>;
+  /** A full replace: build the body with `employeeEditBody` (staff/employeeForm.ts). */
+  updateEmployee(id: string, body: SaveEmployeeRequest): Promise<Employee>;
+  exitEmployee(id: string, exitDate: string): Promise<Employee>;
+  requestEmployeeProfile(id: string): Promise<Employee>;
+  hrJoinRequests(): Promise<JoinRequestsPage>;
+  joinRequest(id: string): Promise<JoinRequestDetail>;
+  approveJoinRequest(
+    id: string,
+    body: { mode: 'CREATE' | 'LINK'; employeeId?: string },
+  ): Promise<JoinRequestDecision>;
+  rejectJoinRequest(id: string, reason?: string | null): Promise<JoinRequestDecision>;
+  profileChanges(): Promise<ProfileChange[]>;
+  decideProfileChange(id: string, approve: boolean, note?: string | null): Promise<ProfileChange>;
+  /** No `asOf`: the server's today (IST); `data.date` says which day it is. */
+  attendanceDaily(asOf?: string): Promise<DailyRegister>;
+  saveAttendance(rows: SaveDayRow[]): Promise<AttendanceRow[]>;
+  markUnmarkedPresent(body: MarkUnmarkedPresentRequest): Promise<{ marked: number }>;
+  attendanceRequests(): Promise<AttendanceRequestsPage>;
+  /** No times: approved as asked (`{}`), so a request with several sessions keeps them. */
+  approveAttendanceRequest(id: string): Promise<AttendanceRequest>;
+  rejectAttendanceRequest(id: string, note?: string | null): Promise<AttendanceRequest>;
+  leaveRequests(status: LeaveRequestStatus, employeeId?: string): Promise<LeaveRequestsPage>;
+  previewLeave(params: {
+    employeeId: string;
+    leaveTypeId: string;
+    from: string;
+    to: string;
+    halfDay: boolean;
+  }): Promise<LeavePreview>;
+  recordLeave(body: RecordLeaveRequest): Promise<LeaveRequest>;
+  decideLeave(id: string, decision: LeaveDecision, note?: string | null): Promise<LeaveRequest>;
+  leaveBalances(employeeId?: string): Promise<LeaveBalanceRow[]>;
+  leaveTypes(): Promise<LeaveType[]>;
+  addLeaveType(body: SaveLeaveTypeRequest): Promise<LeaveType>;
+  updateLeaveType(id: string, body: SaveLeaveTypeRequest): Promise<LeaveType>;
+  payrollRuns(): Promise<PayrollRun[]>;
+  startPayrollRun(period: string): Promise<PayrollRun>;
+  payrollRun(runId: string): Promise<PayrollRun>;
+  recalculatePayrollRun(runId: string): Promise<PayrollRun>;
+  finalisePayrollRun(runId: string): Promise<PayrollRun>;
+  /** Lines already paid are reported, not paid again: a retry is safe. */
+  paySalaries(runId: string, body: PaySalariesRequest): Promise<SalaryPaymentsResult>;
+  undoSalaryPayment(runId: string, lineId: string, reason?: string | null): Promise<PayrollLine>;
+  payslipPdf(runId: string, lineId: string): { url: string; headers: Record<string, string> };
+  advances(): Promise<Advance[]>;
+  giveAdvance(body: GiveAdvanceRequest): Promise<Advance>;
+  notices(): Promise<NoticesPage>;
+  noticeRecipients(): Promise<NoticeRecipient[]>;
+  sendNotice(body: CreateNoticeRequest): Promise<Notice>;
+  hrSettings(): Promise<HrSettings>;
+  holidays(year: number): Promise<Holiday[]>;
+  addHoliday(body: SaveHolidayRequest): Promise<Holiday>;
+  updateHoliday(id: string, body: SaveHolidayRequest): Promise<Holiday>;
+  deleteHoliday(id: string): Promise<void>;
+  // --- end wave 5 ---
 }
 
 /** A PDF to download: its address and the headers the download must send. */
@@ -783,5 +878,133 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
         Accept: kind === 'gstr1-json' ? 'application/json' : MIS_FILE_TYPE.excel,
       },
     }),
+    // --- wave 5: HR for owners ---
+    employees({ q, status, page = 0, size = 50 }) {
+      const params = [`page=${page}`, `size=${size}`];
+      if (status) params.push(`status=${status}`);
+      const text = (q ?? '').trim().slice(0, 100);
+      if (text) params.push(`q=${enc(text)}`);
+      return call<EmployeesPage>('GET', `/hr/employees?${params.join('&')}`);
+    },
+    employee: (id) => call<Employee>('GET', `/hr/employees/${enc(id)}`),
+    createEmployee: (body) => call<Employee>('POST', '/hr/employees', body),
+    updateEmployee: (id, body) => call<Employee>('PUT', `/hr/employees/${enc(id)}`, body),
+    exitEmployee: (id, exitDate) =>
+      call<Employee>('POST', `/hr/employees/${enc(id)}/exit`, { exitDate }),
+    requestEmployeeProfile: (id) =>
+      call<Employee>('POST', `/hr/employees/${enc(id)}/request-profile`, {}),
+    hrJoinRequests: () =>
+      call<JoinRequestsPage>('GET', '/hr/join-requests?status=PENDING&page=0&size=50'),
+    joinRequest: (id) => call<JoinRequestDetail>('GET', `/hr/join-requests/${enc(id)}`),
+    approveJoinRequest: (id, body) =>
+      call<JoinRequestDecision>('POST', `/hr/join-requests/${enc(id)}/approve`, body),
+    rejectJoinRequest: (id, reason) =>
+      call<JoinRequestDecision>('POST', `/hr/join-requests/${enc(id)}/reject`, {
+        reason: reason?.trim() || null,
+      }),
+    async profileChanges() {
+      return (await call<ProfileChange[]>('GET', '/hr/profile-changes?status=PENDING')) ?? [];
+    },
+    decideProfileChange: (id, approve, note) =>
+      call<ProfileChange>(
+        'POST',
+        `/hr/profile-changes/${enc(id)}/${approve ? 'approve' : 'reject'}`,
+        { note: note?.trim() || null },
+      ),
+    attendanceDaily: (asOf) =>
+      call<DailyRegister>('GET', `/hr/attendance/daily${asOf ? `?asOf=${enc(asOf)}` : ''}`),
+    async saveAttendance(rows) {
+      return (await call<AttendanceRow[]>('PUT', '/hr/attendance/days', { rows })) ?? [];
+    },
+    markUnmarkedPresent: (body) =>
+      call<{ marked: number }>('POST', '/hr/attendance/mark-unmarked-present', body),
+    attendanceRequests: () =>
+      call<AttendanceRequestsPage>('GET', '/hr/attendance-requests?status=PENDING&page=0&size=50'),
+    approveAttendanceRequest: (id) =>
+      call<AttendanceRequest>('POST', `/hr/attendance-requests/${enc(id)}/approve`, {}),
+    rejectAttendanceRequest: (id, note) =>
+      call<AttendanceRequest>('POST', `/hr/attendance-requests/${enc(id)}/reject`, {
+        note: note?.trim() || null,
+      }),
+    leaveRequests: (status, employeeId) =>
+      call<LeaveRequestsPage>(
+        'GET',
+        `/hr/leave-requests?status=${status}&page=0&size=100${
+          employeeId ? `&employeeId=${enc(employeeId)}` : ''
+        }`,
+      ),
+    previewLeave: ({ employeeId, leaveTypeId, from, to, halfDay }) =>
+      call<LeavePreview>(
+        'GET',
+        `/hr/leave-requests/preview?employeeId=${enc(employeeId)}&leaveTypeId=${enc(
+          leaveTypeId,
+        )}&from=${enc(from)}&to=${enc(to)}&halfDay=${halfDay}`,
+      ),
+    recordLeave: (body) => call<LeaveRequest>('POST', '/hr/leave-requests', body),
+    decideLeave(id, decision, note) {
+      const path =
+        decision === 'approve-cancel'
+          ? 'cancel/approve'
+          : decision === 'keep'
+          ? 'cancel/keep'
+          : decision;
+      return call<LeaveRequest>('POST', `/hr/leave-requests/${enc(id)}/${path}`, {
+        note: note?.trim() || null,
+      });
+    },
+    async leaveBalances(employeeId) {
+      return (
+        (await call<LeaveBalanceRow[]>(
+          'GET',
+          `/hr/leave-balances${employeeId ? `?employeeId=${enc(employeeId)}` : ''}`,
+        )) ?? []
+      );
+    },
+    async leaveTypes() {
+      return (await call<LeaveType[]>('GET', '/hr/leave-types')) ?? [];
+    },
+    addLeaveType: (body) => call<LeaveType>('POST', '/hr/leave-types', body),
+    updateLeaveType: (id, body) => call<LeaveType>('PUT', `/hr/leave-types/${enc(id)}`, body),
+    async payrollRuns() {
+      return (await call<PayrollRun[]>('GET', '/hr/payroll-runs')) ?? [];
+    },
+    startPayrollRun: (period) =>
+      call<PayrollRun>('POST', '/hr/payroll-runs', { period }, PARSE_TIMEOUT_MS),
+    payrollRun: (runId) => call<PayrollRun>('GET', `/hr/payroll-runs/${enc(runId)}`),
+    recalculatePayrollRun: (runId) =>
+      call<PayrollRun>('POST', `/hr/payroll-runs/${enc(runId)}/recalculate`, {}, PARSE_TIMEOUT_MS),
+    finalisePayrollRun: (runId) =>
+      call<PayrollRun>('POST', `/hr/payroll-runs/${enc(runId)}/finalise`, {}, PARSE_TIMEOUT_MS),
+    paySalaries: (runId, body) =>
+      call<SalaryPaymentsResult>('POST', `/hr/payroll-runs/${enc(runId)}/payments`, body),
+    undoSalaryPayment: (runId, lineId, reason) =>
+      call<PayrollLine>(
+        'POST',
+        `/hr/payroll-runs/${enc(runId)}/lines/${enc(lineId)}/payment/undo`,
+        { reason: reason?.trim() || null },
+      ),
+    payslipPdf: (runId, lineId) => ({
+      url: `${baseUrl}/hr/payroll-runs/${enc(runId)}/lines/${enc(lineId)}/payslip`,
+      headers: { ...headers(), Accept: 'application/pdf' },
+    }),
+    async advances() {
+      return (await call<Advance[]>('GET', '/hr/advances')) ?? [];
+    },
+    giveAdvance: (body) => call<Advance>('POST', '/hr/advances', body),
+    notices: () => call<NoticesPage>('GET', '/hr/notices?page=0&size=50'),
+    async noticeRecipients() {
+      return (await call<NoticeRecipient[]>('GET', '/hr/notices/recipients')) ?? [];
+    },
+    sendNotice: (body) => call<Notice>('POST', '/hr/notices', body),
+    hrSettings: () => call<HrSettings>('GET', '/hr/settings'),
+    async holidays(year) {
+      return (await call<Holiday[]>('GET', `/hr/holidays?year=${year}`)) ?? [];
+    },
+    addHoliday: (body) => call<Holiday>('POST', '/hr/holidays', body),
+    updateHoliday: (id, body) => call<Holiday>('PUT', `/hr/holidays/${enc(id)}`, body),
+    async deleteHoliday(id) {
+      await call<unknown>('DELETE', `/hr/holidays/${enc(id)}`);
+    },
+    // --- end wave 5 ---
   };
 }

@@ -66,6 +66,12 @@ import {
   History,
   Tag,
   Undo2,
+  // wave 5: staff
+  Clock,
+  Inbox,
+  IndianRupee,
+  Megaphone,
+  Settings,
   type LucideIcon,
 } from 'lucide-react-native';
 import { View } from 'react-native';
@@ -133,6 +139,13 @@ const GLYPHS = {
   returns: Undo2,
   price: Tag,
   moreActions: EllipsisVertical,
+  // wave 5: staff
+  staff: Users,
+  clock: Clock,
+  inbox: Inbox,
+  salary: IndianRupee,
+  notice: Megaphone,
+  settings: Settings,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof GLYPHS;

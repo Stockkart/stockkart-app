@@ -10,6 +10,7 @@ leaves setup, bulk entry and reports to the web app.
 | Products                           | Search by name, company or barcode; stock, prices, batch, expiry, HSN, GST                                                                                 | `/inventory/search`, `GET /inventory/{id}`                             |
 | Credit                             | Customers who owe, their entries, record a payment                                                                                                         | `/credit/accounts`, `/credit/settlement`                               |
 | More                               | Switch shop, theme, sign out, every web page the phone does not do (opens the browser)                                                                     | `/users/me/shops`, `/users/me/active-shop`                             |
+| Staff                              | (from More) Today, requests, leave, people, salaries, advances, notices, HR settings                                                                       | `/shops/me/access` (`hr`), `/hr/**`                                    |
 | More → Reports (wave 4)            | Analytics (6 reports, one at a time), Vendor money, Customer money + Sales by day, Stock value; share as PDF or Excel                                      | `/analytics/*`, `/mis/*`                                               |
 | More → Accounting & Taxes (wave 4) | Books (balances, latest entries), Entries + entry detail, Ledger, Trial balance, GST returns (GSTR-1/2/3B summaries, share Excel / portal JSON); read-only | `/accounting/*`, `/taxation/gstr*`, `/plans/shop/entitlements`         |
 | More → Customers                   | Search, detail with what they owe, Sell to this customer, new / edit                                                                                       | `/customers`, `/credit/accounts`                                       |
@@ -110,3 +111,9 @@ manual journal entries and templates, Reverse, Opening balances, chart-of-accoun
 Rebuild books, Profit & loss, Balance sheet, GST line-by-line tables, analytics charts and
 drill-downs, and MIS full tables. Analytics and accounting have no file export on the server, so
 they have no Share.
+
+Staff (wave 5) leaves these on the computer: shifts and own hours, pay changes, bank and PF/ESI
+details, the payslip layout, the HR role grid, pay rules, attendance-app pairing (QR), the month
+register, times and several sessions per day, reopening a salary month, bonuses and deductions, the
+salary register and exports, payslip email, cancelling an advance, withdrawing a notice, holiday
+import. There is no "Pay everyone": the server sends no total still to pay.

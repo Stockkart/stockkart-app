@@ -36,6 +36,11 @@ export interface InvoiceFiles {
     fileName: string,
     type: FileType,
   ): Promise<void>;
+  /** wave 5: any PDF under a file name of the caller's (a payslip: `payslip-EMP-004-2026-11.pdf`). */
+  sharePdf(
+    source: { url: string; headers: Record<string, string> },
+    fileName: string,
+  ): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -64,6 +69,10 @@ export function invoiceFilesOver(fs: InvoiceFileSystem): InvoiceFiles {
     async shareFile(source, fileName, type) {
       const uri = await fs.download(source.url, source.headers, fileName);
       await fs.share(uri, fileName, FILE_TYPES[type]);
+    },
+    async sharePdf(source, fileName) {
+      const uri = await fs.download(source.url, source.headers, fileName);
+      await fs.share(uri, fileName);
     },
     clear: () => fs.clear(),
   };
