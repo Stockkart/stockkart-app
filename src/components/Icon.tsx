@@ -97,6 +97,9 @@ import {
   UserCog,
 } from 'lucide-react-native';
 // --- end parity: staff ---
+// --- parity: cafe ---
+import { BellOff } from 'lucide-react-native';
+// --- end parity: cafe ---
 import { View } from 'react-native';
 
 import { useTheme, type ColorToken } from '../theme';
@@ -199,6 +202,10 @@ const GLYPHS = {
   verified: BadgeCheck,
   timer: Timer,
   // --- end parity: staff ---
+  // --- parity: cafe ---
+  /** The new-order sound is off. */
+  bellOff: BellOff,
+  // --- end parity: cafe ---
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof GLYPHS;

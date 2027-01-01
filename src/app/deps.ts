@@ -17,6 +17,9 @@ import { expoSecureStorage } from '../state/expoStorage';
 import { createSessionStore } from '../state/sessionStore';
 // wave 7: cafe
 import { punchKeyStore } from '../features/cafe/punchKeys';
+// parity: cafe
+import { expoOrderSoundPlayer } from '../features/cafe/sound/expoOrderSound';
+import { orderSoundOver } from '../features/cafe/sound/orderSound';
 import type { Services } from './services';
 
 export function createServices(): Services {
@@ -45,5 +48,8 @@ export function createServices(): Services {
     googleSignIn: nativeGoogleSignIn,
     appVersion: Constants.expoConfig?.version ?? '',
     punchKeys: punchKeyStore(expoSecureStorage),
+    // --- parity: cafe ---
+    orderSound: orderSoundOver(expoOrderSoundPlayer, expoSecureStorage),
+    // --- end parity: cafe ---
   };
 }

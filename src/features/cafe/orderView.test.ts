@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { CartLine, CartResponse } from '../../api/contracts';
 import type { CafeTableOrder } from '../../api/cafeContracts';
 import {
+  cancellationOnly,
+  canNote,
   canReject,
   istTime,
   kitchenGap,
@@ -11,6 +13,7 @@ import {
   needsCashier,
   owesMoneyBack,
   phoneOrderAction,
+  unsentLineCount,
 } from './orderView';
 
 const dish = (over: Partial<CartLine>): CartLine => ({
@@ -85,34 +88,55 @@ describe('a line in the kitchen', () => {
   });
 });
 
-describe('the main button', () => {
-  it('Send to kitchen, then Pay, then Served, then Free table', () => {
-    expect(
-      mainAction({ bill: bill([dish({ baseQuantity: 2 })]), cooking: 0, paidOnly: false }),
-    ).toEqual({ kind: 'send', count: 2 });
+describe('the main button (web tableMainAction)', () => {
+  it('KOT while the kitchen lacks something, then Pay with the amount', () => {
+    expect(mainAction(bill([dish({ baseQuantity: 2 })]))).toEqual({
+      kind: 'send',
+      fresh: 1,
+      partly: false,
+    });
+    const part = bill([dish({ baseQuantity: 2, kotSentQuantity: 2 }), dish({ baseQuantity: 1 })]);
+    expect(mainAction(part)).toEqual({ kind: 'send', fresh: 1, partly: true });
     const sent = bill([dish({ baseQuantity: 2, kotSentQuantity: 2 })]);
-    expect(mainAction({ bill: sent, cooking: 1, paidOnly: false })).toEqual({ kind: 'pay' });
-    expect(mainAction({ bill: null, cooking: 1, paidOnly: false })).toEqual({
-      kind: 'served',
-      count: 1,
-    });
-    expect(mainAction({ bill: bill([], 'COMPLETED'), cooking: 0, paidOnly: true })).toEqual({
-      kind: 'free',
-    });
-    expect(mainAction({ bill: null, cooking: 0, paidOnly: false })).toEqual({ kind: 'add' });
+    expect(mainAction(sent)).toEqual({ kind: 'pay', amount: 100 });
+  });
+
+  it('an empty or missing bill has only Add items', () => {
+    expect(mainAction(null)).toEqual({ kind: 'add' });
+    expect(mainAction(bill([]))).toEqual({ kind: 'add' });
   });
 
   it('a cancellation waiting for the kitchen comes before Pay', () => {
     const b = bill([dish({ quantity: 0, baseQuantity: 0, kotSentQuantity: 1 })]);
-    expect(mainAction({ bill: b, cooking: 0, paidOnly: false })).toEqual({
-      kind: 'cancel',
-      count: 1,
+    expect(mainAction(b)).toEqual({ kind: 'cancel' });
+    expect(cancellationOnly(b.items)).toBe(true);
+    expect(cancellationOnly([dish({ baseQuantity: 1 })])).toBe(false);
+  });
+
+  it('a bill the guest paid from the table closes; what is left to collect is the pay amount', () => {
+    const sentLine = dish({ baseQuantity: 1, kotSentQuantity: 1 });
+    expect(mainAction({ ...bill([sentLine]), prepaidAmount: 100, amountToCollect: 0 })).toEqual({
+      kind: 'close',
+    });
+    expect(mainAction({ ...bill([sentLine]), prepaidAmount: 60, amountToCollect: 40 })).toEqual({
+      kind: 'pay',
+      amount: 40,
     });
   });
 
-  it('a paid bill no longer offers Send or Pay', () => {
-    const b = bill([dish({ baseQuantity: 2 })], 'COMPLETED');
-    expect(mainAction({ bill: b, cooking: 2, paidOnly: false }).kind).toBe('served');
+  it('a paid bill offers nothing to send or pay', () => {
+    expect(mainAction(bill([dish({ baseQuantity: 2 })], 'COMPLETED'))).toEqual({ kind: 'add' });
+  });
+
+  it('counts the new lines for the counter and says when a note can still reach a ticket', () => {
+    const lines = [
+      dish({ baseQuantity: 2, kotSentQuantity: 1 }),
+      dish({ baseQuantity: 1, kotSentQuantity: 1 }),
+    ];
+    expect(unsentLineCount(lines)).toBe(1);
+    expect(canNote(lines[0])).toBe(true);
+    expect(canNote(lines[1])).toBe(false);
+    expect(canNote({ ...lines[0], sellMode: 'sku', sellableRef: 'inventory:x' })).toBe(false);
   });
 });
 

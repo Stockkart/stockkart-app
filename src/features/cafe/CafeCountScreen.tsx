@@ -3,8 +3,8 @@
  * made): every ingredient a recipe uses with its system stock and a Counted box. Only typed lines
  * are sent. A line's system stock is frozen the moment it is first typed in (`cafeForms`), so a
  * pull to refresh cannot move what the count is measured against. After saving, one card per line
- * reads "Loss 300 g", "Found extra 50 g" or "No gap"; past counts are listed below. The report
- * between two counts stays on the computer.
+ * reads "Loss 300 g", "Found extra 50 g" or "No gap"; past counts are listed below, and "Between
+ * two counts" opens the report (received, used, thrown away and loss per ingredient).
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
@@ -32,10 +32,10 @@ import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
 import { fontFamily, useTheme } from '../../theme';
 import { actionRefused } from '../../theme/haptics';
-import { webLink } from '../featureMap';
 import {
   countRequest,
   enterCount,
+  gapText,
   requestIdAfter,
   shownStock,
   unitLabel,
@@ -43,13 +43,6 @@ import {
   type CountEntries,
 } from './cafeForms';
 import { istDay, istTime } from './orderView';
-
-/** "Loss 300 g", "Found extra 50 g", "No gap": the server's `loss` (below 0 = found extra). */
-export function gapText(loss: number, unit: string): string {
-  if (loss > 0) return t('cafe.loss', { amount: countText(loss), unit });
-  if (loss < 0) return t('cafe.foundExtra', { amount: countText(-loss), unit });
-  return t('cafe.noGap');
-}
 
 export function CafeCountScreen() {
   const navigation = useNavigation<RootNavigation>();
@@ -75,7 +68,8 @@ export function CafeCountScreen() {
 }
 
 function CountBody() {
-  const { client, openUrl, webUrl } = useServices();
+  const navigation = useNavigation<RootNavigation>();
+  const { client } = useServices();
   const { tokens } = useTheme();
   const load = () => Promise.all([client.countSheet(), client.stockCounts()]);
   const { state, refreshing, reload } = useLoad<[CafeStockSheet, CafeStockCount[]]>(load, [client]);
@@ -212,6 +206,16 @@ function CountBody() {
             </Card>
           </>
         )}
+        <ListCard>
+          <ListRow
+            icon="trend"
+            label={t('cafe.countReportOnComputer')}
+            line={t('cafe.countReportLine')}
+            onPress={() => navigation.navigate('CafeCountReport')}
+            last
+            testID="count-report"
+          />
+        </ListCard>
         {past.length > 0 ? (
           <>
             <AppText variant="heading">{t('cafe.pastCounts')}</AppText>
@@ -232,16 +236,6 @@ function CountBody() {
             </ListCard>
           </>
         ) : null}
-        <ListCard>
-          <ListRow
-            icon="computer"
-            label={t('cafe.countReportOnComputer')}
-            line={t('cafe.countReportLine')}
-            onPress={() => openUrl(webLink(webUrl, { path: '/dashboard/cafe-count' }))}
-            last
-            testID="count-computer"
-          />
-        </ListCard>
       </ScrollView>
       <View style={{ paddingTop: tokens.space.sm, gap: tokens.space.sm }}>
         {tried && request == null && sheet.length > 0 ? (

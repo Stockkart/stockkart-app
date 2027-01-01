@@ -20,6 +20,7 @@ import type {
 import { isNotReachable } from '../../api/transport';
 import { t } from '../../i18n';
 import { attemptId } from '../../lib/ids';
+import { count as countText } from '../../lib/money';
 
 /**
  * `GMS` → `g`, `MLT` → `ml`, `PCS` → `pcs`, `UNT` / `NOS` → `units`; anything else as written,
@@ -57,6 +58,13 @@ export function wholeNumber(text: string): number | null {
   if (!/^\d+$/.test(cleaned)) return null;
   const n = Number(cleaned);
   return Number.isSafeInteger(n) ? n : null;
+}
+
+/** "Loss 300 g", "Found extra 50 g", "No gap": the server's `loss` (below 0 = found extra). */
+export function gapText(loss: number, unit: string): string {
+  if (loss > 0) return t('cafe.loss', { amount: countText(loss), unit });
+  if (loss < 0) return t('cafe.foundExtra', { amount: countText(-loss), unit });
+  return t('cafe.noGap');
 }
 
 /** After a save attempt: the same id while the entry may have been saved, else a new one. */

@@ -147,7 +147,8 @@ describe('featureMap: the phone menu', () => {
 
   it('pages that only open the website are one separate list', () => {
     expect(paths(phoneMenu('grocery').computer)).toEqual(['/dashboard/whatsapp-marketing']);
-    expect(paths(phoneMenu('cafe').computer)).toContain('/dashboard/cafe-recipes');
+    // parity: cafe: Recipes has its own screen now.
+    expect(paths(phoneMenu('cafe').computer)).not.toContain('/dashboard/cafe-recipes');
   });
 
   it('a cafe shop gets its cafe group first and no Sell estimates or Pricing (wave 7)', () => {
@@ -158,6 +159,8 @@ describe('featureMap: the phone menu', () => {
       ['cafeSoldOut', { kind: 'screen', screen: 'CafeSoldOut' }],
       ['cafeCount', { kind: 'screen', screen: 'CafeCount' }],
       ['cafeThrowAway', { kind: 'screen', screen: 'CafeThrowAway' }],
+      // parity: cafe
+      ['cafeRecipes', { kind: 'screen', screen: 'CafeRecipes' }],
     ]);
     const ids = entryIds('cafe');
     expect(ids).not.toContain('sellEstimates');

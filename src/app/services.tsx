@@ -22,6 +22,8 @@ import {
 import type { DraftStorage } from '../features/stock/draftStore';
 // wave 7: cafe
 import type { PunchKeyStore } from '../features/cafe/punchKeys';
+// parity: cafe
+import type { OrderSound } from '../features/cafe/sound/orderSound';
 import type { InvoiceFiles } from '../lib/invoiceFiles';
 import type { SessionController, SessionState } from '../state/sessionController';
 import type { ActiveShop, SessionStore } from '../state/sessionStore';
@@ -42,6 +44,10 @@ export interface Services {
   appVersion: string;
   /** wave 7: the kitchen-ticket press keys parked per cafe bill (survive closing the app). */
   punchKeys: PunchKeyStore;
+  // --- parity: cafe ---
+  /** The new-order beep and the cashier's stored choice; absent means silent (tests). */
+  orderSound?: OrderSound;
+  // --- end parity: cafe ---
 }
 
 const ServicesContext = createContext<Services | null>(null);

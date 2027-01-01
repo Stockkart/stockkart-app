@@ -205,6 +205,17 @@ import { MyAccountScreen } from '../features/profile/MyAccountScreen';
 import { EstimateToBillScreen } from '../features/stock/EstimateToBillScreen';
 import { TeamMemberScreen } from '../features/team/TeamMemberScreen';
 // --- end parity: setup ---
+// --- parity: cafe ---
+import { CafeCountReportScreen } from '../features/cafe/tablesQr/CafeCountReportScreen';
+import { CafeQrSettingsScreen } from '../features/cafe/tablesQr/CafeQrSettingsScreen';
+import { CafeTableScreen } from '../features/cafe/tablesQr/CafeTableScreen';
+// parity: cafe, menu
+import { DishFormScreen } from '../features/cafe/menuEdit/DishFormScreen';
+import { ExtraGroupScreen } from '../features/cafe/menuEdit/ExtraGroupScreen';
+import { ExtrasScreen } from '../features/cafe/menuEdit/ExtrasScreen';
+import { RecipeEditScreen } from '../features/cafe/menuEdit/RecipeEditScreen';
+import { RecipesScreen } from '../features/cafe/menuEdit/RecipesScreen';
+// --- end parity: cafe ---
 import { t, type StringId } from '../i18n';
 import { fontFamily, useTheme } from '../theme';
 import type { RootParams, TabParams } from './routes';
@@ -408,6 +419,17 @@ export function RootNavigator() {
               <Stack.Screen name="CafeTables" component={CafeTablesScreen} />
               <Stack.Screen name="CafeCount" component={CafeCountScreen} />
               <Stack.Screen name="CafeThrowAway" component={CafeThrowAwayScreen} />
+              {/* --- parity: cafe --- */}
+              <Stack.Screen name="CafeTable" component={CafeTableScreen} />
+              <Stack.Screen name="CafeQrSettings" component={CafeQrSettingsScreen} />
+              <Stack.Screen name="CafeCountReport" component={CafeCountReportScreen} />
+              {/* parity: cafe, menu */}
+              <Stack.Screen name="CafeDish" component={DishFormScreen} />
+              <Stack.Screen name="CafeExtras" component={ExtrasScreen} />
+              <Stack.Screen name="CafeExtraGroup" component={ExtraGroupScreen} />
+              <Stack.Screen name="CafeRecipes" component={RecipesScreen} />
+              <Stack.Screen name="CafeRecipe" component={RecipeEditScreen} />
+              {/* --- end parity: cafe --- */}
               {/* --- end wave 7 --- */}
               {/* --- parity: sales --- */}
               <Stack.Screen name="HeldBills" component={HeldBillsScreen} />

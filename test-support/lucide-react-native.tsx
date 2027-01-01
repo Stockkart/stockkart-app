@@ -137,5 +137,8 @@ export const {
   UserCog,
 } = icons;
 // --- end parity: staff ---
+// --- parity: cafe ---
+export const { BellOff } = icons;
+// --- end parity: cafe ---
 
 export type LucideIcon = ReturnType<typeof fakeIcon>;

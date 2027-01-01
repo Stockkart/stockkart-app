@@ -95,10 +95,9 @@ describe('MoreScreen (the Menu tab)', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('CafeSoldOut');
     fireEvent.click(screen.getByTestId('more-page-/dashboard/cafe-throw-away'));
     expect(navigation.navigate).toHaveBeenCalledWith('CafeThrowAway');
-    fireEvent.click(screen.getByTestId('more-computer-toggle'));
-    expect(screen.getByTestId('more-page-/dashboard/cafe-recipes').textContent).toContain(
-      'Opens the website',
-    );
+    // parity: cafe: Recipes has its own screen now.
+    fireEvent.click(screen.getByTestId('more-page-/dashboard/cafe-recipes'));
+    expect(navigation.navigate).toHaveBeenCalledWith('CafeRecipes');
   });
 
   // --- wave 4: gated pages ---
