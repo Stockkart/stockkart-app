@@ -97,12 +97,63 @@ import { StaffSettingsScreen } from '../features/staff/StaffSettingsScreen';
 import { StaffTodayScreen } from '../features/staff/StaffTodayScreen';
 // --- parity: staff ---
 // parity staff / attendance
+import { StaffAttendanceApproveScreen } from '../features/staff/attendance/StaffAttendanceApproveScreen';
+import { StaffAttendanceRequestsScreen } from '../features/staff/attendance/StaffAttendanceRequestsScreen';
+import { StaffDayScreen } from '../features/staff/attendance/StaffDayScreen';
+import { StaffLeaveBalancesScreen } from '../features/staff/attendance/StaffLeaveBalancesScreen';
+import { StaffLeaveScreen } from '../features/staff/attendance/StaffLeaveScreen';
+import { StaffPersonMonthScreen } from '../features/staff/attendance/StaffPersonMonthScreen';
+import { StaffRegisterScreen } from '../features/staff/attendance/StaffRegisterScreen';
 // end parity staff / attendance
 // parity staff / people
+import { StaffPersonAdvancesScreen } from '../features/staff/people/StaffPersonAdvancesScreen';
+import { StaffPersonBankScreen } from '../features/staff/people/StaffPersonBankScreen';
+import { StaffPersonChangesScreen } from '../features/staff/people/StaffPersonChangesScreen';
+import { StaffPersonLoginScreen } from '../features/staff/people/StaffPersonLoginScreen';
+import { StaffPersonPayChangeScreen } from '../features/staff/people/StaffPersonPayChangeScreen';
+import { StaffPersonPayScreen } from '../features/staff/people/StaffPersonPayScreen';
+import { StaffPersonPayslipsScreen } from '../features/staff/people/StaffPersonPayslipsScreen';
+import { StaffPersonPfScreen } from '../features/staff/people/StaffPersonPfScreen';
+import { StaffPersonPhoneScreen } from '../features/staff/people/StaffPersonPhoneScreen';
+import { StaffPersonShiftScreen } from '../features/staff/people/StaffPersonShiftScreen';
+import { StaffShiftAssignScreen } from '../features/staff/people/StaffShiftAssignScreen';
 // end parity staff / people
 // parity staff / pay
+import { StaffAdvanceStatementScreen } from '../features/staff/pay/StaffAdvanceStatementScreen';
+import { StaffEmailPayslipsScreen } from '../features/staff/pay/StaffEmailPayslipsScreen';
+import { StaffNoticeScreen } from '../features/staff/pay/StaffNoticeScreen';
+import { StaffSalaryRegisterScreen } from '../features/staff/pay/StaffSalaryRegisterScreen';
+import { StaffSalaryUnmarkedScreen } from '../features/staff/pay/StaffSalaryUnmarkedScreen';
 // end parity staff / pay
 // parity staff / settings
+import {
+  StaffAppPrivacyScreen,
+  StaffCaptureScreen,
+} from '../features/staff/settings/StaffCaptureScreens';
+import {
+  StaffHolidayPasteScreen,
+  StaffHolidaysScreen,
+} from '../features/staff/settings/StaffHolidaysScreens';
+import {
+  StaffLeaveTypeScreen,
+  StaffLeaveTypesScreen,
+} from '../features/staff/settings/StaffLeaveTypesScreens';
+import {
+  StaffPayRulesScreen,
+  StaffSalaryMonthRulesScreen,
+  StaffSalarySplitScreen,
+  StaffStatutoryScreen,
+} from '../features/staff/settings/StaffPayRulesScreens';
+import { StaffPayslipOptionsScreen } from '../features/staff/settings/StaffPayslipOptionsScreen';
+import {
+  StaffRolePermissionsScreen,
+  StaffRolesScreen,
+} from '../features/staff/settings/StaffRolesScreens';
+import {
+  StaffShiftFormScreen,
+  StaffShiftsScreen,
+} from '../features/staff/settings/StaffShiftsScreens';
+import { StaffShopHoursScreen } from '../features/staff/settings/StaffShopHoursScreen';
 // end parity staff / settings
 // --- end parity: staff ---
 import {
@@ -315,12 +366,57 @@ export function RootNavigator() {
               {/* --- end wave 7 --- */}
               {/* --- parity: staff --- */}
               {/* parity staff / attendance */}
+              <Stack.Screen name="StaffPersonMonth" component={StaffPersonMonthScreen} />
+              <Stack.Screen name="StaffRegister" component={StaffRegisterScreen} />
+              <Stack.Screen name="StaffDay" component={StaffDayScreen} />
+              <Stack.Screen
+                name="StaffAttendanceApprove"
+                component={StaffAttendanceApproveScreen}
+              />
+              <Stack.Screen
+                name="StaffAttendanceRequests"
+                component={StaffAttendanceRequestsScreen}
+              />
+              <Stack.Screen name="StaffLeave" component={StaffLeaveScreen} />
+              <Stack.Screen name="StaffLeaveBalances" component={StaffLeaveBalancesScreen} />
               {/* end parity staff / attendance */}
               {/* parity staff / people */}
+              <Stack.Screen name="StaffPersonShift" component={StaffPersonShiftScreen} />
+              <Stack.Screen name="StaffPersonPay" component={StaffPersonPayScreen} />
+              <Stack.Screen name="StaffPersonPayChange" component={StaffPersonPayChangeScreen} />
+              <Stack.Screen name="StaffPersonBank" component={StaffPersonBankScreen} />
+              <Stack.Screen name="StaffPersonPf" component={StaffPersonPfScreen} />
+              <Stack.Screen name="StaffPersonPhone" component={StaffPersonPhoneScreen} />
+              <Stack.Screen name="StaffPersonLogin" component={StaffPersonLoginScreen} />
+              <Stack.Screen name="StaffPersonChanges" component={StaffPersonChangesScreen} />
+              <Stack.Screen name="StaffPersonPayslips" component={StaffPersonPayslipsScreen} />
+              <Stack.Screen name="StaffPersonAdvances" component={StaffPersonAdvancesScreen} />
+              <Stack.Screen name="StaffShiftAssign" component={StaffShiftAssignScreen} />
               {/* end parity staff / people */}
               {/* parity staff / pay */}
+              <Stack.Screen name="StaffSalaryRegister" component={StaffSalaryRegisterScreen} />
+              <Stack.Screen name="StaffEmailPayslips" component={StaffEmailPayslipsScreen} />
+              <Stack.Screen name="StaffSalaryUnmarked" component={StaffSalaryUnmarkedScreen} />
+              <Stack.Screen name="StaffAdvanceStatement" component={StaffAdvanceStatementScreen} />
+              <Stack.Screen name="StaffNotice" component={StaffNoticeScreen} />
               {/* end parity staff / pay */}
               {/* parity staff / settings */}
+              <Stack.Screen name="StaffShopHours" component={StaffShopHoursScreen} />
+              <Stack.Screen name="StaffShifts" component={StaffShiftsScreen} />
+              <Stack.Screen name="StaffShiftForm" component={StaffShiftFormScreen} />
+              <Stack.Screen name="StaffCapture" component={StaffCaptureScreen} />
+              <Stack.Screen name="StaffAppPrivacy" component={StaffAppPrivacyScreen} />
+              <Stack.Screen name="StaffHolidays" component={StaffHolidaysScreen} />
+              <Stack.Screen name="StaffHolidayPaste" component={StaffHolidayPasteScreen} />
+              <Stack.Screen name="StaffLeaveTypes" component={StaffLeaveTypesScreen} />
+              <Stack.Screen name="StaffLeaveType" component={StaffLeaveTypeScreen} />
+              <Stack.Screen name="StaffPayRules" component={StaffPayRulesScreen} />
+              <Stack.Screen name="StaffSalaryMonthRules" component={StaffSalaryMonthRulesScreen} />
+              <Stack.Screen name="StaffSalarySplit" component={StaffSalarySplitScreen} />
+              <Stack.Screen name="StaffStatutory" component={StaffStatutoryScreen} />
+              <Stack.Screen name="StaffPayslipOptions" component={StaffPayslipOptionsScreen} />
+              <Stack.Screen name="StaffRoles" component={StaffRolesScreen} />
+              <Stack.Screen name="StaffRolePermissions" component={StaffRolePermissionsScreen} />
               {/* end parity staff / settings */}
               {/* --- end parity: staff --- */}
             </Stack.Navigator>

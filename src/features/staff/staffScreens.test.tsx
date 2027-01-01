@@ -47,6 +47,11 @@ describe('Staff', () => {
     expect(screen.getByTestId('staff-home-requests').textContent).toContain('Nothing waiting');
     fireEvent.click(screen.getByTestId('staff-home-requests'));
     expect(navigation.navigate).toHaveBeenCalledWith('StaffRequests');
+    fireEvent.click(screen.getByTestId('staff-home-register'));
+    expect(navigation.navigate).toHaveBeenCalledWith('StaffRegister');
+    fireEvent.click(screen.getByTestId('staff-home-leave'));
+    expect(navigation.navigate).toHaveBeenCalledWith('StaffLeave');
+    expect(screen.queryByTestId('staff-home-computer')).toBeNull();
   });
 
   it('shows a lock line under plan enforcement, and nothing for a login without HR', async () => {
@@ -355,22 +360,26 @@ describe('Record leave', () => {
 
 describe('People', () => {
   it('lists active people by default and opens one', async () => {
-    const client = owner({ employees: async () => ({ items: [STORED], page: PAGE }) });
+    const client = owner({ peopleList: async () => ({ items: [STORED], page: PAGE }) });
     renderScreen(<StaffPeopleScreen />, { client });
-    expect((await screen.findByTestId('people-row-e1')).textContent).toContain('EMP-004 · Cashier');
-    expect(client.employees).toHaveBeenCalledWith({ q: '', status: 'ACTIVE', size: 100 });
+    expect((await screen.findByTestId('people-row-e1')).textContent).toContain(
+      'EMP-004\u00a0· Cashier',
+    );
+    expect(client.peopleList).toHaveBeenCalledWith(
+      expect.objectContaining({ q: '', status: 'ACTIVE', designation: null, paired: null }),
+    );
     fireEvent.click(screen.getByTestId('people-row-e1'));
     expect(navigation.navigate).toHaveBeenCalledWith('StaffPerson', { id: 'e1' });
     fireEvent.click(screen.getByTestId('people-filter-ALL'));
     await waitFor(() =>
-      expect(client.employees).toHaveBeenLastCalledWith({ q: '', status: null, size: 100 }),
+      expect(client.peopleList).toHaveBeenLastCalledWith(expect.objectContaining({ status: null })),
     );
   });
 
   it('a person shows pay and leave left from the server; Edit and Mark as left', async () => {
     route.params = { id: 'e1' };
     const client = owner({
-      employee: async () => STORED,
+      employeeFull: async () => ({ ...STORED, salaryRevisions: [], shiftChanges: [] }),
       leaveBalances: async () => [
         {
           employeeId: 'e1',
@@ -409,7 +418,6 @@ describe('People', () => {
     route.params = { id: 'e1' };
     const client = owner({
       employee: async () => STORED,
-      employees: async () => ({ items: [STORED], page: PAGE }),
       updateEmployee: async () => STORED,
     });
     renderScreen(<StaffPersonFormScreen />, { client });
@@ -584,6 +592,17 @@ describe('Advances', () => {
     );
   });
 
+  it('opens with the person already chosen when it comes from that person', async () => {
+    route.params = { employeeId: STORED.id };
+    const client = owner({ employees: async () => ({ items: [STORED], page: PAGE }) });
+    renderScreen(<StaffGiveAdvanceScreen />, { client });
+    await waitFor(() =>
+      expect(screen.getByTestId('give-advance-person-button').textContent).toContain(STORED.name),
+    );
+    fireEvent.click(screen.getByTestId('give-advance-save'));
+    expect(screen.queryByTestId('give-advance-person-error')).toBeNull();
+  });
+
   it('gives an advance with one request, however often Give is tapped', async () => {
     let finish: () => void = () => undefined;
     const client = owner({
@@ -701,64 +720,12 @@ describe('Notices', () => {
 });
 
 describe('HR settings', () => {
-  const settings = {
-    saved: true,
-    currentWeeklyOffDays: ['SUNDAY'],
-    currentSalaryPeriod: '2026-12',
-    workStart: '09:00',
-    workEnd: '21:00',
-    graceMinutes: 15,
-    payCycleStartDay: 1,
-    leaveYearStartMonth: 'JANUARY',
-    statutory: { pfEnabled: false, esiEnabled: false, ptEnabled: false },
-    shifts: [{ id: 's1', name: 'Morning', activeEmployees: 3 }],
-  };
-  const casual = {
-    id: 'lt1',
-    name: 'Casual',
-    paid: true,
-    yearlyQuotaDays: 12,
-    joinRule: 'MONTHLY' as const,
-    maxConsecutiveDays: 3,
-    active: true,
-    systemDefault: 'CASUAL' as const,
-  };
-
-  it('adds a holiday (the duplicate refusal shows word for word) and switches a leave type off', async () => {
-    const client = owner({
-      hrSettings: async () => settings,
-      leaveTypes: async () => [casual],
-      addHoliday: async () => {
-        throw new ServerRefusal(409, 'This date is already a holiday');
-      },
-      updateLeaveType: async () => ({ ...casual, active: false }),
-    });
-    renderScreen(<StaffSettingsScreen />, { client });
-    expect((await screen.findByTestId('hr-settings-summary')).textContent).toContain(
-      'Weekly off: Sunday',
+  it('is a hub of topics, each opening its own screen (their tests are in settings/)', async () => {
+    renderScreen(<StaffSettingsScreen />, { client: owner() });
+    expect((await screen.findByTestId('hr-settings-hours')).textContent).toContain(
+      'Sunday\u00a0off',
     );
-    expect(screen.getByTestId('hr-settings-summary').textContent).toContain('Morning: 3 people');
-    fireEvent.click(screen.getByTestId('hr-settings-add-holiday'));
-    fireEvent.change(await screen.findByTestId('holiday-sheet-name-input'), {
-      target: { value: 'Pongal' },
-    });
-    fireEvent.click(screen.getByTestId('holiday-sheet-save'));
-    expect((await screen.findByTestId('holiday-sheet-error')).textContent).toContain(
-      'This date is already a holiday',
-    );
-    fireEvent.click(screen.getByTestId('holiday-sheet-close'));
-    fireEvent.click(await screen.findByTestId('hr-settings-type-lt1'));
-    fireEvent.click(await screen.findByTestId('type-sheet-active-OFF'));
-    fireEvent.click(screen.getByTestId('type-sheet-save'));
-    await waitFor(() =>
-      expect(client.updateLeaveType).toHaveBeenCalledWith('lt1', {
-        name: 'Casual',
-        paid: true,
-        yearlyQuotaDays: 12,
-        maxConsecutiveDays: 3,
-        joinRule: null,
-        active: false,
-      }),
-    );
+    fireEvent.click(screen.getByTestId('hr-settings-holidays'));
+    expect(navigation.navigate).toHaveBeenCalledWith('StaffHolidays');
   });
 });

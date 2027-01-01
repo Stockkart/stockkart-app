@@ -1,16 +1,18 @@
 /**
- * One person (the web's employee page, Profile tab): their details, today's shift, pay (with
- * VIEW_SALARIES, shown as the server stores it), whether they use the Attendance app, and their
- * leave left this year (the server's balances). Main action: Edit the basics. More: Record leave,
- * Ask for profile details (the worker fills them in the Team app), Mark as left (a date, and a
- * warning: the server has no undo). Shift, pay, bank and PF/ESI details, and pairing a phone
- * stay on the computer.
+ * One person (the web's employee page): who they are, then one row per topic, each opening its
+ * own small screen: shift and hours, their month, pay, how they are paid, PF and ESI, payslips,
+ * advances, the Attendance app phone, their login and their profile changes. A row shows only
+ * to a login the server would answer (pay rows need VIEW_SALARIES, the app and login rows
+ * ADD_EDIT_EMPLOYEES, and so on). Main action: Edit the basics. More: Record leave, Ask for
+ * profile details (the worker fills them in the Team app), Mark as left (a date, and a warning:
+ * the server has no undo).
  */
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import type { Employee, LeaveBalanceRow } from '../../api/contracts';
+import type { LeaveBalanceRow } from '../../api/contracts';
+import type { EmployeeFull } from '../../api/staffPeopleCalls';
 import { useServices } from '../../app/services';
 import {
   AppText,
@@ -27,7 +29,8 @@ import {
   SkeletonList,
 } from '../../components';
 import { t } from '../../i18n';
-import { count, rupees } from '../../lib/money';
+import { dateText } from '../../lib/dateText';
+import { count } from '../../lib/money';
 import { todayIst } from '../../lib/today';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
@@ -35,14 +38,13 @@ import { dotJoin } from '../../lib/text';
 import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { dialDigits } from './employeeForm';
-import {
-  ActionFailed,
-  ComputerRows,
-  LoadFailed,
-  NoteSheet,
-  StaffScreen,
-  useStaffGate,
-} from './staffKit';
+import { todayHoursLine } from './people/hours';
+import { payText } from './people/pay';
+import { paymentLine, statutoryLine } from './people/payment';
+import { planLocked } from './staffAccess';
+import { ActionFailed, LoadFailed, NoteSheet, StaffScreen, useStaffGate } from './staffKit';
+
+const quiet = <T,>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
 
 /** "Casual 4 left · Sick 6 left · Unpaid leave 2 taken" from the server's balances. */
 export function balancesLine(row: LeaveBalanceRow | undefined): string | null {
@@ -56,14 +58,6 @@ export function balancesLine(row: LeaveBalanceRow | undefined): string | null {
     .join(' · ');
 }
 
-export function payLine(e: Employee): string | null {
-  if (e.payHidden || e.salaryAmount == null || !e.payType) return null;
-  const amount = rupees(e.salaryAmount);
-  if (e.payType === 'DAILY') return t('staffPerson.payDaily', { amount });
-  if (e.payType === 'ANNUAL') return t('staffPerson.payYearly', { amount });
-  return t('staffPerson.payMonthly', { amount });
-}
-
 export function StaffPersonScreen() {
   const { client, openUrl } = useServices();
   const navigation = useNavigation<RootNavigation>();
@@ -72,9 +66,17 @@ export function StaffPersonScreen() {
   const id = route.params.id;
   const { state, refreshing, reload } = useLoad(
     () =>
-      Promise.all([client.employee(id), client.leaveBalances(id).catch(() => [])]).then(
-        ([employee, balances]) => ({ employee, balances }),
-      ),
+      Promise.all([
+        client.employeeFull(id),
+        client.leaveBalances(id).catch(() => []),
+        quiet(client.peopleSettings()),
+        quiet(client.planEntitlements()),
+      ]).then(([employee, balances, settings, entitlements]) => ({
+        employee,
+        balances,
+        settings,
+        entitlements,
+      })),
     [client, id],
   );
   useFocusReload(reload);
@@ -86,7 +88,7 @@ export function StaffPersonScreen() {
   const [failure, setFailure] = useState<unknown>(null);
   const [sheetError, setSheetError] = useState<unknown>(null);
   const [doneLine, setDoneLine] = useState<string | null>(null);
-  const employee = state.data?.employee ?? null;
+  const employee: EmployeeFull | null = state.data?.employee ?? null;
 
   async function askProfile() {
     if (busy || !employee) return;
@@ -151,8 +153,9 @@ export function StaffPersonScreen() {
         if (!employee || !state.data) return <SkeletonList rows={5} testID="person-loading" />;
         const phone = dialDigits(employee.phone);
         const balances = balancesLine(state.data.balances.find((b) => b.employeeId === id));
-        const pay = gate.can('VIEW_SALARIES') ? payLine(employee) : null;
         const canEdit = gate.can('ADD_EDIT_EMPLOYEES');
+        const seesPay = gate.can('VIEW_SALARIES') && !employee.payHidden;
+        const salaryOpen = !planLocked('salaries', state.data.entitlements);
         return (
           <View style={{ gap: tokens.space.md }}>
             <ActionFailed error={failure} testID="person-action-error" />
@@ -174,63 +177,122 @@ export function StaffPersonScreen() {
                 </AppText>
               ) : null}
             </Card>
-            <ListCard testID="person-facts">
-              {employee.phone ? (
+            {employee.phone ? (
+              <ListCard testID="person-facts">
                 <ListRow
                   icon="phone"
                   label={employee.phone}
                   line={phone ? t('staffPerson.callLine') : undefined}
                   onPress={phone ? () => openUrl(`tel:+91${phone}`) : undefined}
+                  last={!phone}
                   testID="person-call"
                 />
-              ) : null}
-              {phone ? (
-                <ListRow
-                  icon="share"
-                  label={t('staffPerson.whatsapp')}
-                  onPress={() => openUrl(`https://wa.me/91${phone}`)}
-                  testID="person-whatsapp"
-                />
-              ) : null}
+                {phone ? (
+                  <ListRow
+                    icon="share"
+                    label={t('staffPerson.whatsapp')}
+                    onPress={() => openUrl(`https://wa.me/91${phone}`)}
+                    last
+                    testID="person-whatsapp"
+                  />
+                ) : null}
+              </ListCard>
+            ) : null}
+            <ListCard testID="person-topics">
               <ListRow
-                icon="clock"
-                label={
-                  employee.shiftToday?.name
-                    ? t('staffPerson.shift', { shift: employee.shiftToday.name })
-                    : employee.hoursSource === 'OWN'
-                    ? t('staffPerson.ownHours', {
-                        from: employee.workStart ?? '',
-                        to: employee.workEnd ?? '',
-                      })
-                    : t('staffPerson.shopHours')
-                }
+                icon="shift"
+                label={t('staffPersonShift.title')}
+                line={todayHoursLine(employee, state.data.settings)}
+                onPress={() => navigation.navigate('StaffPersonShift', { id })}
                 testID="person-shift"
               />
-              <ListRow
-                icon="phone"
-                label={employee.appPaired ? t('staffPerson.usesApp') : t('staffPerson.noApp')}
-                testID="person-app"
-              />
-              {pay ? <ListRow icon="salary" label={pay} testID="person-pay" /> : null}
-              {balances ? (
-                <ListRow icon="calendar" label={balances} last testID="person-balances" />
-              ) : (
+              {gate.can('VIEW_ATTENDANCE') && !planLocked('today', state.data.entitlements) ? (
                 <ListRow
                   icon="calendar"
-                  label={t('staffPerson.noBalances')}
-                  last
-                  testID="person-balances"
+                  label={t('staffPerson.month')}
+                  line={t('staffPerson.monthLine')}
+                  onPress={() => navigation.navigate('StaffPersonMonth', { employeeId: id })}
+                  testID="person-month"
                 />
-              )}
+              ) : null}
+              {seesPay ? (
+                <ListRow
+                  icon="salary"
+                  label={t('staffPersonPay.title')}
+                  line={payText(employee.payType, employee.salaryAmount)}
+                  onPress={() => navigation.navigate('StaffPersonPay', { id })}
+                  testID="person-pay"
+                />
+              ) : null}
+              {seesPay ? (
+                <ListRow
+                  icon="bank"
+                  label={t('staffPersonBank.title')}
+                  line={paymentLine(employee)}
+                  onPress={() => navigation.navigate('StaffPersonBank', { id })}
+                  testID="person-bank"
+                />
+              ) : null}
+              {seesPay ? (
+                <ListRow
+                  icon="shield"
+                  label={t('staffPersonPf.title')}
+                  line={statutoryLine(employee.statutory)}
+                  onPress={() => navigation.navigate('StaffPersonPf', { id })}
+                  testID="person-pf"
+                />
+              ) : null}
+              {seesPay && salaryOpen && (gate.can('RUN_PAYROLL') || gate.can('RECORD_PAYMENTS')) ? (
+                <ListRow
+                  icon="receipt"
+                  label={t('staffPersonPayslips.title')}
+                  onPress={() => navigation.navigate('StaffPersonPayslips', { id })}
+                  testID="person-payslips"
+                />
+              ) : null}
+              {gate.can('VIEW_SALARIES') && salaryOpen && gate.can('MANAGE_ADVANCES') ? (
+                <ListRow
+                  icon="salary"
+                  label={t('staffPersonAdvances.title')}
+                  onPress={() => navigation.navigate('StaffPersonAdvances', { id })}
+                  testID="person-advances"
+                />
+              ) : null}
+              <ListRow
+                icon="smartphone"
+                label={t('staffPersonPhone.title')}
+                line={employee.appPaired ? t('staffPerson.usesApp') : t('staffPerson.noApp')}
+                onPress={
+                  canEdit ? () => navigation.navigate('StaffPersonPhone', { id }) : undefined
+                }
+                testID="person-app"
+              />
+              <ListRow
+                icon="roles"
+                label={t('staffPersonLogin.title')}
+                line={employee.userId ? t('staffPerson.linked') : t('staffPersonLogin.notLinked')}
+                onPress={
+                  canEdit ? () => navigation.navigate('StaffPersonLogin', { id }) : undefined
+                }
+                testID="person-login"
+              />
+              {canEdit && employee.userId ? (
+                <ListRow
+                  icon="person"
+                  label={t('staffPersonChanges.title')}
+                  line={t('staffPerson.changesLine')}
+                  onPress={() => navigation.navigate('StaffPersonChanges', { id })}
+                  testID="person-changes"
+                />
+              ) : null}
+              <ListRow
+                icon="calendar"
+                label={t('staffPerson.leave')}
+                line={balances ?? t('staffPerson.noBalances')}
+                last
+                testID="person-balances"
+              />
             </ListCard>
-            <ComputerRows
-              rows={[
-                { label: 'staffPerson.computerShift', path: '/dashboard/hr/employees' },
-                { label: 'staffPerson.computerPay', path: '/dashboard/hr/employees' },
-                { label: 'staffPerson.computerPair', path: '/dashboard/hr/employees' },
-              ]}
-              testID="person-computer"
-            />
 
             <BottomSheet
               visible={more}
@@ -256,7 +318,13 @@ export function StaffPersonScreen() {
                     <ListRow
                       icon="person"
                       label={t('staffPerson.askProfile')}
-                      line={t('staffPerson.askProfileLine')}
+                      line={
+                        employee.profileRequestedAt
+                          ? t('staffPerson.askedOn', {
+                              date: dateText(employee.profileRequestedAt),
+                            })
+                          : t('staffPerson.askProfileLine')
+                      }
                       onPress={() => void askProfile()}
                       testID="person-more-ask"
                     />

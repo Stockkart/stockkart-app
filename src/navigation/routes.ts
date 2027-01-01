@@ -132,7 +132,8 @@ export type RootParams = {
   StaffSalaryMonth: { runId: string };
   StaffSalaryLine: { runId: string; lineId: string };
   StaffAdvances: undefined;
-  StaffGiveAdvance: undefined;
+  /** `employeeId`: the person already chosen (from a person's advances). */
+  StaffGiveAdvance: { employeeId?: string } | undefined;
   StaffNotices: undefined;
   StaffNewNotice: undefined;
   StaffSettings: undefined;
@@ -150,12 +151,70 @@ export type RootParams = {
   // --- end wave 7 ---
   // --- parity: staff ---
   // parity staff / attendance
+  /** One person's month: a calendar with coloured days and the month's summary (`month` = `yyyy-MM`, default this month). */
+  StaffPersonMonth: { employeeId: string; month?: string };
+  /** The month register (`month` = `yyyy-MM`, default this month; `unmarked` opens on "Not marked"). */
+  StaffRegister: { month?: string; unmarked?: boolean } | undefined;
+  /** One person's day: the mark, the sessions, the note, punches and history. */
+  StaffDay: { employeeId: string; date: string };
+  /** Approve a waiting attendance request (`id`) with corrected times. */
+  StaffAttendanceApprove: { id: string };
+  /** Every attendance request, decided ones too. */
+  StaffAttendanceRequests: undefined;
+  /** Every leave request by status; one person's with `employeeId`. */
+  StaffLeave: { employeeId?: string } | undefined;
+  /** Leave left per person and leave type; one person's with `employeeId`. */
+  StaffLeaveBalances: { employeeId?: string } | undefined;
   // end parity staff / attendance
   // parity staff / people
+  /** One topic of a person each, opened from the rows of `StaffPerson`. */
+  StaffPersonShift: { id: string };
+  StaffPersonPay: { id: string };
+  StaffPersonPayChange: { id: string };
+  StaffPersonBank: { id: string };
+  StaffPersonPf: { id: string };
+  StaffPersonPhone: { id: string };
+  StaffPersonLogin: { id: string };
+  StaffPersonChanges: { id: string };
+  StaffPersonPayslips: { id: string };
+  StaffPersonAdvances: { id: string };
+  /** Give a shift to several people at once (from People). */
+  StaffShiftAssign: undefined;
   // end parity staff / people
   // parity staff / pay
+  /** The month's register: the server's totals, a row per person, and its Excel / PDF files. */
+  StaffSalaryRegister: { runId: string };
+  /** Payslips of a finalised month by email: tick who gets theirs. */
+  StaffEmailPayslips: { runId: string };
+  /** Who still has days with nothing marked in the month (finalise needs none). */
+  StaffSalaryUnmarked: { runId: string };
+  /** One person's advances and their statement; an advance can be cancelled here. */
+  StaffAdvanceStatement: { employeeId: string };
+  /** A sent notice: its text, who has read it, Withdraw. */
+  StaffNotice: { id: string };
   // end parity staff / pay
   // parity staff / settings
+  StaffShopHours: undefined;
+  StaffShifts: undefined;
+  /** The guided shift form: no `id` adds a shift, an `id` changes that one. */
+  StaffShiftForm: { id?: string } | undefined;
+  StaffCapture: undefined;
+  StaffAppPrivacy: undefined;
+  StaffHolidays: undefined;
+  /** Holidays typed or pasted as a list; `year` is the one a line without a year gets. */
+  StaffHolidayPaste: { year: number };
+  StaffLeaveTypes: undefined;
+  /** One leave type: no `id` adds a type. */
+  StaffLeaveType: { id?: string } | undefined;
+  StaffPayRules: undefined;
+  /** The salary month's rules (start day, reminder, review); a started month is `StaffSalaryMonth`. */
+  StaffSalaryMonthRules: undefined;
+  StaffSalarySplit: undefined;
+  StaffStatutory: undefined;
+  StaffPayslipOptions: undefined;
+  StaffRoles: undefined;
+  /** A role's HR permissions, or with `userId` one person's own (`name` is shown on the screen). */
+  StaffRolePermissions: { role: 'ADMIN' | 'MANAGER' | 'CASHIER'; userId?: string; name?: string };
   // end parity staff / settings
   // --- end parity: staff ---
 };

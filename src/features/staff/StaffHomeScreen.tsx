@@ -17,7 +17,7 @@ import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { loadRequests } from './requestsLoad';
 import { planLocked, STAFF_AREAS, type StaffArea, type StaffGate } from './staffAccess';
-import { ComputerRows, StaffScreen, useStaffGate } from './staffKit';
+import { StaffScreen, useStaffGate } from './staffKit';
 import { registerRows, todayCounts } from './today';
 
 type AreaScreen =
@@ -128,17 +128,25 @@ export function StaffHomeScreen() {
                 );
               })}
             </ListCard>
-            <AppText variant="secondary" color="textSecondary">
-              {t('staff.onComputerIntro')}
-            </AppText>
-            <ComputerRows
-              rows={[
-                { label: 'staff.computerShifts', path: '/dashboard/hr/settings' },
-                { label: 'staff.computerPay', path: '/dashboard/hr/employees' },
-                { label: 'staff.computerMonth', path: '/dashboard/hr/attendance' },
-              ]}
-              testID="staff-home-computer"
-            />
+            {g.sees('today') ? (
+              <ListCard testID="staff-home-more">
+                <ListRow
+                  icon="sheet"
+                  label={t('staffAttReg.title')}
+                  line={t('staff.registerLine')}
+                  onPress={() => navigation.navigate('StaffRegister')}
+                  testID="staff-home-register"
+                />
+                <ListRow
+                  icon="calendar"
+                  label={t('staffAttLeave.title')}
+                  line={t('staff.leaveLine')}
+                  onPress={() => navigation.navigate('StaffLeave')}
+                  last
+                  testID="staff-home-leave"
+                />
+              </ListCard>
+            ) : null}
           </View>
         );
       }}

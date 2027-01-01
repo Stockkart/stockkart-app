@@ -11,9 +11,13 @@ import type {
   SaveDayRow,
   SaveDayStatus,
 } from '../../api/contracts';
-import { t } from '../../i18n';
+import type { AppHealthAlert, AttendanceRowMore } from '../../api/staffAttendanceCalls';
+import { t, type StringId } from '../../i18n';
 
-export type TodayFilter = 'ALL' | 'IN' | 'NOT_IN' | 'LEAVE';
+export type TodayFilter = 'ALL' | 'IN' | 'NOT_IN' | 'LEAVE' | 'FLAGGED' | 'HAND' | 'APP';
+
+/** The chips after All, in the order shown. */
+export const TODAY_FILTERS = ['IN', 'NOT_IN', 'LEAVE', 'FLAGGED', 'HAND', 'APP'] as const;
 
 /** The day's sessions: the stored mark's, else the app punches paired into sessions. */
 export function sessionsOf(row: AttendanceRow): AttendanceSession[] {
@@ -51,14 +55,137 @@ export function matches(row: AttendanceRow, filter: TodayFilter): boolean {
       return isNotIn(row);
     case 'LEAVE':
       return row.status === 'LEAVE' || row.halfDayLeave;
+    case 'FLAGGED':
+      return captureFlags(row).length > 0;
+    case 'HAND':
+      return daySources(row).includes('HAND');
+    case 'APP':
+      return daySources(row).includes('APP');
   }
+}
+
+/** Where a day's mark and punches came from: a person's hand, or a phone app (the web's R8.10). */
+export type DaySource = 'HAND' | 'APP';
+
+/** A stored mark made by a person (the hand always wins over punches). */
+function hasHandMark(row: AttendanceRow): boolean {
+  if (row.markSource != null) {
+    return row.markSource === 'MANUAL' || row.markSource === 'BULK_PRESENT';
+  }
+  return (
+    row.source === 'MARK' &&
+    (row.status === 'PRESENT' || row.status === 'ABSENT' || row.status === 'HALF_DAY')
+  );
+}
+
+/** Every source the day carries: the hand mark, the day's punches, a mark worked out from them. */
+export function daySources(row: AttendanceRowMore): DaySource[] {
+  const out: DaySource[] = [];
+  if (hasHandMark(row)) out.push('HAND');
+  const fromApp =
+    row.punchSource != null ||
+    (row.punchSessions?.length ?? 0) > 0 ||
+    row.markSource === 'SELF_CHECK_IN' ||
+    row.markSource === 'BIOMETRIC_APP' ||
+    row.markSource === 'REQUEST';
+  if (fromApp) out.push('APP');
+  return out;
+}
+
+const PUNCH_FLAG_TEXT: Record<string, StringId> = {
+  OUTSIDE_SHOP: 'staffAttFlag.outsideShop',
+  LOW_ACCURACY: 'staffAttFlag.locationUnclear',
+  NO_LOCATION: 'staffAttFlag.locationUnclear',
+  FAKE_LOCATION: 'staffAttFlag.fakeLocation',
+  RECORDED_OFFLINE: 'staffAttFlag.offline',
+};
+
+/** Plain words for one punch flag; null for one this build does not show. */
+export function punchFlagText(flag: string): string | null {
+  const id = PUNCH_FLAG_TEXT[flag];
+  return id ? t(id) : null;
+}
+
+/**
+ * What needs a second look on a day (the web's "Flagged" chips, R8.3): no check-out, and each
+ * location or offline flag of the day's punches once.
+ */
+export function captureFlags(row: AttendanceRow): string[] {
+  const out = row.missingCheckOut ? [t('staffToday.noCheckOut')] : [];
+  for (const flag of row.flags ?? []) {
+    const text = punchFlagText(flag);
+    if (text && !out.includes(text)) out.push(text);
+  }
+  return out;
+}
+
+export interface DayFlag {
+  text: string;
+  tone: 'neutral' | 'warning' | 'danger';
+}
+
+/** Every flag of a day in plain words, the ones to act on first: for the day's screen. */
+export function dayFlags(row: AttendanceRowMore): DayFlag[] {
+  const out: DayFlag[] = [];
+  const add = (text: string, tone: DayFlag['tone'] = 'neutral') => out.push({ text, tone });
+  if (row.late) add(t('staffToday.late'), 'warning');
+  if (row.lateFromBreak) add(t('staffAttFlag.lateFromBreak'), 'warning');
+  if ((row.awaySessions?.length ?? 0) > 0) add(t('staffAttFlag.away'), 'warning');
+  for (const text of captureFlags(row)) {
+    add(text, text === t('staffAttFlag.fakeLocation') ? 'danger' : 'warning');
+  }
+  if (row.halfDayLeave) add(t('staffToday.halfDayLeave'));
+  if (row.autoHalfDay) add(t('staffAttFlag.autoHalf'));
+  if (row.noPunchYet) add(t('staffAttFlag.noPunchYet'));
+  const source = markSourceText(row.markSource);
+  if (source) add(source);
+  return out;
+}
+
+/** Where the stored mark came from, in plain words; null when no mark is shown. */
+export function markSourceText(source: string | null | undefined): string | null {
+  switch (source) {
+    case 'MANUAL':
+      return t('staffAttFlag.byHand');
+    case 'BULK_PRESENT':
+      return t('staffAttFlag.byHandAll');
+    case 'SELF_CHECK_IN':
+      return t('staffAttFlag.ownCheckIn');
+    case 'BIOMETRIC_APP':
+      return t('staffAttFlag.app');
+    case 'REQUEST':
+      return t('staffAttFlag.request');
+    default:
+      return null;
+  }
+}
+
+/**
+ * The second line of a person's row on Today: what `rowLine` does not already say (late and
+ * no check-out are in it).
+ */
+export function rowFlagsLine(row: AttendanceRowMore): string {
+  const said = new Set([t('staffToday.late'), t('staffToday.noCheckOut')]);
+  if (row.halfDayLeave) said.add(t('staffToday.halfDayLeave'));
+  return dayFlags(row)
+    .map((f) => f.text)
+    .filter((text) => !said.has(text))
+    .join(' · ');
 }
 
 /** Display counts per filter (counting statuses, not money: the server sends no summary). */
 export function todayCounts(rows: readonly AttendanceRow[]): Record<TodayFilter, number> {
-  const counts: Record<TodayFilter, number> = { ALL: rows.length, IN: 0, NOT_IN: 0, LEAVE: 0 };
+  const counts: Record<TodayFilter, number> = {
+    ALL: rows.length,
+    IN: 0,
+    NOT_IN: 0,
+    LEAVE: 0,
+    FLAGGED: 0,
+    HAND: 0,
+    APP: 0,
+  };
   for (const row of rows) {
-    for (const f of ['IN', 'NOT_IN', 'LEAVE'] as const) {
+    for (const f of TODAY_FILTERS) {
       if (matches(row, f)) {
         counts[f] += 1;
       }
@@ -212,4 +339,16 @@ export function mergeRows(
 ): AttendanceRow[] {
   const byId = new Map(saved.map((r) => [r.employeeId, r]));
   return rows.map((r) => byId.get(r.employeeId) ?? r);
+}
+
+/**
+ * The Attendance app alert in one sentence (the web's HR banner, R10.5): the server's failure
+ * rate (one decimal) and counts for the last hour.
+ */
+export function appHealthLine(alert: AppHealthAlert): string {
+  return t('staffToday.healthLine', {
+    rate: ((alert.rate ?? 0) * 100).toFixed(1),
+    failed: alert.failed ?? 0,
+    attempts: alert.attempts ?? 0,
+  });
 }

@@ -1,16 +1,22 @@
 /**
- * The phone's employee form: the basics only (name, code, designation, phone, email, join date).
- * Everything else about a person (own hours and break, pay, payment method, PF/ESI) is set on the
- * computer, and an edit sends it back exactly as stored.
+ * A person's record as the phone sends it. The add form asks for the basics (name, code,
+ * designation, phone, email, join date) and, for a login that sees salaries, the first pay and
+ * the Team login to link; every other topic (hours, payment, PF) has its own small screen.
  *
- * Why the edit is built this way (`EmployeeService.java:377-444, 908-938`): `PUT
+ * Why every edit is built from the stored record (`EmployeeService.java:383-444, 937-964`): `PUT
  * /hr/employees/{id}` replaces the whole record. A missing hours or break field clears it, a null
  * payment method becomes CASH, a masked bank number fails, pay must come as null ("Use a salary
  * revision to change pay"), and the `revision` read last must come back (a stale one is a 409).
- * So the body starts from the full detail read (`GET /hr/employees/{id}`, unmasked for VIEW_SALARIES)
- * and overwrites only the six basics. Pure.
+ * So a screen passes only what it changes to `employeePatchBody`, which starts from the full
+ * detail read (`GET /hr/employees/{id}`, unmasked for VIEW_SALARIES). Pure.
  */
-import type { Employee, SaveEmployeeRequest } from '../../api/contracts';
+import type {
+  Employee,
+  EmployeeStatutory,
+  HrPaymentMethod,
+  PayType,
+  SaveEmployeeRequest,
+} from '../../api/contracts';
 import { t } from '../../i18n';
 
 export interface EmployeeFormValues {
@@ -57,8 +63,32 @@ export function employeeFormProblems(values: EmployeeFormValues): EmployeeFormPr
 
 const blank = (text: string) => (text.trim() ? text.trim() : null);
 
-/** A new person: the basics, no pay (pay is set on the computer). A blank code gets the next EMP-nnn. */
-export function employeeCreateBody(values: EmployeeFormValues): SaveEmployeeRequest {
+/** The first pay and the login chosen on the add form (both need VIEW_SALARIES on the server). */
+export interface EmployeeCreateExtras {
+  payType?: PayType | null;
+  /** The amount as typed; empty = pay is added later. */
+  salaryAmount?: string;
+  userId?: string | null;
+}
+
+/** "12000.50" → 12000.5; null unless more than 0, at most 1 crore, at most two decimals. */
+export function salaryAmountOf(text: string): number | null {
+  const typed = text.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(typed)) return null;
+  const amount = Number(typed);
+  return amount > 0 && amount <= 10_000_000 ? amount : null;
+}
+
+/**
+ * A new person: the basics, and with VIEW_SALARIES the first pay (from the join month) and the
+ * login to link. A blank code gets the next EMP-nnn. Hours, payment and PF start empty.
+ */
+export function employeeCreateBody(
+  values: EmployeeFormValues,
+  extras: EmployeeCreateExtras = {},
+  canSeeSalaries = false,
+): SaveEmployeeRequest {
+  const amount = canSeeSalaries ? salaryAmountOf(extras.salaryAmount ?? '') : null;
   return {
     name: values.name.trim(),
     code: blank(values.code),
@@ -66,15 +96,15 @@ export function employeeCreateBody(values: EmployeeFormValues): SaveEmployeeRequ
     phone: blank(values.phone),
     email: blank(values.email),
     joinDate: values.joinDate,
-    userId: null,
+    userId: canSeeSalaries ? extras.userId ?? null : null,
     workStart: null,
     workEnd: null,
     breakStart: null,
     breakMinutes: null,
     breakBufferMinutes: null,
     awayAlertsExempt: null,
-    payType: null,
-    salaryAmount: null,
+    payType: amount != null ? extras.payType ?? 'MONTHLY' : null,
+    salaryAmount: amount,
     salaryEffectiveFrom: null,
     paymentMethod: null,
     bankAccountNumber: null,
@@ -86,40 +116,95 @@ export function employeeCreateBody(values: EmployeeFormValues): SaveEmployeeRequ
 }
 
 /**
- * An edit: the stored record (the detail read) with the six basics overwritten. Without
- * VIEW_SALARIES the payment fields must be null (the server keeps them) and the email must be the
- * stored one (any other value is a 403), so it is sent back as read.
+ * What one screen may change about a person. A field left out is sent back as stored; `null`
+ * clears it (the server's rule for hours, break, phone and designation).
  */
+export interface EmployeePatch {
+  name?: string;
+  code?: string | null;
+  designation?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  joinDate?: string;
+  /** The linked login; null unlinks. Needs VIEW_SALARIES on the server. */
+  userId?: string | null;
+  workStart?: string | null;
+  workEnd?: string | null;
+  breakStart?: string | null;
+  breakMinutes?: number | null;
+  breakBufferMinutes?: number | null;
+  awayAlertsExempt?: boolean;
+  paymentMethod?: HrPaymentMethod;
+  bankAccountNumber?: string | null;
+  ifsc?: string | null;
+  upiId?: string | null;
+  statutory?: EmployeeStatutory;
+}
+
+/** The fields only a login that sees salaries may send. */
+type PayKey = 'paymentMethod' | 'bankAccountNumber' | 'ifsc' | 'upiId' | 'statutory';
+
+/**
+ * The full-record body of `PUT /hr/employees/{id}` for a change of some fields: the stored record
+ * (the detail read) with only the patch's fields overwritten, pay always null, and the `revision`
+ * that was read. Without VIEW_SALARIES (or when the server hid pay) the payment and PF fields go
+ * as null (the server keeps them; anything else is a 403, and a masked account number would fail
+ * its check), the email goes back as stored and the login link is never touched.
+ */
+export function employeePatchBody(
+  stored: Employee,
+  patch: EmployeePatch,
+  canSeeSalaries: boolean,
+): SaveEmployeeRequest {
+  const salaries = canSeeSalaries && !stored.payHidden;
+  const has = (key: keyof EmployeePatch) => Object.prototype.hasOwnProperty.call(patch, key);
+  const pick = <K extends keyof EmployeePatch & keyof Employee>(key: K) =>
+    (has(key) ? patch[key] : stored[key]) as Employee[K];
+  const pay = <K extends PayKey>(key: K) => (salaries ? pick(key) : null);
+  return {
+    name: (patch.name ?? stored.name).trim(),
+    code: pick('code') ?? stored.code,
+    designation: pick('designation'),
+    phone: pick('phone'),
+    email: salaries ? pick('email') : stored.email,
+    joinDate: patch.joinDate ?? stored.joinDate ?? '',
+    userId: canSeeSalaries ? pick('userId') : stored.userId,
+    workStart: pick('workStart'),
+    workEnd: pick('workEnd'),
+    breakStart: pick('breakStart'),
+    breakMinutes: pick('breakMinutes'),
+    breakBufferMinutes: pick('breakBufferMinutes'),
+    awayAlertsExempt: pick('awayAlertsExempt'),
+    payType: null,
+    salaryAmount: null,
+    salaryEffectiveFrom: null,
+    paymentMethod: pay('paymentMethod'),
+    bankAccountNumber: pay('bankAccountNumber'),
+    ifsc: pay('ifsc'),
+    upiId: pay('upiId'),
+    statutory: pay('statutory'),
+    revision: stored.revision,
+  };
+}
+
+/** An edit of the basics: the stored record with the six basics overwritten. */
 export function employeeEditBody(
   stored: Employee,
   values: EmployeeFormValues,
   canSeeSalaries: boolean,
 ): SaveEmployeeRequest {
-  const salaries = canSeeSalaries && !stored.payHidden;
-  return {
-    name: values.name.trim(),
-    code: blank(values.code) ?? stored.code,
-    designation: blank(values.designation),
-    phone: blank(values.phone),
-    email: salaries ? blank(values.email) : stored.email,
-    joinDate: values.joinDate,
-    userId: stored.userId,
-    workStart: stored.workStart,
-    workEnd: stored.workEnd,
-    breakStart: stored.breakStart,
-    breakMinutes: stored.breakMinutes,
-    breakBufferMinutes: stored.breakBufferMinutes,
-    awayAlertsExempt: stored.awayAlertsExempt,
-    payType: null,
-    salaryAmount: null,
-    salaryEffectiveFrom: null,
-    paymentMethod: salaries ? stored.paymentMethod : null,
-    bankAccountNumber: salaries ? stored.bankAccountNumber : null,
-    ifsc: salaries ? stored.ifsc : null,
-    upiId: salaries ? stored.upiId : null,
-    statutory: stored.statutory,
-    revision: stored.revision,
-  };
+  return employeePatchBody(
+    stored,
+    {
+      name: values.name,
+      code: blank(values.code),
+      designation: blank(values.designation),
+      phone: blank(values.phone),
+      email: blank(values.email),
+      joinDate: values.joinDate,
+    },
+    canSeeSalaries,
+  );
 }
 
 /** A 10-digit Indian mobile number for the call and WhatsApp links, or null (Team app's rule). */

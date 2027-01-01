@@ -4,10 +4,13 @@
  * note sent back with it, since the save is absolute); the server's answer replaces the row. A
  * person who uses the Attendance app needs a reason first. The main button marks everyone still
  * not marked as Present (`POST /hr/attendance/mark-unmarked-present`, insert-only, so a retry is
- * safe). Tapping a person opens their day: Clear the mark, or Record leave. The day is picked on
- * the calendar, up to the server's today. A finalised month shows read only.
- *
- * The whole-shop month grid, times and several sessions per day stay on the computer.
+ * safe). Tapping a person opens their day: Times and note (the day's screen, with several
+ * sessions), This month (their calendar), Clear the mark, or Record leave. A second line under a
+ * name says what needs a look (late from break, away, outside the shop, where the mark came
+ * from); the chips also narrow to Flagged, By hand and From the app. The day is picked on the
+ * calendar, up to the server's today. A finalised month shows read only. The top bar opens the
+ * month register. When the Attendance app's phones could not be verified in the last hour, the
+ * server's alert shows at the top (`GET /hr/attendance-app/health`).
  */
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
@@ -32,15 +35,16 @@ import {
   SkeletonList,
   type Choice,
 } from '../../components';
-import { t } from '../../i18n';
+import { t, type StringId } from '../../i18n';
 import { todayIst } from '../../lib/today';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
 import { useTheme } from '../../theme';
 import { ReasonSheet, type MarkReason } from './ReasonSheet';
-import { ActionFailed, ComputerRows, LoadFailed, StaffScreen } from './staffKit';
+import { ActionFailed, LoadFailed, StaffScreen } from './staffKit';
 import {
+  appHealthLine,
   bulkNeedsReason,
   canMarkRow,
   isNotIn,
@@ -49,10 +53,25 @@ import {
   mergeRows,
   pickedMark,
   registerRows,
+  rowFlagsLine,
   rowLine,
+  TODAY_FILTERS,
   todayCounts,
   type TodayFilter,
 } from './today';
+
+const FILTER_TEXT: Record<TodayFilter, StringId> = {
+  ALL: 'staffToday.all',
+  IN: 'staffToday.in',
+  NOT_IN: 'staffToday.notIn',
+  LEAVE: 'staffToday.leave',
+  FLAGGED: 'staffToday.flagged',
+  HAND: 'staffToday.byHand',
+  APP: 'staffToday.fromApp',
+};
+
+/** The chips that are always there; the rest show only when a row fits them. */
+const ALWAYS: ReadonlySet<TodayFilter> = new Set(['IN', 'NOT_IN', 'LEAVE']);
 
 const MARKS: readonly Choice<SaveDayStatus>[] = [
   { value: 'PRESENT', label: t('staffToday.present') },
@@ -88,6 +107,12 @@ export function StaffTodayScreen() {
     [client, shop.shopId, day],
   );
   useFocusReload(reload);
+  // The app-health alert is an extra: a failure here never hides the day.
+  const health = useLoad(
+    () => client.attendanceAppHealth().catch(() => null),
+    [client, shop.shopId],
+  );
+  const alerts = health.state.data?.alerts ?? [];
   useEffect(() => {
     if (state.status === 'ready') {
       setRegister(state.data);
@@ -100,10 +125,11 @@ export function StaffTodayScreen() {
   const shown = rows.filter((r) => matches(r, filter));
   const date = register?.date ?? day ?? '';
   const filters: readonly Choice<TodayFilter>[] = [
-    { value: 'ALL', label: t('staffToday.all', { count: counts.ALL }) },
-    { value: 'IN', label: t('staffToday.in', { count: counts.IN }) },
-    { value: 'NOT_IN', label: t('staffToday.notIn', { count: counts.NOT_IN }) },
-    { value: 'LEAVE', label: t('staffToday.leave', { count: counts.LEAVE }) },
+    { value: 'ALL', label: t(FILTER_TEXT.ALL, { count: counts.ALL }) },
+    ...TODAY_FILTERS.filter((f) => ALWAYS.has(f) || counts[f] > 0 || f === filter).map((f) => ({
+      value: f,
+      label: t(FILTER_TEXT[f], { count: counts[f] }),
+    })),
   ];
 
   async function save(row: AttendanceRow, status: SaveDayStatus, reason?: MarkReason) {
@@ -158,6 +184,12 @@ export function StaffTodayScreen() {
       testID="today"
       refreshing={refreshing}
       onRefresh={reload}
+      action={{
+        icon: 'sheet',
+        label: t('staffAttReg.title'),
+        onPress: () => navigation.navigate('StaffRegister', undefined),
+        testID: 'today-register',
+      }}
       footer={(gate) =>
         gate.can('MARK_ATTENDANCE') && !locked && left > 0 ? (
           <PrimaryButton
@@ -184,6 +216,15 @@ export function StaffTodayScreen() {
               onPress={() => setPicking(true)}
               testID="today-day"
             />
+            {alerts.map((alert, i) => (
+              <Notice
+                key={alert.shopId || i}
+                tone="danger"
+                title={t('staffToday.healthTitle')}
+                line={appHealthLine(alert)}
+                testID={`today-health-${i}`}
+              />
+            ))}
             {locked ? (
               <Notice tone="info" title={t('staffToday.locked')} testID="today-locked" />
             ) : null}
@@ -214,32 +255,48 @@ export function StaffTodayScreen() {
                 {shown.map((row, i) => {
                   const name = row.name || row.code;
                   const line = rowLine(row);
+                  const flags = rowFlagsLine(row);
                   const head = (
                     <View
-                      style={{
-                        flexDirection: 'row',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        columnGap: tokens.space.sm,
-                      }}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.sm }}
                     >
-                      <AppText style={{ flexGrow: 1, flexShrink: 1, flexBasis: '45%' }}>
-                        {name}
-                      </AppText>
-                      <AppText
-                        variant="secondary"
-                        color="textSecondary"
-                        align="right"
-                        style={{ flexShrink: 1, marginLeft: 'auto' }}
-                        testID={`today-row-${row.employeeId}-line`}
+                      <View
+                        style={{
+                          flex: 1,
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          columnGap: tokens.space.sm,
+                        }}
                       >
-                        {line}
-                      </AppText>
+                        <AppText style={{ flexGrow: 1, flexShrink: 1, flexBasis: '45%' }}>
+                          {name}
+                        </AppText>
+                        <AppText
+                          variant="secondary"
+                          color="textSecondary"
+                          align="right"
+                          style={{ flexShrink: 1, marginLeft: 'auto' }}
+                          testID={`today-row-${row.employeeId}-line`}
+                        >
+                          {line}
+                        </AppText>
+                        {flags ? (
+                          <AppText
+                            variant="secondary"
+                            color="textSecondary"
+                            style={{ flexBasis: '100%' }}
+                            testID={`today-row-${row.employeeId}-flags`}
+                          >
+                            {flags}
+                          </AppText>
+                        ) : null}
+                      </View>
                       {busy === row.employeeId ? (
                         <ActivityIndicator color={tokens.color.brand} />
-                      ) : canMark ? (
+                      ) : (
                         <Icon name="chevron" size={ROW_CHEVRON} color="textSecondary" />
-                      ) : null}
+                      )}
                     </View>
                   );
                   return (
@@ -258,30 +315,22 @@ export function StaffTodayScreen() {
                       }}
                       testID={`today-row-${row.employeeId}`}
                     >
-                      {canMark ? (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={t('staffToday.openPerson', { name, line })}
-                          onPress={() => setOpened(row)}
-                          style={({ pressed }) => ({
-                            minHeight: ROW_HEAD,
-                            justifyContent: 'center',
-                            opacity: pressed ? PRESSED : 1,
-                          })}
-                          testID={`today-row-${row.employeeId}-open`}
-                        >
-                          {head}
-                        </Pressable>
-                      ) : (
-                        <View
-                          accessible
-                          accessibilityRole="text"
-                          accessibilityLabel={t('staffToday.openPerson', { name, line })}
-                          testID={`today-row-${row.employeeId}-open`}
-                        >
-                          {head}
-                        </View>
-                      )}
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('staffToday.openPerson', {
+                          name,
+                          line: flags ? `${line}. ${flags}` : line,
+                        })}
+                        onPress={() => setOpened(row)}
+                        style={({ pressed }) => ({
+                          minHeight: ROW_HEAD,
+                          justifyContent: 'center',
+                          opacity: pressed ? PRESSED : 1,
+                        })}
+                        testID={`today-row-${row.employeeId}-open`}
+                      >
+                        {head}
+                      </Pressable>
                       {canMark && canMarkRow(row, locked) ? (
                         <ChoiceChips
                           choices={MARKS}
@@ -297,10 +346,16 @@ export function StaffTodayScreen() {
                 })}
               </ListCard>
             )}
-            <ComputerRows
-              rows={[{ label: 'staffToday.computerMonth', path: '/dashboard/hr/attendance' }]}
-              testID="today-computer"
-            />
+            <ListCard testID="today-links">
+              <ListRow
+                icon="sheet"
+                label={t('staffAttReg.title')}
+                line={t('staffToday.registerLine')}
+                onPress={() => navigation.navigate('StaffRegister', undefined)}
+                last
+                testID="today-links-register"
+              />
+            </ListCard>
 
             <DateSheet
               visible={picking}
@@ -338,7 +393,35 @@ export function StaffTodayScreen() {
                 <View style={{ gap: tokens.space.sm }}>
                   <AppText color="textSecondary">{rowLine(opened)}</AppText>
                   <ListCard>
-                    {opened.source === 'MARK' ? (
+                    <ListRow
+                      icon="clock"
+                      label={canMark ? t('staffToday.timesAndNote') : t('staffToday.dayDetails')}
+                      line={t('staffToday.timesAndNoteLine')}
+                      onPress={() => {
+                        const row = opened;
+                        setOpened(null);
+                        navigation.navigate('StaffDay', {
+                          employeeId: row.employeeId,
+                          date: row.date,
+                        });
+                      }}
+                      testID="today-person-day"
+                    />
+                    <ListRow
+                      icon="calendar"
+                      label={t('staffAttDay.thisMonth')}
+                      onPress={() => {
+                        const row = opened;
+                        setOpened(null);
+                        navigation.navigate('StaffPersonMonth', {
+                          employeeId: row.employeeId,
+                          month: row.date.slice(0, 7),
+                        });
+                      }}
+                      last={!canMark}
+                      testID="today-person-month"
+                    />
+                    {canMark && opened.source === 'MARK' ? (
                       <ListRow
                         icon="close"
                         label={t('staffToday.clearMark')}
@@ -351,20 +434,22 @@ export function StaffTodayScreen() {
                         testID="today-person-clear"
                       />
                     ) : null}
-                    <ListRow
-                      icon="calendar"
-                      label={t('staffToday.recordLeave')}
-                      onPress={() => {
-                        const row = opened;
-                        setOpened(null);
-                        navigation.navigate('StaffRecordLeave', {
-                          employeeId: row.employeeId,
-                          date: row.date,
-                        });
-                      }}
-                      last
-                      testID="today-person-leave"
-                    />
+                    {canMark ? (
+                      <ListRow
+                        icon="plus"
+                        label={t('staffToday.recordLeave')}
+                        onPress={() => {
+                          const row = opened;
+                          setOpened(null);
+                          navigation.navigate('StaffRecordLeave', {
+                            employeeId: row.employeeId,
+                            date: row.date,
+                          });
+                        }}
+                        last
+                        testID="today-person-leave"
+                      />
+                    ) : null}
                   </ListCard>
                 </View>
               ) : null}

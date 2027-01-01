@@ -88,6 +88,7 @@ export function StaffScreen({
   footer,
   action,
   scrollRef,
+  onBack,
   children,
 }: {
   title: string;
@@ -100,6 +101,8 @@ export function StaffScreen({
   action?: TopBarAction;
   /** The body's scroll view: a form passes `useFormErrors().scrollRef`. */
   scrollRef?: Ref<ScrollView>;
+  /** The back arrow, when it is not "leave the screen" (a guided form goes one step back). */
+  onBack?: () => void;
   children: (gate: StaffGate) => ReactNode;
 }) {
   const navigation = useNavigation<RootNavigation>();
@@ -109,7 +112,7 @@ export function StaffScreen({
   return (
     <Screen
       title={title}
-      onBack={() => navigation.goBack()}
+      onBack={onBack ?? (() => navigation.goBack())}
       backTestID={`${testID}-back`}
       footer={allowed && footer ? footer(access.gate) : undefined}
       action={allowed ? action : undefined}

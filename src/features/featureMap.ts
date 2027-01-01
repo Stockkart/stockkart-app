@@ -773,6 +773,21 @@ export const PHONE_ENTRIES: readonly PhoneEntry[] = [
       'today',
       'requests',
       'people',
+      // --- parity: staff ---
+      'leave',
+      'register',
+      'month',
+      'shift',
+      'shifts',
+      'advance',
+      'bonus',
+      'overtime',
+      'pf',
+      'esi',
+      'pair phone',
+      'attendance app',
+      'notice',
+      // --- end parity: staff ---
     ],
   },
   // Team and plan: one Team entry for the three web pages that open it
