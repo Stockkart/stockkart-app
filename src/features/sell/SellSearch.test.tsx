@@ -73,11 +73,14 @@ describe('Sell search options', () => {
     // Most matches first, each with the server's count.
     expect(screen.getByTestId('sell-companies').textContent).toBe('AllBritannia 2Parle 1');
     fireEvent.click(screen.getByTestId('sell-companies-Britannia'));
-    await waitFor(() => expect(screen.queryByTestId('sell-result-p1')).toBeNull());
-    expect(client.searchProducts).toHaveBeenLastCalledWith(
-      sellSearchRequest('bis', 'Britannia', 0),
+    await waitFor(() =>
+      expect(client.searchProducts).toHaveBeenLastCalledWith(
+        sellSearchRequest('bis', 'Britannia', 0),
+      ),
     );
-    expect(screen.getByTestId('sell-result-b2')).toBeTruthy();
+    // The old matches leave before the new ones arrive, so wait for each.
+    await waitFor(() => expect(screen.queryByTestId('sell-result-p1')).toBeNull());
+    expect(await screen.findByTestId('sell-result-b2')).toBeTruthy();
     // The chips stay as they were, so another company is one tap away.
     expect(screen.getByTestId('sell-companies-Parle')).toBeTruthy();
     fireEvent.click(screen.getByTestId('sell-companies-__all'));
