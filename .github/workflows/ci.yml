@@ -1,0 +1,82 @@
+# StockKart shop app: lint, typecheck, tests (app and packages/shop-rules), the strings cross-check,
+# formatting and the shop-rules parity check.
+#
+# Rules parity: `scripts/rules-parity.mjs` compares packages/shop-rules with the web monorepo's
+# platform/shop-rules. The step checks `Stockkart/inventory-platform` out when the workflow's token
+# can read it (set the `INVENTORY_PLATFORM_TOKEN` secret to a read token for that repository; the
+# default `GITHUB_TOKEN` cannot read a sibling private repository), and otherwise lets the script
+# print its skip line and pass. The live contract tests (`src/contract`) skip here: they need a
+# running API (`SHOP_CONTRACT_URL`).
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  # Build-time gate only (app.config.js refuses a non-https URL). Nothing built here is installed
+  # anywhere, so the value does not need to be real.
+  EXPO_PUBLIC_API_URL: https://ci.invalid/api/v1
+
+jobs:
+  checks:
+    name: lint, typecheck, test, strings, format, rules parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack (pnpm 9.8.0 from package.json#packageManager)
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.8.0 --activate
+          pnpm --version
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      - run: pnpm typecheck
+
+      - run: pnpm test
+
+      - run: pnpm check:strings
+
+      - run: pnpm format:check
+
+      - name: Check out inventory-platform (web copy of the shop rules), when reachable
+        id: platform
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: Stockkart/inventory-platform
+          ref: main
+          token: ${{ secrets.INVENTORY_PLATFORM_TOKEN || github.token }}
+          path: inventory-platform
+          sparse-checkout: platform/shop-rules
+
+      - name: Rules parity (skips when the web copy is not checked out)
+        env:
+          INVENTORY_PLATFORM_DIR: ${{ github.workspace }}/inventory-platform
+        run: |
+          if [ "${{ steps.platform.outcome }}" != "success" ]; then
+            rm -rf "$INVENTORY_PLATFORM_DIR"
+          fi
+          pnpm check:rules

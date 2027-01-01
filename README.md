@@ -135,6 +135,34 @@ pnpm prebuild:android && pnpm android   # a device build (Expo Go cannot run the
 
 `EXPO_PUBLIC_*` values are public in the bundle: never put a secret in one.
 
+## Releasing
+
+Android ships from `.github/workflows/release.yml` on GitHub Actions; nothing is built on EAS. iOS is compiled (`ios.yml`) but not released. `ci.yml` (checks) and `android.yml` (debug build) run on every pull request and on `main`.
+
+- A `v*` tag push builds a signed app bundle, uploads it to the Play **internal** testing track (`completed`) and attaches `app-release.aab` to a GitHub release for the tag. A manual run (Actions → Release → Run workflow) picks the track: `internal`, or `production`, which is uploaded as a **draft** for a person to roll out in the Play Console.
+- `versionCode` is `1000 + github.run_number` and `versionName` is the tag without its `v` (`0.0.0-manual.<run>` on a manual run), passed to `app.config.js` as `APP_VERSION_CODE` / `APP_VERSION_NAME`. Re-running a run reuses its number, which Play refuses; push a new tag instead.
+- `plugins/withReleaseSigning.js` signs `bundleRelease` with the upload key only when Gradle gets all four of `-PuploadStoreFile`, `-PuploadStorePassword`, `-PuploadKeyAlias`, `-PuploadKeyPassword`; without them a release build is debug-signed.
+
+One-time setup:
+
+1. Create the upload key (keep the file and the password in a password manager; never commit it, `.gitignore` covers `*.keystore`). Use a key of its own, not the Team app's:
+   ```sh
+   keytool -genkeypair -v -keystore upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   base64 -i upload.keystore | tr -d '\n'   # the value of ANDROID_UPLOAD_KEYSTORE_BASE64
+   ```
+2. Repository secrets (Settings → Secrets and variables → Actions → Secrets): `ANDROID_UPLOAD_KEYSTORE_BASE64` (the line above), `ANDROID_UPLOAD_STORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS` (`upload`), `ANDROID_UPLOAD_KEY_PASSWORD`. keytool writes PKCS12 keystores, whose key password is always the store password, so `ANDROID_UPLOAD_KEY_PASSWORD` is the same value as `ANDROID_UPLOAD_STORE_PASSWORD`; a different value fails `packageRelease` with `Get Key failed: Given final block not properly padded`. The job runs in the GitHub environment `release` (created on the first run); to limit who can ship and from which refs, add required reviewers and deployment rules (`main`, `v*`) there and move these secrets and `PLAY_SERVICE_ACCOUNT_JSON` into it.
+3. Repository variables (same page → Variables): `EXPO_PUBLIC_API_URL` (the production `https://` API URL, ending `/api/v1`; the workflow fails at its first step when it is empty); `EXPO_PUBLIC_WEB_URL` (e.g. `https://stockkart.co.in`) when the web app is not on the API URL's host, or "Open on computer", plan payment and "Forgot password?" open the API host; optional `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` to show "Continue with Google".
+4. First upload by hand: Play accepts API uploads only after the app exists with one bundle. Run the workflow once manually (its Play step fails, the build does not), download the `.aab` artifact, create the app `in.stockkart.shop` in the Play Console and upload the bundle to internal testing there, enrolling in Play App Signing.
+5. Google Play service account: in Google Cloud, enable "Google Play Android Developer API", create a service account (no Cloud role) and a JSON key; in Play Console → Users and permissions, invite the service account's e-mail with release rights on this app. Store the JSON as the secret `PLAY_SERVICE_ACCOUNT_JSON` and delete the downloaded file. The Team app's service account can be reused by giving it access to this app too.
+6. Google sign-in (only when the variable in step 3 is set): create an Android OAuth client for `in.stockkart.shop` with the SHA-1 of the upload key (`keytool -list -v -keystore upload.keystore -alias upload`) and add the SHA-1 of the Play app-signing key (Play Console → Setup → App signing) as a second Android client. Installs from Play carry the app-signing key; locally signed release builds carry the upload key.
+7. Optional: the secret `INVENTORY_PLATFORM_TOKEN` (a read token for `Stockkart/inventory-platform`) lets `ci.yml` compare `packages/shop-rules` with the web's copy; without it that check prints a skip line.
+
+Then each release is:
+
+```sh
+git tag v1.0.0 && git push --tags
+```
+
 ## Not in this version
 
 Each item has its reason. D-numbers are decisions in the spec's `requirements.md`; "needs an API
