@@ -79,6 +79,9 @@ import {
 // wave 7: cafe
 import { Armchair, ChefHat, CircleDot, Ellipsis, Trash2, Utensils } from 'lucide-react-native';
 import { SlidersHorizontal } from 'lucide-react-native';
+// --- parity: cafe ---
+import { BellOff } from 'lucide-react-native';
+// --- end parity: cafe ---
 import { View } from 'react-native';
 
 import { useTheme, type ColorToken } from '../theme';
@@ -165,6 +168,10 @@ const GLYPHS = {
   // --- end wave 7 ---
   /** Opens a screen's Filters sheet. */
   filter: SlidersHorizontal,
+  // --- parity: cafe ---
+  /** The new-order sound is off. */
+  bellOff: BellOff,
+  // --- end parity: cafe ---
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof GLYPHS;

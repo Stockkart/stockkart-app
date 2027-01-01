@@ -55,32 +55,58 @@ export function billOpen(bill: CartResponse | null | undefined): boolean {
   return bill != null && (bill.status === 'CREATED' || bill.status === 'PENDING');
 }
 
+/** The one main button of a table's order (web `core/product/src/lib/tableMainAction.ts`). */
 export type MainAction =
-  | { kind: 'send'; count: number }
-  | { kind: 'cancel'; count: number }
-  | { kind: 'pay' }
-  | { kind: 'served'; count: number }
-  | { kind: 'free' }
-  | { kind: 'add' };
+  /** An empty bill: the menu. */
+  | { kind: 'add' }
+  /** Plates the kitchen lacks; `fresh` lines are new, `partly` when the kitchen already has some. */
+  | { kind: 'send'; fresh: number; partly: boolean }
+  /** Only cancellations are left to tell the kitchen. */
+  | { kind: 'cancel' }
+  | { kind: 'pay'; amount: number }
+  /** Everything is sent and nothing is due (the guest paid from the table). */
+  | { kind: 'close' };
 
-export interface MainActionInput {
-  bill: CartResponse | null;
-  /** Kitchen orders of this table session still cooking (phone and counter presses). */
-  cooking: number;
-  /** A table session with nothing left to do but free the table. */
-  paidOnly: boolean;
+const roundMoney = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * What the main button does for this bill: KOT while the kitchen lacks something, else Pay; an
+ * empty bill has only "Add items". A stock lot on a cafe bill counts like a dish, as on the web
+ * (the kitchen count is 0 for it until the server says otherwise).
+ */
+export function mainAction(bill: CartResponse | null | undefined): MainAction {
+  const lines = bill && billOpen(bill) ? bill.items : [];
+  const unsent = lines.map(
+    (line) => (line.baseQuantity ?? line.quantity) - (line.kotSentQuantity ?? 0),
+  );
+  const fresh = unsent.filter((n) => n > 0).length;
+  if (fresh > 0) {
+    return { kind: 'send', fresh, partly: lines.some((line) => (line.kotSentQuantity ?? 0) > 0) };
+  }
+  if (unsent.some((n) => n < 0)) return { kind: 'cancel' };
+  if (!bill || !lines.some((line) => line.quantity > 0)) return { kind: 'add' };
+  const due = bill.prepaidAmount != null ? bill.amountToCollect ?? 0 : bill.grandTotal;
+  const amount = roundMoney(due ?? 0);
+  return amount <= 0 ? { kind: 'close' } : { kind: 'pay', amount };
 }
 
-/** The one main button: unsent plates → Send; then Pay; then Served; then Free table. */
-export function mainAction({ bill, cooking, paidOnly }: MainActionInput): MainAction {
-  const lines = bill && billOpen(bill) ? bill.items : [];
-  const gap = kitchenGap(lines);
-  if (gap.unsent > 0) return { kind: 'send', count: gap.unsent };
-  if (gap.cancels > 0) return { kind: 'cancel', count: gap.cancels };
-  if (billOpen(bill) && lines.some((l) => l.quantity > 0)) return { kind: 'pay' };
-  if (cooking > 0) return { kind: 'served', count: cooking };
-  if (paidOnly) return { kind: 'free' };
-  return { kind: 'add' };
+/** Lines the kitchen has not been sent in full: the counter's "Print KOT · 2 new". */
+export function unsentLineCount(lines: readonly CartLine[]): number {
+  return lines.filter((line) => (line.kotSentQuantity ?? 0) < (line.baseQuantity ?? line.quantity))
+    .length;
+}
+
+/** The bill has only cancellations left to send. */
+export function cancellationOnly(lines: readonly CartLine[]): boolean {
+  const gaps = lines.map(
+    (line) => (line.baseQuantity ?? line.quantity) - (line.kotSentQuantity ?? 0),
+  );
+  return !gaps.some((n) => n > 0) && gaps.some((n) => n < 0);
+}
+
+/** A kitchen note can still reach a ticket: part of the line is not sent yet. */
+export function canNote(line: CartLine): boolean {
+  return isDishLine(line) && (line.baseQuantity ?? line.quantity) > (line.kotSentQuantity ?? 0);
 }
 
 // --- phone orders ---

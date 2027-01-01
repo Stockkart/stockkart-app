@@ -27,6 +27,8 @@ import { kitchenGap, mainAction } from '../features/cafe/orderView';
 import { memoryPunchKeys, sendToKitchen } from '../features/cafe/punchKeys';
 import { menuRef } from '../features/cafe/sellableRef';
 import { featureOn } from '../features/cafe/tablesView';
+import { guestStatus, openBillOf } from '../features/cafe/board/boardView';
+import { billBreakdown } from '../features/cafe/pay/paySheet';
 import { createBillController, lineChange } from '../features/sell/billController';
 import { attemptId } from '../lib/ids';
 import { createSessionStore, memoryStorage } from '../state/sessionStore';
@@ -148,16 +150,20 @@ live('inventory-api takes the cafe requests the app builds', () => {
     expect(doc.headers.get('content-type')).toContain('application/pdf');
 
     await bill.reload();
-    expect(mainAction({ bill: bill.state().bill, cooking: 0, paidOnly: false })).toEqual({
-      kind: 'pay',
+    expect(mainAction(bill.state().bill).kind).toBe('pay');
+    // The cashier's open counter bills list it, with its token; the pay sheet reads its parts.
+    const mine = (await client.counterBills()).find((b) => b.purchaseId === purchaseId);
+    expect(mine?.tableBill ?? false).toBe(false);
+    expect(mine?.itemCount).toBeGreaterThan(0);
+    const receipt = await client.cafeBill(purchaseId);
+    expect(billBreakdown(receipt).at(-1)).toMatchObject({
+      id: 'total',
+      amount: receipt.grandTotal,
     });
     // One plate off after the kitchen has it: kept at the sent count until a cancel ticket goes.
     const sentChai = bill.state().bill!.items.find((l) => l.sellableRef === chai?.sellableRef)!;
     await bill.change(sentChai, -1);
-    expect(mainAction({ bill: bill.state().bill, cooking: 0, paidOnly: false })).toEqual({
-      kind: 'cancel',
-      count: 1,
-    });
+    expect(mainAction(bill.state().bill)).toEqual({ kind: 'cancel' });
     const cancel = await sendToKitchen({ client, keys }, purchaseId, 'DINE_IN');
     expect(cancel.map((k) => k.kind)).toEqual(['CANCEL']);
     expect((await client.billKots(purchaseId)).length).toBe(tickets.length + 1);
@@ -203,6 +209,118 @@ live('inventory-api takes the cafe requests the app builds', () => {
     if (held) await client.closeSession(held.groupId);
     const end = (await client.tableBoard()).tables.find((t) => t.id === free.id);
     expect(end?.sessions.some((s) => s.groupId === session!.groupId)).toBe(false);
+  });
+
+  it('a guest on the board: captain, a second guest, merge, Served and undo, move, paid keeps the table until Served', async () => {
+    await ready();
+    const first = await client.tableBoard();
+    const frees = first.tables.filter((t) => t.active && t.sessions.length === 0);
+    if (frees.length < 2) throw new Error('needs two free tables: run free_tables.py');
+    const [a, b] = frees;
+    const guestAt = async (tableId: string, purchaseId: string) => {
+      const table = (await client.tableBoard()).tables.find((t) => t.id === tableId);
+      return table?.sessions.find((s) => s.purchaseId === purchaseId) ?? null;
+    };
+    const missing = (error: unknown) => error instanceof ServerRefusal && error.status === 404;
+
+    const one = controller({ tableId: a.id, purchaseId: null });
+    await one.restore();
+    await one.addDish(menuRef(dish('Lemon Soda').id, null, []));
+    const p1 = one.state().bill!.purchaseId;
+    let guest = (await guestAt(a.id, p1))!;
+    expect(guest).toBeTruthy();
+    expect(openBillOf(guest)).toBe(p1);
+    // The current API says what is unsent: the card's main button is KOT.
+    if (guest.unsentCount != null) expect(guestStatus(guest).main?.kind).toBe('send');
+
+    // Captain: the picker's lists, set, in the recent names, too long refused, blank removes.
+    const choices = await client.captainChoices();
+    expect(Array.isArray(choices.people) && Array.isArray(choices.recent)).toBe(true);
+    await client.setCaptain(guest.groupId, ' Contract Captain ');
+    expect((await guestAt(a.id, p1))?.captainName).toBe('Contract Captain');
+    expect((await client.captainChoices()).recent).toContain('Contract Captain');
+    await expect(client.setCaptain(guest.groupId, 'x'.repeat(61))).rejects.toBeInstanceOf(
+      ServerRefusal,
+    );
+    await client.setCaptain(guest.groupId, '');
+    expect((await guestAt(a.id, p1))?.captainName ?? null).toBeNull();
+
+    // The open sessions (merge targets) list the guest.
+    expect(
+      (await client.tableGroups()).some((g) => g.id === guest.groupId && g.tableId === a.id),
+    ).toBe(true);
+
+    // A second bill opened at the table: another guest where the shop takes several, else the same bill.
+    const two = controller({ tableId: a.id, purchaseId: null });
+    await two.restore();
+    await two.addDish(menuRef(dish('Masala Chai').id, null, []));
+    const p2 = two.state().bill!.purchaseId;
+    if (first.multipleCustomers) {
+      expect(p2).not.toBe(p1);
+      const second = (await guestAt(a.id, p2))!;
+      expect(second.groupId).not.toBe(guest.groupId);
+      // Merge the second guest into the first: one session, both dishes on the first bill.
+      await client.mergeGroup(second.groupId, guest.groupId);
+      const merged = (await client.tableBoard()).tables.find((t) => t.id === a.id);
+      expect(merged?.sessions.map((s) => s.groupId)).toEqual([guest.groupId]);
+      await one.reload();
+      expect(one.state().bill!.items.length).toBe(2);
+    } else {
+      expect(p2).toBe(p1);
+      await one.reload();
+    }
+
+    // KOT, then Served with a key (a retry marks nothing twice), then "Not served yet".
+    const tickets = await sendToKitchen({ client, keys: memoryPunchKeys() }, p1, 'DINE_IN');
+    expect(tickets.length).toBeGreaterThan(0);
+    guest = (await guestAt(a.id, p1))!;
+    const servedStep = guest.inKitchenCount != null;
+    if (servedStep) expect(guestStatus(guest).food).toBe('inKitchen');
+    try {
+      const key = attemptId();
+      const served = await client.groupServed(guest.groupId, key);
+      expect(served.groupId).toBe(guest.groupId);
+      expect(await client.groupServed(guest.groupId, key)).toMatchObject({
+        servedAt: served.servedAt,
+      });
+      guest = (await guestAt(a.id, p1))!;
+      if (servedStep) {
+        expect(guestStatus(guest)).toMatchObject({ food: 'served', undoServed: true });
+        await client.groupServed(guest.groupId, attemptId(), true);
+        expect(guestStatus((await guestAt(a.id, p1))!).food).toBe('inKitchen');
+      }
+    } catch (error) {
+      if (!missing(error)) throw error;
+      console.warn('[contract] this backend has no …/table-groups/{id}/served');
+    }
+
+    // Move to another table: the bill goes with the guest, the old table is free.
+    await client.moveGroupToTable(guest.groupId, b.id);
+    expect(await guestAt(a.id, p1)).toBeNull();
+    guest = (await guestAt(b.id, p1))!;
+    expect(guest).toBeTruthy();
+    // A guest cannot move to the table they are at twice, and a missing table is refused.
+    await expect(client.moveGroupToTable(guest.groupId, 'no-such-table')).rejects.toBeInstanceOf(
+      ServerRefusal,
+    );
+
+    // Paid while the food is out: the guest keeps the table (paidNotServed) until Served.
+    await one.reload();
+    expect((await one.pay('CASH')).status).toBe('COMPLETED');
+    const held = (await client.tableBoard()).tables
+      .find((t) => t.id === b.id)
+      ?.sessions.find((s) => s.groupId === guest.groupId);
+    if (held && servedStep) {
+      expect(held.paidNotServed).toBe(true);
+      expect(openBillOf(held)).toBeNull();
+      expect(guestStatus(held).main?.kind).toBe('served');
+      await client.groupServed(held.groupId, attemptId());
+      const after = (await client.tableBoard()).tables.find((t) => t.id === b.id);
+      // Paid and served: the server frees the table by itself.
+      expect(after?.sessions.some((s) => s.groupId === guest.groupId)).toBe(false);
+    } else if (held) {
+      await client.closeSession(held.groupId);
+    }
   });
 
   it('guest phone orders: payment within the limits, to the kitchen, served; reject and hand back', async () => {

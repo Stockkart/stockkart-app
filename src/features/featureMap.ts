@@ -60,7 +60,9 @@ export type PhoneScreen =
   | 'CafeSoldOut'
   | 'CafeTables'
   | 'CafeCount'
-  | 'CafeThrowAway';
+  | 'CafeThrowAway'
+  // --- parity: cafe (the block ends at the semicolon) ---
+  | 'CafeRecipes';
 
 export interface WebPage {
   /** The web route, opened as `<WEB_URL><path>`. */
@@ -377,7 +379,7 @@ export const WEB_PAGES: readonly WebPage[] = [
     group: 'webGroup.plan',
     screen: 'Referrals',
   },
-  // Cafe (wave 7: Dine In and Cafe Sell are the Orders tab; Recipes stays on the computer)
+  // Cafe (wave 7: Dine In and Cafe Sell are the Orders tab; parity: Recipes has its own screen)
   {
     path: '/dashboard/cafe-orders',
     label: 'web.cafeDineIn',
@@ -411,6 +413,7 @@ export const WEB_PAGES: readonly WebPage[] = [
     label: 'web.cafeRecipes',
     group: 'webGroup.cafe',
     vertical: 'cafe',
+    screen: 'CafeRecipes', // parity: cafe
   },
   {
     path: '/dashboard/cafe-count',
@@ -508,7 +511,22 @@ export const PHONE_ENTRIES: readonly PhoneEntry[] = [
     group: 'cafe',
     target: screen('CafeSoldOut'),
     paths: ['/dashboard/menu'],
-    keywords: ['menu', 'dish', 'dishes', 'food', 'item', 'on sale', 'finished'],
+    keywords: [
+      'menu',
+      'dish',
+      'dishes',
+      'food',
+      'item',
+      'on sale',
+      'finished',
+      // parity: cafe
+      'sold out',
+      'price',
+      'section',
+      'portion',
+      'extras',
+      'photo',
+    ],
   },
   {
     id: 'cafeCount',
@@ -851,6 +869,19 @@ export const PHONE_ENTRIES: readonly PhoneEntry[] = [
     target: { kind: 'tab', tab: 'More' },
     paths: [],
   },
+  // --- parity: cafe ---
+  // "Menu" stays the one `cafeSoldOut` entry above (its id is saved in shortcuts): it opens the
+  // menu editor for the owner and managers, and the sold-out list for everyone else.
+  {
+    id: 'cafeRecipes',
+    label: 'recipes.title',
+    icon: 'kitchen',
+    group: 'cafe',
+    target: screen('CafeRecipes'),
+    paths: ['/dashboard/cafe-recipes'],
+    keywords: ['ingredient', 'ingredients', 'portion', 'uses', 'stock per plate', 'suggestion'],
+  },
+  // --- end parity: cafe ---
 ];
 
 /** The most shortcuts Home shows. */

@@ -1017,6 +1017,13 @@ export function createShopClient(deps: ShopClientDeps): ShopClient {
         url: `${baseUrl}${path}`,
         headers: { ...headers(), Accept: accept },
       }),
+      // --- parity: cafe: a binary POST (stamped reprint, order / round paper) ---
+      postDownload: (path, accept, extra) => ({
+        url: `${baseUrl}${path}`,
+        headers: { ...headers(), ...extra, Accept: accept },
+        method: 'POST',
+      }),
+      // --- end parity: cafe ---
     }),
     // --- end wave 7 ---
   };

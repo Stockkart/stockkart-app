@@ -110,3 +110,69 @@ describe('cafe client (wave 7)', () => {
     expect(onSessionEnded).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('cafe client (parity: board, captain, move, merge, served)', () => {
+  const head = { Authorization: 'Bearer tok', 'X-Shop-Id': 'shop1' };
+
+  it('reads the captain choices and never answers a missing list', async () => {
+    const { client, sent } = setup(() => ({ people: null }));
+    expect(await client.captainChoices()).toEqual({ people: [], recent: [] });
+    expect(sent[0].url).toBe('https://api.test/api/v1/cafe/captain-choices');
+  });
+
+  it('sets and removes a captain with the trimmed name', async () => {
+    const { client, sent } = setup();
+    await client.setCaptain('g/1', '  Ravi ');
+    await client.setCaptain('g/1', '');
+    expect(sent[0]).toEqual({
+      method: 'PUT',
+      url: 'https://api.test/api/v1/cafe/table-groups/g%2F1/captain',
+      headers: head,
+      body: { name: 'Ravi' },
+    });
+    expect(sent[1].body).toEqual({ name: '' });
+  });
+
+  it('moves a guest to a table and merges it into another guest', async () => {
+    const { client, sent } = setup();
+    await client.moveGroupToTable('g1', 't9');
+    await client.mergeGroup('g1', 'g2');
+    expect(
+      sent.map((c) => [c.method, c.url.replace('https://api.test/api/v1', ''), c.body]),
+    ).toEqual([
+      ['POST', '/cafe/table-groups/g1/table', { tableId: 't9' }],
+      ['POST', '/cafe/table-groups/g1/merge', { groupId: 'g2' }],
+    ]);
+  });
+
+  it('Served and Not served yet carry the press key', async () => {
+    const { client, sent } = setup(() => ({ groupId: 'g1', servedAt: null, rounds: 1, orders: 0 }));
+    await client.groupServed('g1', 'k1');
+    await client.groupServed('g1', 'k2', true);
+    expect(sent[0]).toEqual({
+      method: 'POST',
+      url: 'https://api.test/api/v1/cafe/table-groups/g1/served',
+      headers: { ...head, 'Idempotency-Key': 'k1' },
+      body: undefined,
+    });
+    expect(sent[1].method).toBe('DELETE');
+    expect(sent[1].headers['Idempotency-Key']).toBe('k2');
+  });
+
+  it('lists the open sessions and the counter bills without the table bills', async () => {
+    const { client, sent } = setup((call) =>
+      call.url.endsWith('/cart/quotations')
+        ? { quotations: [{ purchaseId: 'a' }, { purchaseId: 'b', tableBill: true }] }
+        : null,
+    );
+    expect(await client.tableGroups()).toEqual([]);
+    expect((await client.counterBills()).map((b) => b.purchaseId)).toEqual(['a']);
+    expect(sent[0].url).toBe('https://api.test/api/v1/cafe/table-groups');
+  });
+
+  it('reads a bill for the pay sheet from the cart address', async () => {
+    const { client, sent } = setup(() => ({ purchaseId: 'p 1' }));
+    await client.cafeBill('p 1');
+    expect(sent[0].url).toBe('https://api.test/api/v1/cart?purchaseId=p%201');
+  });
+});

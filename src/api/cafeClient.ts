@@ -13,7 +13,12 @@
  *   `revision`.
  */
 import type {
+  CafeBill,
   CafeKitchen,
+  CafeOpenBill,
+  CafeServed,
+  CafeTableGroup,
+  CaptainChoices,
   CafeOrderKotResult,
   CafePaymentRequest,
   CafeRefundRequest,
@@ -32,8 +37,11 @@ import type {
   ShopMenu,
 } from './cafeContracts';
 import type { HttpMethod } from './transport';
+import { type CafeMenuCalls, cafeMenuMethods } from './cafeMenuCalls';
+import { type CafeOrderCalls, cafeOrderMethods } from './cafeOrderCalls';
+import { type CafeTableCalls, cafeTableMethods } from './cafeTableCalls';
 
-export interface CafeClient {
+export interface CafeClient extends CafeOrderCalls, CafeMenuCalls, CafeTableCalls {
   sellCatalog(): Promise<SellCatalog>;
   /** Send the bill's unsent plates to the kitchen. `key` is the press's idempotency key. */
   punchKot(purchaseId: string, key: string, orderType: CafeOrderType): Promise<KotTicket[]>;
@@ -50,6 +58,24 @@ export interface CafeClient {
   setTableOrderServed(orderId: string, served: boolean): Promise<CafeTableOrder>;
   /** "Free table": ends the session (waiting orders are rejected; the bill is left alone). */
   closeSession(groupId: string): Promise<void>;
+  // --- parity: cafe (sell) ---
+  /** The captain picker's lists (`GET /cafe/captain-choices`). */
+  captainChoices(): Promise<CaptainChoices>;
+  /** Names the guest's captain; a blank name removes it. At most 60 letters. */
+  setCaptain(groupId: string, name: string): Promise<void>;
+  /** Every open session: the targets of a merge. */
+  tableGroups(): Promise<CafeTableGroup[]>;
+  /** Merges the guest into another guest of the same table. */
+  mergeGroup(groupId: string, intoGroupId: string): Promise<void>;
+  /** Moves the guest, with bill and phone orders, to another table. */
+  moveGroupToTable(groupId: string, tableId: string): Promise<void>;
+  /** Served (`undo` false) or "Not served yet": every round and phone order of the guest. */
+  groupServed(groupId: string, key: string, undo?: boolean): Promise<CafeServed>;
+  /** A bill with the tax and charge parts the pay sheet's receipt lists. */
+  cafeBill(purchaseId: string): Promise<CafeBill>;
+  /** This cashier's open bills that belong to no table (the counter's "Open bills"). */
+  counterBills(): Promise<CafeOpenBill[]>;
+  // --- end parity: cafe (sell) ---
   cafeTables(): Promise<CafeTable[]>;
   createCafeTable(input: CafeTableInput): Promise<CafeTable>;
   updateCafeTable(tableId: string, input: CafeTableInput): Promise<CafeTable>;
@@ -73,6 +99,18 @@ export interface CafeClientIo {
   ): Promise<T>;
   /** `{url, headers}` of a binary GET, signed like every other call. */
   download(path: string, accept: string): { url: string; headers: Record<string, string> };
+  // --- parity: cafe (pieces) ---
+  /**
+   * `{url, headers, method: 'POST'}` of a binary POST (a PDF the server answers to a POST: the
+   * stamped ticket reprint, an order's or a round's paper). `headers` adds to the signed ones
+   * (`Idempotency-Key`). `InvoiceFiles` downloads it with POST.
+   */
+  postDownload(
+    path: string,
+    accept: string,
+    headers?: Record<string, string>,
+  ): { url: string; headers: Record<string, string>; method: 'POST' };
+  // --- end parity: cafe (pieces) ---
 }
 
 export function cafeClientMethods(io: CafeClientIo): CafeClient {
@@ -80,6 +118,9 @@ export function cafeClientMethods(io: CafeClientIo): CafeClient {
   const enc = encodeURIComponent;
   const order = (id: string, rest = '') => `/cafe/table-orders/${enc(id)}${rest}`;
   return {
+    ...cafeOrderMethods(io),
+    ...cafeMenuMethods(io),
+    ...cafeTableMethods(io),
     async sellCatalog() {
       const catalog = await call<SellCatalog>('GET', '/shops/me/sell-catalog');
       return { menu: catalog.menu, directStock: catalog.directStock ?? [] };
@@ -115,6 +156,40 @@ export function cafeClientMethods(io: CafeClientIo): CafeClient {
     async closeSession(groupId) {
       await call<unknown>('POST', `/cafe/table-groups/${enc(groupId)}/close`);
     },
+    // --- parity: cafe (sell) ---
+    async captainChoices() {
+      const choices = await call<CaptainChoices>('GET', '/cafe/captain-choices');
+      return { people: choices?.people ?? [], recent: choices?.recent ?? [] };
+    },
+    async setCaptain(groupId, name) {
+      await call<unknown>('PUT', `/cafe/table-groups/${enc(groupId)}/captain`, {
+        name: name.trim(),
+      });
+    },
+    async tableGroups() {
+      return (await call<CafeTableGroup[]>('GET', '/cafe/table-groups')) ?? [];
+    },
+    async mergeGroup(groupId, intoGroupId) {
+      await call<unknown>('POST', `/cafe/table-groups/${enc(groupId)}/merge`, {
+        groupId: intoGroupId,
+      });
+    },
+    async moveGroupToTable(groupId, tableId) {
+      await call<unknown>('POST', `/cafe/table-groups/${enc(groupId)}/table`, { tableId });
+    },
+    groupServed: (groupId, key, undo = false) =>
+      call<CafeServed>(
+        undo ? 'DELETE' : 'POST',
+        `/cafe/table-groups/${enc(groupId)}/served`,
+        undefined,
+        { 'Idempotency-Key': key },
+      ),
+    cafeBill: (purchaseId) => call<CafeBill>('GET', `/cart?purchaseId=${enc(purchaseId)}`),
+    async counterBills() {
+      const list = await call<{ quotations?: CafeOpenBill[] | null }>('GET', '/cart/quotations');
+      return (list?.quotations ?? []).filter((q) => !q.tableBill);
+    },
+    // --- end parity: cafe (sell) ---
     async cafeTables() {
       return (await call<CafeTable[]>('GET', '/cafe/tables')) ?? [];
     },

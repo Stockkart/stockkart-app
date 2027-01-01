@@ -148,6 +148,19 @@ export type RootParams = {
   CafeCount: undefined;
   CafeTables: undefined;
   // --- end wave 7 ---
+  // --- parity: cafe ---
+  CafeTable: { tableId: string };
+  CafeQrSettings: undefined;
+  CafeCountReport: undefined;
+  // parity: cafe, menu
+  /** A dish of the menu: `dishId` to change one; else a new one, in `sectionId` or a new section. */
+  CafeDish: { dishId?: string; sectionId?: string; newSection?: string };
+  CafeExtras: undefined;
+  CafeExtraGroup: { groupId?: string };
+  CafeRecipes: undefined;
+  /** `target` is the recipe slot: `menu:<dish>[@<portion>]` or `extra:<group>=<option>`. */
+  CafeRecipe: { target: string };
+  // --- end parity: cafe ---
 };
 
 /** wave 7: the table session an Order screen is for (from the table board). */

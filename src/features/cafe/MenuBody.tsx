@@ -55,17 +55,45 @@ export function foodLabel(food: FoodType): string {
   return food === 'VEG' ? t('cafe.veg') : food === 'EGG' ? t('cafe.egg') : t('cafe.nonVeg');
 }
 
+/** The bill takes no more dishes for a reason the cashier is told (a paid guest, a phone order first). */
+class LockedError extends Error {}
+
 export interface MenuBodyProps {
   /** Opens the order (the bottom button). */
   onViewOrder: () => void;
+  /** Why dishes cannot be added to this bill now; a tap on a dish says it instead of adding. */
+  locked?: string;
   testID?: string;
 }
 
-export function MenuBody({ onViewOrder, testID = 'cafe-menu' }: MenuBodyProps) {
+/** How long a menu read ahead of time still counts as fresh. */
+const PRELOAD_MS = 60_000;
+const preloaded = new WeakMap<object, { at: number; catalog: Promise<SellCatalog> }>();
+
+/**
+ * Reads the menu ahead of time (the board does, while the cashier looks at the tables), so the
+ * first order opens with its dishes on screen. Used once, then the menu reads for itself again.
+ */
+export function preloadSellCatalog(client: { sellCatalog(): Promise<SellCatalog> }): void {
+  const catalog = client.sellCatalog();
+  catalog.catch(() => undefined);
+  preloaded.set(client, { at: Date.now(), catalog });
+}
+
+function readCatalog(client: { sellCatalog(): Promise<SellCatalog> }): Promise<SellCatalog> {
+  const ahead = preloaded.get(client);
+  preloaded.delete(client);
+  if (ahead && Date.now() - ahead.at < PRELOAD_MS) {
+    return ahead.catalog.catch(() => client.sellCatalog());
+  }
+  return client.sellCatalog();
+}
+
+export function MenuBody({ onViewOrder, locked, testID = 'cafe-menu' }: MenuBodyProps) {
   const { client } = useServices();
   const { bill, state } = useBill();
   const { tokens } = useTheme();
-  const { state: loaded, refreshing, reload } = useLoad(() => client.sellCatalog(), [client]);
+  const { state: loaded, refreshing, reload } = useLoad(() => readCatalog(client), [client]);
   const [section, setSection] = useState<string>(ALL);
   const [food, setFood] = useState<FoodType | typeof ALL>(ALL);
   const [query, setQuery] = useState('');
@@ -89,6 +117,11 @@ export function MenuBody({ onViewOrder, testID = 'cafe-menu' }: MenuBodyProps) {
   }
 
   function tap(tile: Tile) {
+    if (locked) {
+      void actionRefused();
+      setFailure(new LockedError(locked));
+      return;
+    }
     if (tile.kind === 'lot') {
       void act(() => bill.add(tile.lot));
       return;
@@ -106,7 +139,12 @@ export function MenuBody({ onViewOrder, testID = 'cafe-menu' }: MenuBodyProps) {
     void act(() => bill.addDish(menuRef(dish.id, null, [])));
   }
 
-  const failureText = failure ? errorText(failure) : null;
+  const failureText =
+    failure instanceof LockedError
+      ? { title: failure.message }
+      : failure
+      ? errorText(failure)
+      : null;
 
   return (
     <View style={{ flex: 1 }} testID={testID}>
@@ -142,7 +180,7 @@ export function MenuBody({ onViewOrder, testID = 'cafe-menu' }: MenuBodyProps) {
           <Notice
             tone="danger"
             title={failureText.title}
-            line={failureText.line}
+            line={'line' in failureText ? failureText.line : undefined}
             testID={`${testID}-refused`}
           />
         ) : null}
