@@ -55,8 +55,21 @@ jobs:
 
       - run: pnpm typecheck
 
-      # The github-actions reporter names each failing test as an annotation on the run.
-      - run: pnpm test --reporter=default --reporter=github-actions
+      # A failing run is summarised as annotations (failed files, unhandled errors, the last lines),
+      # so the cause can be read from the run page without opening the log.
+      - name: pnpm test
+        run: |
+          set -o pipefail
+          if ! pnpm test 2>&1 | tee test.log; then
+            sed -e 's/\x1b\[[0-9;]*m//g' test.log > plain.log
+            grep -E "FAIL|Unhandled|Error:|rror:|✗|×|Timeout|timed out|Test Files|Tests " plain.log | head -40 | while IFS= read -r line; do
+              echo "::error title=pnpm test::${line}"
+            done
+            tail -25 plain.log | while IFS= read -r line; do
+              echo "::notice title=test log tail::${line}"
+            done
+            exit 1
+          fi
 
       - run: pnpm check:strings
 
