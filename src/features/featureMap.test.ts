@@ -110,7 +110,7 @@ describe('featureMap: the phone menu', () => {
     };
     expect(label('addStock')).toBe('Add stock');
     expect(label('lowStock')).toBe('Low stock');
-    expect(label('journal')).toBe('Entries');
+    expect(label('journal')).toBe('Journal');
     expect(label('gst')).toBe('GST returns');
     expect(label('team')).toBe('Team');
     expect(label('staff')).toBe('Staff');

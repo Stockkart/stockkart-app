@@ -87,7 +87,7 @@ describe('HomeScreen', () => {
         'all',
       ]),
     );
-    expect(screen.getByTestId('home-shortcut-analytics').textContent).toBe('Reports');
+    expect(screen.getByTestId('home-shortcut-analytics').textContent).toBe('Analytics');
     expect(screen.getByTestId('home-shortcut-returnCustomer').textContent).toBe('Returns');
     fireEvent.click(screen.getByTestId('home-shortcut-addStock'));
     expect(navigation.navigate).toHaveBeenCalledWith('StockEntry');
