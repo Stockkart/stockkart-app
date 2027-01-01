@@ -33,14 +33,20 @@ export function addPeriod(period: string, n: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
+/** How far back "Start a month" reaches: the current salary month and the eleven before it. */
+export const START_MONTHS = 12;
+
 /**
  * The months that can be started: the current salary month (`settings.currentSalaryPeriod`) and
- * the five before it, newest first, without the ones that already have a run.
+ * the eleven before it, newest first, without the ones that already have a run. The server takes
+ * any month that is not in the future; a year back is what a phone list can hold.
  */
 export function startablePeriods(current: string | null, runs: readonly PayrollRun[]): string[] {
   if (!current) return [];
   const have = new Set(runs.map((r) => r.period));
-  return [0, 1, 2, 3, 4, 5].map((n) => addPeriod(current, -n)).filter((p) => !have.has(p));
+  return Array.from({ length: START_MONTHS }, (_, n) => addPeriod(current, -n)).filter(
+    (p) => !have.has(p),
+  );
 }
 
 export function runStatusLabel(status: PayrollRunStatus): string {

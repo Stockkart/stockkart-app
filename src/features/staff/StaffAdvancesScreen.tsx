@@ -1,12 +1,13 @@
 /**
  * Advances (the web's Advances page): money given ahead of salary, still-owed ones first. Each
  * shows the amount, the monthly cut, and what the server says is recovered and still owed
- * (recovery counts finalised salary months only). "Give advance" opens its own screen: person,
- * amount, monthly cut, paid by, date and a note; one request per tap, because the server has no
- * key for it and a second request would be a second advance. Cancelling an advance and the
- * statement stay on the computer.
+ * (recovery counts finalised salary months only). Chips: All / Owed / Fully back / Cancelled. A
+ * row opens that person's advances and statement, where an advance can be cancelled. "Give
+ * advance" opens its own screen: person, amount, monthly cut, paid by, date and a note; one
+ * request per tap, because the server has no key for it and a second request would be a second
+ * advance.
  */
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -35,20 +36,25 @@ import { parseAmount, rupees } from '../../lib/money';
 import { todayIst } from '../../lib/today';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
-import type { RootNavigation } from '../../navigation/routes';
+import type { RootNavigation, RootParams } from '../../navigation/routes';
 import { dotJoin } from '../../lib/text';
 import { useTheme } from '../../theme';
+import { advanceCounts, advanceMatches, type AdvanceFilter } from './pay/advanceView';
 import { advanceOrder } from './payroll';
-import { ActionFailed, ComputerRows, LoadFailed, StaffScreen } from './staffKit';
+import { ActionFailed, LoadFailed, StaffScreen } from './staffKit';
 
+/** Under the name: when it was given, the monthly cut, what is back so far; one fact a line. */
 export function advanceLine(a: Advance): string {
-  if (a.status === 'CANCELLED') return t('staffAdvances.cancelled');
-  return dotJoin(
-    t('staffAdvances.given', { date: dayLabel(a.date) }),
+  const given = t('staffAdvances.given', { date: dayLabel(a.date) });
+  if (a.status === 'CANCELLED') return given;
+  return [
+    given,
     t('staffAdvances.cut', { amount: rupees(a.monthlyDeduction) }),
     a.recovered > 0 ? t('staffAdvances.recovered', { amount: rupees(a.recovered) }) : null,
     a.journalPosted ? null : t('staffAdvances.notInAccounts'),
-  );
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 export function StaffAdvancesScreen() {
@@ -58,7 +64,16 @@ export function StaffAdvancesScreen() {
   const { tokens } = useTheme();
   const { state, refreshing, reload } = useLoad(() => client.advances(), [client, shop.shopId]);
   useFocusReload(reload);
-  const advances = state.data ? advanceOrder(state.data) : [];
+  const [filter, setFilter] = useState<AdvanceFilter>('ALL');
+  const all = state.data ? advanceOrder(state.data) : [];
+  const counts = advanceCounts(all);
+  const advances = all.filter((a) => advanceMatches(a, filter));
+  const chips: readonly Choice<AdvanceFilter>[] = [
+    { value: 'ALL', label: t('staffAdvances.chipAll', { count: counts.ALL }) },
+    { value: 'OWED', label: t('staffAdvances.chipOwed', { count: counts.OWED }) },
+    { value: 'REPAID', label: t('staffAdvances.chipRepaid', { count: counts.REPAID }) },
+    { value: 'CANCELLED', label: t('staffAdvances.chipCancelled', { count: counts.CANCELLED }) },
+  ];
 
   return (
     <StaffScreen
@@ -81,8 +96,20 @@ export function StaffAdvancesScreen() {
             <LoadFailed error={state.error} onRetry={reload} testID="advances-error" />
           ) : !state.data ? (
             <SkeletonList rows={4} testID="advances-loading" />
-          ) : advances.length === 0 ? (
+          ) : all.length === 0 ? (
             <EmptyState sentence={t('staffAdvances.none')} testID="advances-none" />
+          ) : (
+            <ChoiceChips
+              choices={chips}
+              value={filter}
+              onChange={setFilter}
+              label={t('staffAdvances.title')}
+              layout="scroll"
+              testID="advances-filter"
+            />
+          )}
+          {!state.data || all.length === 0 ? null : advances.length === 0 ? (
+            <EmptyState sentence={t('staffAdvances.noneHere')} testID="advances-none-here" />
           ) : (
             <ListCard testID="advances-list">
               {advances.map((a, i) => (
@@ -93,10 +120,13 @@ export function StaffAdvancesScreen() {
                   amount={rupees(a.amount)}
                   amountLine={
                     a.status !== 'ACTIVE'
-                      ? undefined
+                      ? t('staffAdvances.cancelled')
                       : a.outstanding > 0
                       ? t('staffAdvances.owed', { amount: rupees(a.outstanding) })
                       : t('staffAdvances.repaid')
+                  }
+                  onPress={() =>
+                    navigation.navigate('StaffAdvanceStatement', { employeeId: a.employeeId })
                   }
                   last={i === advances.length - 1}
                   testID={`advance-${a.id}`}
@@ -104,10 +134,6 @@ export function StaffAdvancesScreen() {
               ))}
             </ListCard>
           )}
-          <ComputerRows
-            rows={[{ label: 'staffAdvances.computerRest', path: '/dashboard/hr/advances' }]}
-            testID="advances-computer"
-          />
         </View>
       )}
     </StaffScreen>
@@ -131,7 +157,8 @@ export function StaffGiveAdvanceScreen() {
     [client, shop.shopId],
   );
   const people = state.data?.items ?? [];
-  const [employeeId, setEmployeeId] = useState<string | null>(null);
+  const route = useRoute<RouteProp<RootParams, 'StaffGiveAdvance'>>();
+  const [employeeId, setEmployeeId] = useState<string | null>(route.params?.employeeId ?? null);
   const [amount, setAmount] = useState('');
   const [cut, setCut] = useState('');
   const [paidBy, setPaidBy] = useState<HrPaymentMethod>('CASH');

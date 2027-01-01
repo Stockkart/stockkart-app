@@ -119,5 +119,23 @@ export const {
 // wave 7: cafe
 export const { Armchair, ChefHat, CircleDot, Ellipsis, Trash2, Utensils } = icons;
 export const { SlidersHorizontal } = icons;
+// --- parity: staff ---
+export const {
+  BadgeCheck,
+  CalendarClock,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  Landmark,
+  MapPin,
+  QrCode,
+  Send,
+  ShieldCheck,
+  Smartphone,
+  Timer,
+  Unlink,
+  UserCog,
+} = icons;
+// --- end parity: staff ---
 
 export type LucideIcon = ReturnType<typeof fakeIcon>;

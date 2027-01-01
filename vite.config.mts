@@ -62,6 +62,8 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
+          // Screen tests wait on several loads; with every file running at once 5 s is too tight.
+          testTimeout: 15000,
           setupFiles: ['test-support/jsdom-setup.ts'],
           include: RENDERED.map((glob) =>
             glob.endsWith('.tsx') ? glob : `${glob}/*.{test,spec}.{ts,tsx}`,

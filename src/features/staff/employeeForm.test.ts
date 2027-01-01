@@ -7,8 +7,10 @@ import {
   employeeCreateBody,
   employeeEditBody,
   employeeFormProblems,
+  employeePatchBody,
   emptyEmployeeForm,
   formOf,
+  salaryAmountOf,
 } from './employeeForm';
 
 describe('employee form', () => {
@@ -81,6 +83,65 @@ describe('employee form', () => {
     expect(body.email).toBe('ravi@shop.in');
     expect(body.workStart).toBe('07:00');
     expect(employeeEditBody({ ...STORED, payHidden: true }, formOf(STORED), true).ifsc).toBeNull();
+  });
+
+  it('a new person may carry the first pay and a login, only for a login that sees salaries', () => {
+    const values = { ...emptyEmployeeForm('2026-12-31'), name: 'Asha' };
+    const extras = { payType: 'DAILY' as const, salaryAmount: '600', userId: 'u5' };
+    expect(employeeCreateBody(values, extras, true)).toMatchObject({
+      payType: 'DAILY',
+      salaryAmount: 600,
+      salaryEffectiveFrom: null,
+      userId: 'u5',
+    });
+    expect(employeeCreateBody(values, extras, false)).toMatchObject({
+      payType: null,
+      salaryAmount: null,
+      userId: null,
+    });
+    // a bad or empty amount sends no pay at all (the form says so before it gets here)
+    expect(employeeCreateBody(values, { ...extras, salaryAmount: '' }, true).payType).toBeNull();
+    expect(salaryAmountOf('12000.50')).toBe(12000.5);
+    expect(salaryAmountOf('0')).toBeNull();
+    expect(salaryAmountOf('1.234')).toBeNull();
+    expect(salaryAmountOf('10000001')).toBeNull();
+    expect(salaryAmountOf('abc')).toBeNull();
+  });
+
+  it('a patch changes only its own fields; null clears, a field left out stays as stored', () => {
+    const body = employeePatchBody(STORED, { workStart: null, workEnd: null }, true);
+    expect(body).toEqual({
+      ...employeeEditBody(STORED, formOf(STORED), true),
+      workStart: null,
+      workEnd: null,
+    });
+    expect(employeePatchBody(STORED, { userId: null }, true).userId).toBeNull();
+    expect(employeePatchBody(STORED, { awayAlertsExempt: false }, true).awayAlertsExempt).toBe(
+      false,
+    );
+  });
+
+  it('a patch without view salaries never sends payment, PF or a login change', () => {
+    const body = employeePatchBody(
+      STORED,
+      {
+        userId: null,
+        paymentMethod: 'UPI',
+        upiId: 'x@upi',
+        statutory: { ...STORED.statutory!, pfOptOut: false },
+        breakMinutes: 45,
+      },
+      false,
+    );
+    expect(body).toMatchObject({
+      userId: 'u9',
+      paymentMethod: null,
+      upiId: null,
+      statutory: null,
+      breakMinutes: 45,
+      email: 'ravi@shop.in',
+      revision: 7,
+    });
   });
 
   it('dial digits: a 10-digit Indian mobile, with or without 91', () => {

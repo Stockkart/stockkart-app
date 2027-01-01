@@ -2,10 +2,12 @@
  * Requests (the web's Leave requests, Attendance requests, Join requests and Profile changes, in
  * one inbox like the Team app's Approvals): everything waiting for this login's decision, oldest
  * first, with chips per kind. Approve is one tap; Reject asks for an optional note the worker sees.
- * An attendance request is approved as asked (`{}`), so all its sessions are kept. A new joiner
- * who looks like an existing person is reviewed first: link to that person, or create a new one.
+ * An attendance request is approved as asked (`{}`), so all its sessions are kept; "Correct the
+ * times" opens the approve screen, where every session can be changed. A new joiner who looks
+ * like an existing person is reviewed first: link to that person, or create a new one.
  * A row leaves the list only after the server says yes; a refusal shows the server's words.
- * "Record leave" (top bar) records leave the owner already knows about.
+ * More (top bar): Record leave, Leave (every request, with history and Cancel leave), Leave left,
+ * and Attendance requests (the decided ones too).
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
@@ -15,20 +17,24 @@ import type { JoinRequestDetail } from '../../api/contracts';
 import { useServices, useShop } from '../../app/services';
 import {
   AppText,
+  BottomSheet,
   Card,
   ChoiceChips,
   dayLabel,
   EmptyState,
   ListCard,
   ListRow,
+  moreAction,
   Notice,
   SecondaryButton,
   SkeletonList,
   PrimaryButton,
+  TextButton,
   type Choice,
 } from '../../components';
 import { t, type StringId } from '../../i18n';
 import { count } from '../../lib/money';
+import { dotJoin } from '../../lib/text';
 import { useFocusReload } from '../../lib/useFocusReload';
 import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
@@ -86,13 +92,11 @@ export function requestLine(item: ApprovalItem): string {
         r.sessions && r.sessions.length > 0
           ? sessionsText(r.sessions)
           : sessionsText([{ in: r.checkIn ?? '', out: r.checkOut }]);
-      return [
+      return dotJoin(
         dayLabel(r.date),
         sessions,
         t(ATTENDANCE_REASON[r.reason] ?? 'staffRequests.reasonOther'),
-      ]
-        .filter(Boolean)
-        .join(' · ');
+      );
     }
     case 'profile': {
       const c = item.change;
@@ -141,6 +145,7 @@ export function StaffRequestsScreen() {
   const [sheetError, setSheetError] = useState<unknown>(null);
   const [review, setReview] = useState<JoinRequestDetail | null>(null);
   const [doneLine, setDoneLine] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
 
   const items = state.data ? approvalItems(state.data.lists) : [];
 
@@ -245,13 +250,8 @@ export function StaffRequestsScreen() {
       refreshing={refreshing}
       onRefresh={reload}
       action={
-        gate?.can('MARK_ATTENDANCE')
-          ? {
-              icon: 'calendar',
-              label: t('staffRequests.recordLeave'),
-              onPress: () => navigation.navigate('StaffRecordLeave', undefined),
-              testID: 'requests-record-leave',
-            }
+        gate?.can('MARK_ATTENDANCE') || gate?.can('VIEW_ATTENDANCE')
+          ? moreAction(() => setMore(true), 'requests-more')
           : undefined
       }
     >
@@ -304,6 +304,19 @@ export function StaffRequestsScreen() {
                     {needsReview ? (
                       <AppText color="danger">{t('staffRequests.looksLike')}</AppText>
                     ) : null}
+                    {item.kind === 'attendance' ? (
+                      <View style={{ alignSelf: 'flex-start' }}>
+                        <TextButton
+                          label={t('staffRequests.correctTimes')}
+                          icon="edit"
+                          disabled={busy !== null}
+                          onPress={() =>
+                            navigation.navigate('StaffAttendanceApprove', { id: item.id })
+                          }
+                          testID={`request-${item.id}-times`}
+                        />
+                      </View>
+                    ) : null}
                     <View
                       style={{
                         flexDirection: 'row',
@@ -348,6 +361,67 @@ export function StaffRequestsScreen() {
               })
             )}
 
+            <BottomSheet
+              visible={more}
+              closeLabel={t('common.cancel')}
+              onClose={() => setMore(false)}
+              title={t('common.moreActions')}
+              testID="requests-more-sheet"
+            >
+              <ListCard>
+                {g.can('MARK_ATTENDANCE') ? (
+                  <ListRow
+                    icon="plus"
+                    label={t('staffRequests.recordLeave')}
+                    line={t('staffRequests.recordLeaveLine')}
+                    onPress={() => {
+                      setMore(false);
+                      navigation.navigate('StaffRecordLeave', undefined);
+                    }}
+                    last={!g.can('VIEW_ATTENDANCE')}
+                    testID="requests-record-leave"
+                  />
+                ) : null}
+                {g.can('VIEW_ATTENDANCE') ? (
+                  <ListRow
+                    icon="calendar"
+                    label={t('staffAttLeave.title')}
+                    line={t('staffRequests.leaveListLine')}
+                    onPress={() => {
+                      setMore(false);
+                      navigation.navigate('StaffLeave', undefined);
+                    }}
+                    testID="requests-more-leave"
+                  />
+                ) : null}
+                {g.can('VIEW_ATTENDANCE') ? (
+                  <ListRow
+                    icon="timer"
+                    label={t('staffAttBalances.title')}
+                    line={t('staffRequests.balancesLine')}
+                    onPress={() => {
+                      setMore(false);
+                      navigation.navigate('StaffLeaveBalances', undefined);
+                    }}
+                    last={!g.can('MARK_ATTENDANCE')}
+                    testID="requests-more-balances"
+                  />
+                ) : null}
+                {g.can('MARK_ATTENDANCE') ? (
+                  <ListRow
+                    icon="history"
+                    label={t('staffAttAsked.title')}
+                    line={t('staffRequests.askedLine')}
+                    onPress={() => {
+                      setMore(false);
+                      navigation.navigate('StaffAttendanceRequests');
+                    }}
+                    last
+                    testID="requests-more-asked"
+                  />
+                ) : null}
+              </ListCard>
+            </BottomSheet>
             <NoteSheet
               visible={rejectItem !== null}
               title={

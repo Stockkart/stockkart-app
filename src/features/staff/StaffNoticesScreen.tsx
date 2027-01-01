@@ -1,15 +1,16 @@
 /**
  * Notices (the web's Notices page): what was sent to the team's Stockkart Team app, newest first,
- * with "3 of 5 read" from the server. "New notice" opens its own screen: title (80), text (1000),
- * Important, and who gets it (everyone with the Team app, or chosen people). Send is one request
- * per tap: the server has no key for it, and a second request would send the notice twice.
- * Withdrawing a notice and its per-person read list stay on the computer.
+ * with "3 of 5 read" from the server. A row opens the notice: its whole text, who has read it and
+ * who has not yet, and Withdraw. The server sends 50 at a time; "Show older notices" asks for the
+ * next 50. "New notice" opens its own screen: title (80), text (1000), Important, and who gets
+ * it (everyone with the Team app, or chosen people). Send is one request per tap: the server has
+ * no key for it, and a second request would send the notice twice.
  */
 import { useNavigation } from '@react-navigation/native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import type { NoticeAudience } from '../../api/contracts';
+import type { Notice as SentNotice, NoticeAudience } from '../../api/contracts';
 import { isNotReachable } from '../../api/transport';
 import { useServices, useShop } from '../../app/services';
 import {
@@ -27,6 +28,7 @@ import {
   PickerField,
   PrimaryButton,
   SearchField,
+  SecondaryButton,
   SkeletonList,
   useFormErrors,
   type Choice,
@@ -38,7 +40,8 @@ import type { RootNavigation } from '../../navigation/routes';
 import { dotJoin, nb } from '../../lib/text';
 import { useTheme } from '../../theme';
 import { shortDate } from '../products/productView';
-import { ActionFailed, ComputerRows, LoadFailed, StaffScreen } from './staffKit';
+import { audienceLine, hasOlder, mergeNotices } from './pay/noticeView';
+import { ActionFailed, LoadFailed, StaffScreen } from './staffKit';
 
 export const TITLE_MAX = 80;
 export const BODY_MAX = 1000;
@@ -48,9 +51,39 @@ export function StaffNoticesScreen() {
   const shop = useShop();
   const navigation = useNavigation<RootNavigation>();
   const { tokens } = useTheme();
-  const { state, refreshing, reload } = useLoad(() => client.notices(), [client, shop.shopId]);
+  // Older pages asked for with "Show older notices"; a fresh first page starts over.
+  const [older, setOlder] = useState<SentNotice[][]>([]);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderFailure, setOlderFailure] = useState<unknown>(null);
+  const [noMore, setNoMore] = useState(false);
+  const { state, refreshing, reload } = useLoad(
+    () =>
+      client.notices().then((page) => {
+        setOlder([]);
+        setNoMore(false);
+        return page;
+      }),
+    [client, shop.shopId],
+  );
   useFocusReload(reload);
-  const notices = state.data?.items ?? [];
+  const notices = mergeNotices([state.data?.items ?? [], ...older]);
+
+  async function showOlder() {
+    if (loadingOlder) return;
+    setLoadingOlder(true);
+    setOlderFailure(null);
+    try {
+      const page = await client.noticesPage(older.length + 1);
+      const items = page.items ?? [];
+      // An empty page: the count was stale and there is nothing older.
+      if (items.length === 0) setNoMore(true);
+      setOlder((pages) => [...pages, items]);
+    } catch (error) {
+      setOlderFailure(error);
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   return (
     <StaffScreen
@@ -88,9 +121,7 @@ export function StaffNoticesScreen() {
                     n.body.length > 90 ? `${n.body.slice(0, 90)}…` : n.body,
                     dotJoin(
                       nb(shortDate(n.createdAt)),
-                      n.audience === 'EVERYONE'
-                        ? t('staffNotices.everyone', { count: n.recipientCount })
-                        : t('staffNotices.chosen', { count: n.recipientCount }),
+                      audienceLine(n),
                       t('staffNotices.read', { read: n.readCount, of: n.recipientCount }),
                     ),
                   ].join('\n')}
@@ -100,16 +131,23 @@ export function StaffNoticesScreen() {
                     ) : undefined
                   }
                   trailingBelow
+                  onPress={() => navigation.navigate('StaffNotice', { id: n.id })}
                   last={i === notices.length - 1}
                   testID={`notice-${n.id}`}
                 />
               ))}
             </ListCard>
           )}
-          <ComputerRows
-            rows={[{ label: 'staffNotices.computerRest', path: '/dashboard/hr/notices' }]}
-            testID="notices-computer"
-          />
+          <ActionFailed error={olderFailure} testID="notices-older-error" />
+          {!noMore && hasOlder(notices.length, state.data) ? (
+            <SecondaryButton
+              label={t('staffNotices.older')}
+              onPress={() => void showOlder()}
+              loading={loadingOlder}
+              disabled={loadingOlder}
+              testID="notices-older"
+            />
+          ) : null}
         </View>
       )}
     </StaffScreen>

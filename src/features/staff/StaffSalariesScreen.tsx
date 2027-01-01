@@ -1,8 +1,10 @@
 /**
  * Salaries (the web's Payroll list): one row per salary month, newest first, with its state and
  * the server's net total. "Start a month" (RUN_PAYROLL) works out a month's salaries on the server
- * (`POST /hr/payroll-runs`; it hands back the month's run if one exists) and opens it. A month is
- * named after the month it ends in (the shop's salary-month start day decides the dates).
+ * (`POST /hr/payroll-runs`; it hands back the month's run if one exists) and opens it: the current
+ * salary month or any of the eleven before it that has no run yet. A month is named after the
+ * month it ends in (the shop's salary-month start day decides the dates). Months are finalised
+ * oldest first, so a draft waiting behind another month says which one comes first.
  */
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
@@ -24,6 +26,7 @@ import { useLoad } from '../../lib/useLoad';
 import type { RootNavigation } from '../../navigation/routes';
 import { dotJoin } from '../../lib/text';
 import { useTheme } from '../../theme';
+import { finaliseBlocker } from './pay/monthRules';
 import { periodLabel, runStatusLabel, startablePeriods } from './payroll';
 import { ActionFailed, LoadFailed, StaffScreen } from './staffKit';
 
@@ -96,12 +99,18 @@ export function StaffSalariesScreen() {
                 <ListRow
                   key={run.id}
                   label={periodLabel(run.period)}
-                  line={dotJoin(
-                    runStatusLabel(run.status),
-                    run.totals?.employeeCount != null
-                      ? t('staffSalaries.people', { count: count(run.totals.employeeCount) })
-                      : null,
-                  )}
+                  line={[
+                    dotJoin(
+                      runStatusLabel(run.status),
+                      run.totals?.employeeCount != null
+                        ? t('staffSalaries.people', { count: count(run.totals.employeeCount) })
+                        : null,
+                    ),
+                    // Months are finalised oldest first: a draft behind another says which.
+                    run.status === 'DRAFT' ? finaliseBlocker(run, runs) : null,
+                  ]
+                    .filter(Boolean)
+                    .join('\n')}
                   amount={run.totals?.net != null ? rupees(run.totals.net) : undefined}
                   amountLine={run.totals?.net != null ? t('staffMonth.net') : undefined}
                   onPress={() => navigation.navigate('StaffSalaryMonth', { runId: run.id })}

@@ -21,6 +21,9 @@ import { CAFE_FAKES } from './cafe-fakes';
 // --- parity: setup ---
 import { SETUP_FAKES } from './setup-fakes';
 // --- end parity: setup ---
+// --- parity: staff ---
+import { STAFF_PARITY_FAKES } from './staff-parity-fakes';
+// --- end parity: staff ---
 
 export const SHOP: ActiveShop = {
   shopId: 's1',
@@ -346,6 +349,9 @@ export function fakeClient(overrides: Partial<Record<keyof ShopClient, unknown>>
     parties: never,
     partyStatement: never,
     // --- end parity: reports ---
+    // --- parity: staff ---
+    ...STAFF_PARITY_FAKES,
+    // --- end parity: staff ---
     ...overrides,
   };
   const client = {} as Record<string, unknown>;

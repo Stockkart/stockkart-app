@@ -139,11 +139,20 @@ Rebuild books, Profit & loss, Balance sheet, GST line-by-line tables, analytics 
 drill-downs, and MIS full tables. Analytics and accounting have no file export on the server, so
 they have no Share.
 
-Staff (wave 5) leaves these on the computer: shifts and own hours, pay changes, bank and PF/ESI
-details, the payslip layout, the HR role grid, pay rules, attendance-app pairing (QR), the month
-register, times and several sessions per day, reopening a salary month, bonuses and deductions, the
-salary register and exports, payslip email, cancelling an advance, withdrawing a notice, holiday
-import. There is no "Pay everyone": the server sends no total still to pay.
+Staff does on the phone what the website's HR pages do (parity pass): the month register as a list
+and a calendar per person, a day's check-in and check-out times with several sessions, approving an
+attendance request with corrected times, leave history and the leave each person has left, a
+person's shift or own hours, pay changes from a month, bank and PF/ESI details, pairing the
+Attendance app by QR, login links, bonuses and deductions on a draft salary, reopening a month, the
+salary register with its Excel / PDF file, payslips by email, cancelling an advance, withdrawing a
+notice and who has read it, and HR settings (shop hours, shifts, attendance app, holidays from a
+pasted list, leave types, pay rules, salary month, salary split, PF / ESI / professional tax,
+payslip options, who can do what). Still on the computer: setting the shop's location for the
+location check (the phone app has no location module), the payslip sample preview, holiday import
+from an Excel file, the full Attendance app privacy note, the live rupee preview of a salary split,
+and buying extra staff seats (My Plan). Not anywhere, because the server has no call for it: "Pay
+everyone" (no total to pay), changing an advance's monthly cut, sending a notice again, undoing
+"Mark as left", deleting a leave type.
 
 Cafe (wave 7) jobs that stay on the computer: menu prices and the menu editor (portions, extras,
 stations, photos, sections; the whole-menu save), Recipes, QR codes and their printing, guest

@@ -35,13 +35,19 @@ describe('salary months', () => {
     expect(addPeriod('2026-12', 1)).toBe('2027-01');
   });
 
-  it('offers the current month and the five before it that have no run yet', () => {
+  it('offers the current month and the eleven before it that have no run yet', () => {
     expect(startablePeriods('2026-12', [RUN])).toEqual([
       '2026-12',
       '2026-10',
       '2026-09',
       '2026-08',
       '2026-07',
+      '2026-06',
+      '2026-05',
+      '2026-04',
+      '2026-03',
+      '2026-02',
+      '2026-01',
     ]);
     expect(startablePeriods(null, [])).toEqual([]);
   });
